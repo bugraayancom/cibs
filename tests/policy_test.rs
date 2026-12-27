@@ -24,6 +24,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         silence,
         pauses: Vec::new(),
         looks_finished: true,
+        verb_final: true,
         flush: false,
     }
 }
@@ -299,6 +300,47 @@ fn untimed_decodes_are_trimmed_at_a_pause_next_to_the_sentence_end() {
     let d = policy().observe(&obs(vec![(1.2, 1.6), (2.1, 2.5)]));
     assert_eq!(closed(&d), ["The door is open."]);
     assert_eq!(d.trim_to, None);
+}
+
+#[test]
+fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
+    // Gerçek kayıt: Arapçada büyük harf yok, model devamı gelince noktayı
+    // geri alıyor; cümle 13,7 sn açık kalmıştı.
+    let mut p = policy();
+    let obs = |text: &str, end: f64, silence: f64| Observation {
+        timed: false,
+        looks_finished: false,
+        verb_final: false,
+        ..window(text, 0.0, end, silence)
+    };
+    let d = p.observe(&obs("تتيح التقنية الحل الافتراضية.", 2.4, 0.45));
+    assert!(d.closed.is_empty());
+    let d = p.observe(&obs(
+        "تتيح التقنية الحل الافتراضية يمكن للطلاب مشاهدة",
+        4.0,
+        0.0,
+    ));
+    assert_eq!(closed(&d), ["تتيح التقنية الحل الافتراضية"]);
+    // Küçük harfle süren cümle bölünmez.
+    let mut p = policy();
+    p.observe(&obs("They live in the ocean.", 2.9, 0.45));
+    let d = p.observe(&obs(
+        "They live in the ocean, their primary habitat",
+        4.5,
+        0.0,
+    ));
+    assert!(d.closed.is_empty());
+}
+
+#[test]
+fn unpunctuated_speech_closes_at_a_clear_pause_unless_the_verb_comes_last() {
+    let obs = |verb_final: bool| Observation {
+        looks_finished: false,
+        verb_final,
+        ..window("we met the minister and then left", 0.0, 4.3, 0.85)
+    };
+    assert_eq!(policy().observe(&obs(false)).closed.len(), 1);
+    assert!(policy().observe(&obs(true)).closed.is_empty());
 }
 
 #[test]

@@ -18,7 +18,7 @@
 
 use super::text::{
     align_prefix, align_prefix_distance, common_prefix, ends_clause, ends_sentence, join_words,
-    may_end_sentence, normalize, Word,
+    may_end_sentence, normalize, starts_lower, Word,
 };
 
 #[derive(Debug, Clone)]
@@ -39,8 +39,15 @@ pub struct PolicyConfig {
     /// Ardından bu kadar ses duyulmuş sözcük tek çözümle yerleşir (sn). Çözüm
     /// seyrekleştiğinde (yavaş bilgisayar) cümleler uzlaşma beklemesin.
     pub context: f64,
+    /// Yüklemi sonda olmayan dillerde, en az `pause_words` sözcükten sonra
+    /// işaretsiz de olsa cümleyi kapatan sessizlik (sn).
+    pub plain_silence: f64,
+    pub pause_words: usize,
     /// Açık cümle bundan uzun sürerse uygun bir yerden bölünür (sn, sözcük).
+    /// Yüklemi sonda olan dillerde (Türkçe, Farsça) süre daha uzundur: yüklem
+    /// gelmeden bölünen cümle yanlış çevrilir.
     pub max_sentence_secs: f64,
+    pub max_verb_final_secs: f64,
     pub max_sentence_words: usize,
     /// Kırpılan sesten geride bırakılan pay (sn).
     pub overlap: f64,
@@ -55,7 +62,10 @@ impl Default for PolicyConfig {
             force_silence: 1.6,
             hold_tail: 0.4,
             context: 1.5,
-            max_sentence_secs: 22.0,
+            plain_silence: 0.8,
+            pause_words: 6,
+            max_sentence_secs: 14.0,
+            max_verb_final_secs: 22.0,
             max_sentence_words: 45,
             overlap: 0.2,
         }
@@ -92,6 +102,8 @@ pub struct Observation {
     /// Son sözcük cümle bitiren bir yükleme benziyor mu? Yalnız kısa
     /// sessizlikte, ardından söz gelmeden kapatırken sorulur.
     pub looks_finished: bool,
+    /// Dilin yüklemi cümle sonunda mı?
+    pub verb_final: bool,
     /// Konuşma parçası bitti: kalan her şey kesinleşsin.
     pub flush: bool,
 }
@@ -132,6 +144,16 @@ impl Decision {
     }
 }
 
+/// Bir duraklamaya denk gelen çözümün son sözcüğü.
+#[derive(Debug)]
+struct Break {
+    /// Açık cümlenin o andaki sözcük sayısı ve son sözcüğü.
+    count: usize,
+    word: String,
+    /// Model o çözümde cümleyi bitirmiş miydi?
+    ended: bool,
+}
+
 #[derive(Debug)]
 pub struct CommitPolicy {
     cfg: PolicyConfig,
@@ -145,6 +167,8 @@ pub struct CommitPolicy {
     last_closed: Option<Word>,
     /// Son kapanan cümleden sonraki ilk sözcük, biliniyorsa.
     next_word: Option<String>,
+    /// Açık cümlede, ardından duraklanmış sözcükler.
+    breaks: Vec<Break>,
     /// Kırpma yapıldıysa bundan önceki sözcükler yeniden sayılmaz.
     floor: f64,
 }
@@ -158,6 +182,7 @@ impl CommitPolicy {
             previous_tail: Vec::new(),
             last_closed: None,
             next_word: None,
+            breaks: Vec::new(),
             floor: 0.0,
         }
     }
@@ -204,6 +229,20 @@ impl CommitPolicy {
         };
         self.open.extend_from_slice(&fresh[..stable_n]);
         self.previous_tail = fresh[stable_n..].to_vec();
+
+        if let Some(last) = self
+            .open
+            .last()
+            .filter(|_| obs.silence >= self.cfg.hold_tail && self.previous_tail.is_empty())
+        {
+            let word = normalize(&last.text);
+            let count = self.open.len();
+            let ended = ends_sentence(&last.text, None);
+            match self.breaks.iter_mut().find(|b| b.count == count) {
+                Some(b) => (b.word, b.ended) = (word, ended || b.ended),
+                None => self.breaks.push(Break { count, word, ended }),
+            }
+        }
 
         let mut decision = Decision::default();
         self.close_sentences(obs, &mut decision);
@@ -352,6 +391,16 @@ impl CommitPolicy {
                 let next = self.open.get(i + 1).or(next_tail);
                 let sure = ends_sentence(&word.text, next.map(|n| n.text.as_str()));
                 match next {
+                    // Model duraklamada cümleyi bitirmişti, devamı gelince
+                    // noktayı geri aldı; yeni sözcük küçük harfli değilse
+                    // (Arapçada harf ayrımı yok) ilk karar geçerli.
+                    Some(n)
+                        if !sure
+                            && !starts_lower(&n.text)
+                            && self.break_at(i).is_some_and(|b| b.ended) =>
+                    {
+                        true
+                    }
                     Some(n) if !sure => {
                         // Modelin sözcük zamanları boşluğu yutabilir; asıl
                         // ölçü sesteki duraklamadır.
@@ -378,15 +427,18 @@ impl CommitPolicy {
                 continue;
             }
             let everything_stable = self.previous_tail.is_empty();
+            let plain = !obs.verb_final
+                && self.open.len() >= self.cfg.pause_words
+                && obs.silence >= self.cfg.plain_silence;
             if !self.open.is_empty()
                 && everything_stable
-                && (obs.flush || obs.silence >= self.cfg.force_silence)
+                && (obs.flush || plain || obs.silence >= self.cfg.force_silence)
             {
                 let n = self.open.len();
                 decision.closed.push(self.take(n, CloseReason::Pause));
                 continue;
             }
-            if let Some(n) = self.overlong_cut() {
+            if let Some(n) = self.overlong_cut(obs.verb_final) {
                 decision.closed.push(self.take(n, CloseReason::TooLong));
                 continue;
             }
@@ -394,18 +446,32 @@ impl CommitPolicy {
         }
     }
 
+    /// `i` sırasındaki sözcükten sonra duraklanmış mıydı? Sonraki çözümler
+    /// sözcük sayısını bir iki oynatabilir.
+    fn break_at(&self, i: usize) -> Option<&Break> {
+        self.breaks
+            .iter()
+            .find(|b| b.count.abs_diff(i + 1) <= 2 && b.word == normalize(&self.open[i].text))
+    }
+
     /// Açık cümle çok uzadıysa bölünecek sözcük sayısı.
-    fn overlong_cut(&self) -> Option<usize> {
+    fn overlong_cut(&self, verb_final: bool) -> Option<usize> {
+        let longest = if verb_final {
+            self.cfg.max_verb_final_secs
+        } else {
+            self.cfg.max_sentence_secs
+        };
         let first = self.open.first()?;
         let last = self.open.last()?;
-        if last.end - first.start <= self.cfg.max_sentence_secs
-            && self.open.len() <= self.cfg.max_sentence_words
-        {
+        if last.end - first.start <= longest && self.open.len() <= self.cfg.max_sentence_words {
             return None;
         }
         // Çok kısa parça bırakmamak için baştan ve sondan birkaç sözcük korunur.
         let lo = 6.min(self.open.len() - 1);
         let hi = self.open.len().saturating_sub(2).max(lo + 1);
+        if let Some(i) = (lo..hi).rev().find(|&i| self.break_at(i).is_some()) {
+            return Some(i + 1);
+        }
         if let Some(i) = (lo..hi).rev().find(|&i| ends_clause(&self.open[i].text)) {
             return Some(i + 1);
         }
@@ -427,6 +493,10 @@ impl CommitPolicy {
             end: words[words.len() - 1].end,
             reason,
         };
+        for b in &mut self.breaks {
+            b.count = b.count.saturating_sub(n);
+        }
+        self.breaks.retain(|b| b.count > 0);
         self.last_closed = words.last().cloned();
         self.next_word = self
             .open

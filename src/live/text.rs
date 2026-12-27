@@ -154,7 +154,7 @@ fn starts_upper(w: &str) -> bool {
     !starts_lower(w)
 }
 
-fn starts_lower(w: &str) -> bool {
+pub fn starts_lower(w: &str) -> bool {
     w.chars()
         .find(|c| c.is_alphanumeric())
         .is_some_and(|c| c.is_lowercase())

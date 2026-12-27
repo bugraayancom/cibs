@@ -443,6 +443,7 @@ dependencies = [
  "cmake",
  "cxx",
  "cxx-build",
+ "onednn-src",
  "walkdir",
 ]
 
@@ -1287,6 +1288,15 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "onednn-src"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18e0106eee3331fb2621d32d1d17e7fe06f9dfa672f9f30a0e834e89c83aa11f"
+dependencies = [
+ "cmake",
+]
 
 [[package]]
 name = "onig"

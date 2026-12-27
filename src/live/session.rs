@@ -139,8 +139,8 @@ struct Utterance {
     /// Pencereli model: süren çözüm var mı, son çözümün kapsadığı örnek.
     decoding: bool,
     decoded_to: usize,
-    /// Son çözümden sonraki sessizlik kurala bildirildi mi?
-    pause_told: bool,
+    /// Son çözümden sonra kurala bildirilen sessizlik (sn).
+    pause_told: f64,
     /// Süren çözümün başladığı an; son çözümün süresi ve penceresi (sn).
     started: Instant,
     took: f64,
@@ -449,7 +449,7 @@ impl LiveSession {
             processed: 0,
             decoding: false,
             decoded_to: start,
-            pause_told: false,
+            pause_told: 0.0,
             started: Instant::now(),
             took: 0.0,
             window: 1.0,
@@ -547,12 +547,16 @@ impl LiveSession {
         if due {
             self.decode(u, end, false);
         } else if quiet
-            && !u.pause_told
             && u.decoded_to >= settled_at
-            && silence >= self.cfg.policy.doubtful_silence
+            && [
+                self.cfg.policy.doubtful_silence,
+                self.cfg.policy.plain_silence,
+            ]
+            .iter()
+            .any(|&step| silence >= step && u.pause_told < step)
         {
             // Yeni ses yok, yalnız sessizlik uzadı: çözmeden kurala bildir.
-            u.pause_told = true;
+            u.pause_told = silence;
             let start = secs(u.start);
             let rest = Hypothesis {
                 covered: now - start,
@@ -571,7 +575,7 @@ impl LiveSession {
         let (tx, utterance, start) = (self.tx.clone(), u.id, secs(u.start));
         u.decoding = true;
         u.started = Instant::now();
-        u.pause_told = false;
+        u.pause_told = 0.0;
         u.resumed = None;
         u.decoded_to = to;
         u.lane.window(
@@ -696,6 +700,7 @@ impl LiveSession {
             audio_end,
             silence: self.tracker.silence_around(audio_end),
             looks_finished: self.looks_finished(hyp),
+            verb_final: matches!(self.language().as_deref(), Some("tr" | "fa")),
             pauses: self
                 .tracker
                 .pauses(start, audio_end, self.cfg.policy.doubtful_gap),

@@ -203,12 +203,8 @@ mod tests {
     #[test]
     fn byte_pieces_become_letters() {
         assert_eq!(
-            join_byte_pieces("EUR <0xE2><0x82><0xAC> 400 Millionen, C<0xC3><0xB4>te d'Ivoire"),
-            "EUR € 400 Millionen, Côte d'Ivoire"
-        );
-        assert_eq!(
-            join_byte_pieces("Przewodnicz<0xC4><0x85>ca"),
-            "Przewodnicząca"
+            join_byte_pieces("Bilet 7 <0xE2><0x82><0xAC>, <0xC5><0x81>ukasz ald<0xC4><0xB1>"),
+            "Bilet 7 €, Łukasz aldı"
         );
         assert_eq!(join_byte_pieces("a<0xE2><0x82> b"), "a b");
         assert_eq!(join_byte_pieces("düz metin"), "düz metin");

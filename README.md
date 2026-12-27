@@ -263,4 +263,4 @@ MIT veya Apache-2.0 (dilediğinizi seçebilirsiniz). Ayrıntılar için
 bakın. Model ağırlıkları (Qwen3-ASR, Qwen3) Alibaba/Qwen'in kendi
 lisanslarına tabidir. İşlemci sürümünün modelleri ayrı indirilir:
 OPUS-MT (Helsinki-NLP, CC-BY-4.0), Firefox çeviri modelleri (Mozilla, MPL-2.0),
-Parakeet (NVIDIA, CC-BY-4.0); dağıtırken bu adlar anılmalıdır.
+Parakeet (NVIDIA, CC-BY-4.0), Cohere Transcribe (Apache-2.0); dağıtırken bu adlar anılmalıdır.
