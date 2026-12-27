@@ -12,17 +12,45 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::error::{Error, Result};
-use crate::live::text::normalize;
+use crate::live::names::{correct, find, is_exonym, is_institution};
 
-/// Tek terim: dil kodu → yazılış.
+/// Tek terim: dil kodu → yazılış. Kişi adı gibi her dilde aynı kalan yazılış
+/// `name` alanındadır.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Term(pub BTreeMap<String, String>);
+pub struct Term {
+    forms: BTreeMap<String, String>,
+    name: Option<String>,
+}
 
 impl Term {
+    /// Verilen dildeki yazılış; o dil için verilmemişse adın kendisi.
     pub fn get(&self, lang: &str) -> Option<&str> {
-        self.0.get(lang).map(String::as_str)
+        self.forms
+            .get(lang)
+            .or(self.name.as_ref())
+            .map(String::as_str)
+    }
+
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    /// Karşılığı verilmemiş kişi adı. Kurum adı ("... Bakanlığı") ve Türkçesi
+    /// başka olan yer adı değildir: onların çevrilmesi doğrudur.
+    pub fn person(&self) -> Option<&str> {
+        self.name()
+            .filter(|n| self.forms.is_empty() && !is_institution(n) && !is_exonym(n))
+    }
+
+    /// Bu dildeki karşılık elle mi verildi (yoksa ad olduğu gibi mi geçiyor)?
+    pub fn is_translation(&self, lang: &str) -> bool {
+        self.forms.contains_key(lang)
     }
 }
+
+/// Tanıma modeline verilecek en çok ad sayısı: uzun liste, söylenmemiş adların
+/// metne sızma olasılığını artırır.
+const MAX_SPELLINGS: usize = 200;
 
 #[derive(Debug, Clone, Default)]
 pub struct Glossary {
@@ -53,19 +81,65 @@ impl Glossary {
             })?;
         }
         let terms = lines
-            .map(|line| {
-                Term(
-                    langs
-                        .iter()
-                        .zip(line.split('\t'))
-                        .filter(|(_, v)| !v.trim().is_empty())
-                        .map(|(l, v)| (l.clone(), v.trim().to_string()))
-                        .collect(),
-                )
+            .map(|line| Term {
+                forms: langs
+                    .iter()
+                    .zip(line.split('\t'))
+                    .filter(|(_, v)| !v.trim().is_empty())
+                    .map(|(l, v)| (l.clone(), v.trim().to_string()))
+                    .collect(),
+                name: None,
             })
-            .filter(|t: &Term| !t.0.is_empty())
+            .filter(|t: &Term| !t.forms.is_empty())
             .collect();
         Ok(Self { terms })
+    }
+
+    /// Ekrana yapıştırılan ad ve terimleri ekler: her satırda (ya da virgülle
+    /// ayrılmış) bir ad. `Sayıştay = Court of Accounts` biçimi İngilizce
+    /// karşılık verir; `Sayıştay = ar: ديوان المحاسبة; ru: Счётная палата`
+    /// dil dil. İlk satırı dil kodları olan sekmeli çizelge de yapıştırılabilir.
+    pub fn with_names(&self, text: &str) -> Self {
+        let mut out = self.clone();
+        if text.lines().next().is_some_and(|l| l.contains('\t')) {
+            if let Ok(table) = Self::parse(text) {
+                out.terms.extend(table.terms);
+                return out;
+            }
+        }
+        for line in text.lines() {
+            let entries: Vec<&str> = if line.contains('=') {
+                vec![line]
+            } else {
+                line.split([',', ';', '\t']).collect()
+            };
+            for entry in entries {
+                let (name, forms) = entry.split_once('=').unwrap_or((entry, ""));
+                let name = name.trim();
+                if name.chars().filter(|c| c.is_alphabetic()).count() < 2 {
+                    continue;
+                }
+                let forms = forms
+                    .split(';')
+                    .map(|f| match f.split_once(':') {
+                        Some((l, v)) if crate::config::language_code(l.trim()).is_ok() => {
+                            (l.trim().to_lowercase(), v.trim())
+                        }
+                        _ => ("en".to_string(), f.trim()),
+                    })
+                    .filter(|(_, v)| !v.is_empty())
+                    .map(|(l, v)| (l, v.to_string()))
+                    .collect();
+                let term = Term {
+                    forms,
+                    name: Some(name.to_string()),
+                };
+                if !out.terms.contains(&term) {
+                    out.terms.push(term);
+                }
+            }
+        }
+        out
     }
 
     pub fn is_empty(&self) -> bool {
@@ -77,31 +151,52 @@ impl Glossary {
         self.terms
             .iter()
             .filter_map(|t| t.get(lang).map(str::to_string))
+            .take(MAX_SPELLINGS)
             .collect()
     }
 
-    /// `text` içinde geçen terimler. Türkçe ekler için baş eşleşmesi yeter:
-    /// "Başkanlığının", "Başkanlığı" terimini bulur.
+    /// Duyulduğu gibi yazılmış kişi ve yer adlarını listedeki yazılışa çevirir.
+    pub fn correct(&self, text: &str, lang: &str) -> String {
+        if !matches!(lang, "ru" | "ar" | "fa" | "zh" | "ja" | "ko") {
+            let names: Vec<&str> = self
+                .terms
+                .iter()
+                .filter_map(Term::name)
+                .filter(|n| !is_institution(n))
+                .collect();
+            return correct(text, &names, lang);
+        }
+        text.to_string()
+    }
+
+    /// `text` içinde (ekli de olsa) geçen terimler: "Başkanlığının",
+    /// "Başkanlığı" terimini bulur.
+    ///
+    /// Kişi adının yalnız soyadı söylendiyse o da bulunur; sıradan sözcükle
+    /// karışmasın diye büyük harfle ve cümle içinde geçmesi gerekir.
     pub fn matches(&self, text: &str, lang: &str) -> Vec<Term> {
-        let words: Vec<String> = text.split_whitespace().map(normalize).collect();
-        self.terms
-            .iter()
-            .filter(|t| {
-                let Some(term) = t.get(lang) else {
-                    return false;
-                };
-                let term: Vec<String> = term.split_whitespace().map(normalize).collect();
-                let Some((last, init)) = term.split_last() else {
-                    return false;
-                };
-                words.windows(term.len()).any(|w| {
-                    w[..init.len()] == *init
-                        && w[init.len()].starts_with(last.as_str())
-                        && !last.is_empty()
-                })
-            })
-            .cloned()
-            .collect()
+        let mut out: Vec<Term> = Vec::new();
+        for term in &self.terms {
+            let Some(full) = term.get(lang) else { continue };
+            if find(text, full, lang).is_some() {
+                out.push(term.clone());
+                continue;
+            }
+            let Some((_, surname)) = term.person().and_then(|n| n.rsplit_once(' ')) else {
+                continue;
+            };
+            let alone = surname.chars().count() >= 4
+                && find(text, surname, lang)
+                    .is_some_and(|(a, _)| a > 0 && text[a..].starts_with(char::is_uppercase));
+            let surname = Term {
+                name: Some(surname.to_string()),
+                ..Term::default()
+            };
+            if alone && !out.contains(&surname) {
+                out.push(surname);
+            }
+        }
+        out
     }
 }
 
@@ -120,6 +215,25 @@ mod tests {
         assert_eq!(m[0].get("ar"), None);
         assert!(g.matches("İletişim kuruldu", "tr").is_empty());
         assert_eq!(g.spellings("ar"), vec!["أنقرة"]);
+    }
+
+    #[test]
+    fn pasted_names_and_given_translations() {
+        let g = Glossary::default().with_names(
+            "Hakan Fidan, Kaja Kallas\n\nSayıştay = Court of Accounts\nMGK = en: NSC; ar: مجلس الأمن\n",
+        );
+        assert_eq!(
+            g.spellings("tr"),
+            ["Hakan Fidan", "Kaja Kallas", "Sayıştay", "MGK"]
+        );
+        let m = g.matches("Sayıştay'ın ve Kallas'ın MGK'ya", "tr");
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0].name(), Some("Kallas")); // yalnız soyadı
+        assert_eq!(m[1].get("en"), Some("Court of Accounts"));
+        assert_eq!(m[1].get("de"), Some("Sayıştay"));
+        assert_eq!(m[2].get("ar"), Some("مجلس الأمن"));
+        let table = Glossary::default().with_names("tr\ten\nAnkara\tAnkara");
+        assert_eq!(table.spellings("en"), ["Ankara"]);
     }
 
     #[test]

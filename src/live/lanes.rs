@@ -3,7 +3,7 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 use crate::engine::{
     AsrContext, Cancel, Hypothesis, MtContext, Recognizer, StreamIo, TextTranslator,
@@ -46,52 +46,110 @@ pub struct AsrLane {
     languages: Arc<[String]>,
 }
 
+type Load = dyn Fn() -> Result<AsrLane> + Send + Sync;
+
+/// Bir tanıma modeli: ilk kullanıldığında yüklenir, sonra bellekte kalır.
+struct Route {
+    languages: Vec<String>,
+    name: String,
+    lane: OnceLock<std::result::Result<AsrLane, String>>,
+    load: Box<Load>,
+}
+
+impl Route {
+    fn lane(&self) -> Result<&AsrLane> {
+        self.lane
+            .get_or_init(|| (self.load)().map_err(|e| e.to_string()))
+            .as_ref()
+            .map_err(|e| Error::Backend(e.clone()))
+    }
+}
+
 /// Konuşma diline göre tanıma modeli seçer. Tek model de olabilir, her dile
-/// ayrı küçük model de.
+/// ayrı küçük model de. Dile özel modeller, o dil seçilince yüklenir: ofis
+/// bilgisayarının belleğinde yalnız kullanılanlar durur.
 #[derive(Clone, Default)]
 pub struct AsrRouter {
-    /// (diller, şerit); dil listesi boşsa model kendi dillerini bildirir.
-    routes: Vec<(Vec<String>, AsrLane)>,
+    routes: Vec<Arc<Route>>,
 }
 
 impl AsrRouter {
     pub fn single(lane: AsrLane) -> Self {
-        Self {
-            routes: vec![(Vec::new(), lane)],
-        }
+        let mut r = Self::default();
+        r.add(lane);
+        r
     }
 
-    pub fn add(&mut self, languages: Vec<String>, lane: AsrLane) {
-        self.routes.push((languages, lane));
+    /// Yüklü, dillerini kendisi bildiren genel model.
+    pub fn add(&mut self, lane: AsrLane) {
+        self.routes.push(Arc::new(Route {
+            languages: Vec::new(),
+            name: lane.name().to_string(),
+            lane: OnceLock::from(Ok(lane)),
+            load: Box::new(|| Err(Error::Backend("model yüklenemedi".into()))),
+        }));
+    }
+
+    /// Yalnız `languages` dilleri için, istenince yüklenecek model.
+    pub fn add_lazy(
+        &mut self,
+        languages: Vec<String>,
+        name: String,
+        load: impl Fn() -> Result<AsrLane> + Send + Sync + 'static,
+    ) {
+        self.routes.push(Arc::new(Route {
+            languages,
+            name,
+            lane: OnceLock::new(),
+            load: Box::new(load),
+        }));
+    }
+
+    fn route(&self, language: Option<&str>) -> Option<&Route> {
+        let own = language.and_then(|l| {
+            self.routes
+                .iter()
+                .find(|r| r.languages.iter().any(|x| x == l))
+        });
+        own.or_else(|| {
+            self.routes.iter().find(|r| {
+                r.languages.is_empty()
+                    && r.lane().is_ok_and(|lane| {
+                        language.is_none_or(|l| {
+                            lane.languages.is_empty() || lane.languages.iter().any(|x| x == l)
+                        })
+                    })
+            })
+        })
+        .map(Arc::as_ref)
+    }
+
+    /// Bu dil için model var mı? Modeli yüklemez.
+    pub fn supports(&self, language: Option<&str>) -> bool {
+        self.route(language).is_some()
     }
 
     /// Dile özel model varsa onu, yoksa genel modeli verir. `None` = dil
     /// algılansın; bunu yalnız genel model yapabilir.
     pub fn lane(&self, language: Option<&str>) -> Result<&AsrLane> {
-        let own = language.and_then(|l| {
-            self.routes
-                .iter()
-                .find(|(langs, _)| langs.iter().any(|x| x == l))
-        });
-        own.or_else(|| {
-            self.routes.iter().find(|(langs, lane)| {
-                langs.is_empty()
-                    && language.is_none_or(|l| {
-                        lane.languages.is_empty() || lane.languages.iter().any(|x| x == l)
-                    })
-            })
-        })
-        .map(|(_, lane)| lane)
-        .ok_or_else(|| {
-            Error::Config(match language {
-                Some(l) => format!("{l:?} dili için tanıma modeli yok"),
-                None => "konuşma dili seçilmeli: yüklü modeller dili kendisi algılamıyor".into(),
-            })
-        })
+        self.route(language)
+            .ok_or_else(|| {
+                Error::Config(match language {
+                    Some(l) => format!("{l:?} dili için tanıma modeli yok"),
+                    None => {
+                        "konuşma dili seçilmeli: yüklü modeller dili kendisi algılamıyor".into()
+                    }
+                })
+            })?
+            .lane()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.routes.is_empty()
     }
 
     pub fn names(&self) -> String {
-        let names: Vec<&str> = self.routes.iter().map(|(_, l)| l.name()).collect();
+        let names: Vec<&str> = self.routes.iter().map(|r| r.name.as_str()).collect();
         names.join(", ")
     }
 }

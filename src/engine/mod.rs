@@ -13,6 +13,7 @@ use crate::glossary::Term;
 use crate::live::policy::HypothesisKind;
 use crate::live::text::Word;
 
+pub mod checked;
 #[cfg(feature = "cpu")]
 pub mod fx;
 #[cfg(feature = "cpu")]
@@ -20,6 +21,8 @@ pub mod ggml_asr;
 pub mod load;
 #[cfg(feature = "mlx")]
 pub mod mlx;
+#[cfg(feature = "opus")]
+pub mod opus;
 pub mod scripted;
 
 /// Süren bir işi başka iş parçacığından durdurma bayrağı.
@@ -131,6 +134,27 @@ pub trait TextTranslator {
         context: &MtContext,
         cancel: &Cancel,
     ) -> Result<String>;
+}
+
+/// Aynı cümle birkaç hedefe çevrilirken ara dildeki metin bir kez üretilir.
+#[derive(Debug, Default)]
+pub struct PivotCache(std::collections::VecDeque<(String, String, String)>);
+
+impl PivotCache {
+    pub fn get(&self, text: &str, source: &str) -> Option<String> {
+        self.0
+            .iter()
+            .find(|(t, s, _)| t == text && s == source)
+            .map(|(_, _, p)| p.clone())
+    }
+
+    pub fn put(&mut self, text: &str, source: &str, pivot: &str) {
+        if self.0.len() >= 8 {
+            self.0.pop_front();
+        }
+        self.0
+            .push_back((text.to_string(), source.to_string(), pivot.to_string()));
+    }
 }
 
 /// Zamansız çıktı veren modeller için sözcük zamanlarını harf sayısına göre

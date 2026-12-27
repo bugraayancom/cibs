@@ -100,10 +100,10 @@ pub fn transcribe(engines: &Engines, pcm: &[f32], language: Option<&str>) -> Res
         );
     }
     rec.lines = lines(&words);
-    if rec.language.as_deref() == Some("tr") {
-        for line in &mut rec.lines {
-            line.text = crate::live::turkish::written(&line.text);
-        }
+    let lang = rec.language.clone().unwrap_or_default();
+    for line in &mut rec.lines {
+        line.text = crate::live::session::written(&line.text, &lang);
+        line.text = engines.glossary.correct(&line.text, &lang);
     }
     Ok(rec)
 }

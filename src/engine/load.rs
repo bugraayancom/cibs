@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use clap::Args;
 
+use super::checked::CheckedTranslator;
 use super::TextTranslator;
 use crate::error::{Error, Result};
 use crate::glossary::Glossary;
@@ -15,7 +16,8 @@ use crate::live::vad::{EnergyVad, Vad};
 /// Bütün komutların ortak model seçenekleri.
 ///
 /// `--models` verilirse şu düzen aranır: `tanima/*.gguf`, `vad/*.gguf`,
-/// `ceviri/<kaynak>-<hedef>/`, `sozluk.tsv`. Tek tek verilen
+/// `ceviri/<kaynak>-<hedef>/` (Firefox), `ceviri-kesin/<ad>/` (OPUS-MT),
+/// `sozluk.tsv`, `adlar.txt` (her satırda bir ad). Tek tek verilen
 /// yollar bunların önüne geçer; model değiştirmek dosya değiştirmektir.
 ///
 /// Tanıma klasöründeki dosya adı dilleri söyler: `tr_kulak.gguf` yalnız
@@ -35,6 +37,11 @@ pub struct EngineArgs {
     /// Çeviri modeli: Firefox modelleri klasörü ya da (Mac) Qwen3 klasörü.
     #[arg(long, visible_alias = "translator-dir")]
     pub mt: Option<PathBuf>,
+
+    /// Kesin cümleler için daha iyi, yavaş model: OPUS-MT klasörü. Yoksa
+    /// `--mt` modeli kesin cümleleri de çevirir.
+    #[arg(long)]
+    pub final_mt: Option<PathBuf>,
 
     /// Taslaklar için ayrı, hızlı çeviri modeli (isteğe bağlı).
     #[arg(long)]
@@ -125,9 +132,16 @@ impl EngineArgs {
             #[cfg(feature = "mlx")]
             &gpu,
         )?;
-        let draft_mt = match &self.draft_mt {
+        // Kesin model yavaşsa taslaklar kendi şeridinde, onu beklemeden döner.
+        let split = self.strong_dir().is_some();
+        let drafts = match &self.draft_mt {
+            None if split => self.translation_dir(),
+            p => p.clone(),
+        };
+        let draft_mt = match &drafts {
             Some(p) => Some(spawn_mt(
                 p.clone(),
+                None,
                 mt_threads,
                 #[cfg(feature = "mlx")]
                 gpu.clone(),
@@ -143,15 +157,34 @@ impl EngineArgs {
         })
     }
 
+    fn translation_dir(&self) -> Option<PathBuf> {
+        self.mt.clone().or_else(|| self.in_models("ceviri"))
+    }
+
+    /// Kesin cümle modelinin klasörü, bu derleme onu çalıştırabiliyorsa.
+    fn strong_dir(&self) -> Option<PathBuf> {
+        let dir = self
+            .final_mt
+            .clone()
+            .or_else(|| self.in_models("ceviri-kesin"))?;
+        if cfg!(feature = "opus") {
+            return Some(dir);
+        }
+        tracing::warn!("bu derleme OPUS-MT içermiyor (--features opus); kesin cümleleri de --mt modeli çevirecek");
+        None
+    }
+
     fn translation(
         &self,
         threads: usize,
         #[cfg(feature = "mlx")] gpu: &super::mlx::GpuLock,
     ) -> Result<Option<MtLane>> {
-        let path = self.mt.clone().or_else(|| self.in_models("ceviri"));
-        let Some(path) = path else { return Ok(None) };
+        let Some(path) = self.translation_dir() else {
+            return Ok(None);
+        };
         Ok(Some(spawn_mt(
             path,
+            self.strong_dir(),
             threads,
             #[cfg(feature = "mlx")]
             gpu.clone(),
@@ -159,13 +192,21 @@ impl EngineArgs {
     }
 
     fn load_glossary(&self) -> Result<Glossary> {
-        match self
+        let glossary = match self
             .glossary
             .clone()
             .or_else(|| self.in_models("sozluk.tsv"))
         {
-            Some(p) => Glossary::load(&p),
-            None => Ok(Glossary::default()),
+            Some(p) => Glossary::load(&p)?,
+            None => Glossary::default(),
+        };
+        // Kurumun sürekli geçen adları; toplantıya özel olanlar ekrandan eklenir.
+        match self.in_models("adlar.txt") {
+            Some(p) => {
+                let names = std::fs::read_to_string(&p).map_err(|e| Error::io(&p, e))?;
+                Ok(glossary.with_names(&names))
+            }
+            None => Ok(glossary),
         }
     }
 
@@ -190,10 +231,22 @@ impl EngineArgs {
                 return Ok(AsrRouter::single(load(path)?));
             }
             let mut router = AsrRouter::default();
+            let lookahead = self.lookahead;
             for file in ggufs(path) {
-                router.add(file_languages(&file), load(&file)?);
+                let languages = file_languages(&file);
+                if languages.is_empty() {
+                    router.add(load(&file)?);
+                    continue;
+                }
+                let name = file
+                    .file_stem()
+                    .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+                router.add_lazy(languages, name, move || {
+                    let model = super::ggml_asr::GgmlRecognizer::load(&file, threads, lookahead)?;
+                    Ok(AsrLane::spawn(Box::new(model)))
+                });
             }
-            if router.names().is_empty() {
+            if router.is_empty() {
                 return Err(no_model(path));
             }
             Ok(router)
@@ -227,17 +280,37 @@ impl EngineArgs {
 
 fn spawn_mt(
     path: PathBuf,
+    strong: Option<PathBuf>,
     threads: usize,
     #[cfg(feature = "mlx")] gpu: super::mlx::GpuLock,
 ) -> Result<MtLane> {
     MtLane::spawn(move || {
-        load_mt(
+        let base = load_mt(
             &path,
             threads,
             #[cfg(feature = "mlx")]
             &gpu,
-        )
+        )?;
+        let strong = strong.and_then(|p| load_strong(&p, threads));
+        Ok(Box::new(CheckedTranslator::new(base, strong)))
     })
+}
+
+/// Kesin cümle modeli açılamazsa kurulum yine çalışır, yalnız uyarır.
+#[cfg(feature = "opus")]
+fn load_strong(path: &Path, threads: usize) -> Option<Box<dyn TextTranslator>> {
+    match super::opus::OpusTranslator::open(path, threads) {
+        Ok(m) => Some(Box::new(m)),
+        Err(e) => {
+            tracing::warn!(error = %e, "kesin cümle modeli açılamadı");
+            None
+        }
+    }
+}
+
+#[cfg(not(feature = "opus"))]
+fn load_strong(_path: &Path, _threads: usize) -> Option<Box<dyn TextTranslator>> {
+    None
 }
 
 fn load_mt(

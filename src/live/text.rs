@@ -137,6 +137,19 @@ pub fn ends_sentence(word: &str, next: Option<&str>) -> bool {
     next.is_none_or(|n| !starts_lower(n))
 }
 
+/// Noktası baş harf ya da sıra sayısı da olabilen sözcük ("Super G. New ...",
+/// "saat 15. Sonra"): ardından büyük harfli bir sözcük geliyorsa cümle sonu
+/// olabilir, kararı aradaki duraklama verir.
+pub fn may_end_sentence(word: &str, next: &str) -> bool {
+    let core = word.trim_end_matches(CLOSERS);
+    has_terminator(word)
+        && !ABBREVIATIONS.contains(&normalize(core).as_str())
+        && next
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .is_some_and(char::is_uppercase)
+}
+
 fn starts_upper(w: &str) -> bool {
     !starts_lower(w)
 }
@@ -165,8 +178,13 @@ pub fn common_prefix(a: &[Word], b: &[Word]) -> usize {
 /// Model daha önce kesinleşmiş bir sözcüğü sonradan bölse ya da birleştirse
 /// bile ("üç yüz" → "300") sonraki sözcükler kaymaz.
 pub fn align_prefix(anchor: &[Word], hyp: &[Word]) -> usize {
+    align_prefix_distance(anchor, hyp).0
+}
+
+/// [`align_prefix`] ile birlikte düzenleme uzaklığı (sözcük).
+pub fn align_prefix_distance(anchor: &[Word], hyp: &[Word]) -> (usize, usize) {
     if anchor.is_empty() {
-        return 0;
+        return (0, 0);
     }
     let a: Vec<String> = anchor.iter().map(|w| normalize(&w.text)).collect();
     let h: Vec<String> = hyp.iter().map(|w| normalize(&w.text)).collect();
@@ -183,10 +201,11 @@ pub fn align_prefix(anchor: &[Word], hyp: &[Word]) -> usize {
     }
     let best = *row.iter().min().unwrap_or(&0);
     let want = a.len();
-    (0..row.len())
+    let n = (0..row.len())
         .filter(|&p| row[p] == best)
         .min_by_key(|&p| p.abs_diff(want))
-        .unwrap_or(0)
+        .unwrap_or(0);
+    (n, best)
 }
 
 #[cfg(test)]
@@ -216,6 +235,15 @@ mod tests {
         assert!(!ends_sentence("geldi", None));
         assert!(ends_sentence("了。", None));
         assert!(ends_sentence("dedi.\"", Some("Ardından")));
+    }
+
+    #[test]
+    fn initials_may_end_a_sentence() {
+        assert!(may_end_sentence("G.", "New"));
+        assert!(may_end_sentence("15.", "Sonra"));
+        assert!(!may_end_sentence("Dr.", "Moll"));
+        assert!(!may_end_sentence("29.", "yüzyıl"));
+        assert!(!may_end_sentence("Super", "New"));
     }
 
     #[test]

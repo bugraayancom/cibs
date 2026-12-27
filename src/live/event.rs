@@ -31,7 +31,11 @@ pub struct LiveEvent {
     pub lang: String,
     /// hedef dil kodu → çeviri
     pub tr: BTreeMap<String, String>,
-    /// Kaynaktaki bir sayının çeviride bulunamadığı hedef diller.
+    /// Kesin satırda: bu bölümün son sesli anı (sn), sessizlik algılayıcısına
+    /// göre. Gecikme buradan ölçülür; kaydın sonundaki oda sesi sayılmaz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t_voice: Option<f64>,
+    /// Sayıları kaynakla tutmayan (eksik ya da fazla) hedef diller.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub check: Vec<String>,
 }

@@ -1,143 +1,82 @@
 //! Türkçe yazıyla söylenen sayıları rakama çevirir: "bin dokuz yüz yetmiş
 //! dokuzda" → "1979'da". Bazı tanıma modelleri sayıları yalnız yazıyla verir;
-//! rakam hem ekranda kolay okunur hem de çeviride denetlenebilir.
+//! rakam hem ekranda kolay okunur hem de çeviride denetlenebilir. (Küçük
+//! çeviri modelleri yazıyla sayıların üçte birini bozuyor.)
 //!
-//! Bilerek temkinlidir: "bir", "iki üç kişi", "yüzünden", "bin arabaya" gibi
-//! belirsiz tek sözcükler olduğu gibi bırakılır.
+//! Temkinlidir: "bir", "iki üç kişi", "yüzünden", "bin arabaya" gibi küçük ya
+//! da belirsiz tek sözcükler olduğu gibi bırakılır.
 
+use std::sync::LazyLock;
+
+use regex::{Captures, Regex};
+
+use super::numex::{
+    loose_turkish, lower, re, strip_turkish, turkish_unit, TurkishUnit, TURKISH_STOP,
+};
 use super::text::is_unspaced;
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Unit {
-    One(u64),
-    Ten(u64),
-    Hundred,
-    Scale(u64),
-}
-
-const WORDS: &[(&str, Unit)] = &[
-    ("bir", Unit::One(1)),
-    ("iki", Unit::One(2)),
-    ("üç", Unit::One(3)),
-    ("dört", Unit::One(4)),
-    ("beş", Unit::One(5)),
-    ("altı", Unit::One(6)),
-    ("yedi", Unit::One(7)),
-    ("sekiz", Unit::One(8)),
-    ("dokuz", Unit::One(9)),
-    ("on", Unit::Ten(10)),
-    ("yirmi", Unit::Ten(20)),
-    ("otuz", Unit::Ten(30)),
-    ("kırk", Unit::Ten(40)),
-    ("elli", Unit::Ten(50)),
-    ("altmış", Unit::Ten(60)),
-    ("yetmiş", Unit::Ten(70)),
-    ("seksen", Unit::Ten(80)),
-    ("doksan", Unit::Ten(90)),
-    ("yüz", Unit::Hundred),
-    ("bin", Unit::Scale(1_000)),
-    ("milyon", Unit::Scale(1_000_000)),
-    ("milyar", Unit::Scale(1_000_000_000)),
-    ("trilyon", Unit::Scale(1_000_000_000_000)),
-];
-
-const SUFFIXES: &[&str] = &[
-    "da", "de", "ta", "te", "dan", "den", "tan", "ten", "a", "e", "ya", "ye", "ı", "i", "u", "ü",
-    "yı", "yi", "yu", "yü", "sı", "si", "ın", "in", "un", "ün", "nın", "nin", "nun", "nün", "ında",
-    "inde", "unda", "ünde", "ından", "inden", "undan", "ünden", "ına", "ine", "una", "üne", "lar",
-    "ler", "lara", "lere", "larda", "lerde", "ların", "lerin", "larında", "lerinde",
-];
 
 const ORDINALS: &[&str] = &["ıncı", "inci", "uncu", "üncü", "ncı", "nci"];
 
-enum Tail {
-    None,
-    Suffix(String),
-    Ordinal,
-}
+/// Sayı kökü gibi başlayan ama önünde sayı olsa da sayı olmayanlar.
+const NOT_NUMBERS: &[&str] = &["bina", "binici", "yüzyıl", "yüzey", "yüzme", "yüzücü"];
 
-fn lower(s: &str) -> String {
-    s.chars()
-        .flat_map(|c| match c {
-            'I' => 'ı'.to_lowercase(),
-            'İ' => 'i'.to_lowercase(),
-            c => c.to_lowercase(),
-        })
-        .collect()
-}
-
-/// Sözcüğü (noktalamasız, küçük harf) sayı + ek olarak çözer.
-fn number_word(w: &str) -> Option<(Unit, Tail)> {
-    if w == "yüzde" {
-        return None; // yüzde yirmi
-    }
-    let w = &w.replace("dörd", "dört");
-    // En uzun eşleşme: "altmış", "altı"dan önce.
-    let (word, unit) = WORDS
-        .iter()
-        .filter(|(k, _)| w.starts_with(k))
-        .max_by_key(|(k, _)| k.len())?;
-    let rest = w[word.len()..].trim_start_matches(['\'', '’']);
-    let tail = if rest.is_empty() {
-        Tail::None
-    } else if ORDINALS.contains(&rest) {
-        Tail::Ordinal
-    } else if SUFFIXES.contains(&rest) {
-        Tail::Suffix(rest.to_string())
-    } else {
-        return None;
-    };
-    Some((*unit, tail))
-}
-
-/// Söylenen sayının adım adım kurulan değeri; kurala uymayan sözcüğü almaz.
-#[derive(Default, Clone, Copy)]
-struct Builder {
-    total: u64,
-    /// Binler basamağından küçük öbek ve içinde en son eklenen basamak.
-    group: u64,
-    filled: u64,
-    /// Son çarpan; bir sonraki bundan küçük olmalı.
-    scale: Option<u64>,
-    words: usize,
-}
-
-impl Builder {
-    fn push(&mut self, unit: Unit) -> bool {
-        // `filled`: öbekte dolu olan en küçük basamağın değeri (1, 10, 100).
-        let free = |place: u64, filled: u64| filled == 0 || filled > place;
-        match unit {
-            Unit::One(v) if free(1, self.filled) => {
-                self.group += v;
-                self.filled = 1;
-            }
-            Unit::Ten(v) if free(10, self.filled) => {
-                self.group += v;
-                self.filled = 10;
-            }
-            // "iki yüz" ya da yalın "yüz".
-            Unit::Hundred if self.group < 10 && self.group != 1 => {
-                self.group = self.group.max(1) * 100;
-                self.filled = 100;
-            }
-            Unit::Scale(s) if self.scale.is_none_or(|last| s < last) => {
-                if self.group == 0 && s != 1_000 {
-                    return false; // yalın "milyon"
-                }
-                self.total += self.group.max(1) * s;
-                self.group = 0;
-                self.filled = 0;
-                self.scale = Some(s);
-            }
-            _ => return false,
+/// Kalıpları, sözcüğün büyük harfle başlayanını da tanıyacak biçimde kurar.
+fn any_case(words: &str) -> String {
+    let one = |w: &str| {
+        let mut c = w.chars();
+        match c.next() {
+            Some('i') => format!("[iİ]{}", c.as_str()),
+            Some(f) => format!("[{f}{}]{}", f.to_uppercase(), c.as_str()),
+            None => String::new(),
         }
-        self.words += 1;
-        true
-    }
+    };
+    words.split('|').map(one).collect::<Vec<_>>().join("|")
+}
 
-    fn value(&self) -> u64 {
-        self.total + self.group
+struct Patterns {
+    glued_tens: Regex,
+    glued_units: Regex,
+    decimal: Regex,
+    decimal_suffixed: Regex,
+    half: Regex,
+}
+
+static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
+    let unit = any_case("bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz");
+    let ten = any_case("on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan");
+    // 0-999 arası bir sayı.
+    let small = format!(
+        "(?:[sS]ıfır|(?:(?:{unit}) )?[yY]üz(?: (?:{ten}))?(?: (?:{unit}))?|(?:{ten})(?: (?:{unit}))?|{unit})"
+    );
+    let re = |s: String| Regex::new(&s).expect("düzenli ifade");
+    Patterns {
+        glued_tens: re(format!(r"\b({ten})({unit})\b")),
+        glued_units: re(format!(r"\b({unit}|[oO]n)(yüz\b|bin\b|milyon|milyar)")),
+        decimal: re(format!(
+            r"\b({small}) virgül ((?:sıfır )?{small})( (?:milyon|milyar|trilyon|bin)\b)?\b"
+        )),
+        decimal_suffixed: re(format!(r"\b({small}) virgül ((?:sıfır )?{small})(\w)")),
+        half: re(format!(r"\b({small}) buçuk (milyon|milyar|trilyon|bin)\b")),
     }
+});
+
+/// 0-999 arası, sözcükleri ayrı yazılmış sayının değeri.
+fn small_value(words: &str) -> u64 {
+    lower(words, "tr")
+        .split(' ')
+        .fold(0, |v, w| match turkish_unit(w) {
+            Some(TurkishUnit::Number(100.0)) => v.max(1) * 100,
+            Some(TurkishUnit::Number(n)) => v + n as u64,
+            _ => v,
+        })
+}
+
+fn decimal(whole: &str, fraction: &str) -> String {
+    let (zero, rest) = match fraction.strip_prefix("sıfır ") {
+        Some(rest) => ("0", rest),
+        None => ("", fraction),
+    };
+    format!("{},{zero}{}", small_value(whole), small_value(rest))
 }
 
 fn grouped(v: u64) -> String {
@@ -155,19 +94,24 @@ fn grouped(v: u64) -> String {
     out
 }
 
-fn formatted(b: &Builder) -> String {
-    let v = b.value();
-    let round = [
+fn formatted(v: u64) -> String {
+    for (scale, name) in [
         (1_000_000_000_000, "trilyon"),
         (1_000_000_000, "milyar"),
         (1_000_000, "milyon"),
-        (1_000, "bin"),
-    ];
-    for (scale, name) in round {
-        // "35 bin", "5 milyon"; ama "2000" (yıl olabilir).
-        if v >= scale && v % scale == 0 && v / scale < 1000 && !(scale == 1_000 && v < 10_000) {
-            return format!("{} {name}", v / scale);
+    ] {
+        // "3,2 milyon", "5 milyar"
+        if v >= scale && v % (scale / 10) == 0 && v / scale < 1000 {
+            let tenth = v % scale / (scale / 10);
+            return match tenth {
+                0 => format!("{} {name}", v / scale),
+                t => format!("{},{t} {name}", v / scale),
+            };
         }
+    }
+    // "35 bin"; ama "2000" (yıl olabilir).
+    if (10_000..1_000_000).contains(&v) && v % 1_000 == 0 {
+        return format!("{} bin", v / 1_000);
     }
     grouped(v)
 }
@@ -190,6 +134,26 @@ pub fn join_split_i(text: &str) -> String {
     out.join(" ")
 }
 
+/// Sözcük, cümle bitiren bir yükleme benziyor mu ("geldi", "gidecekler",
+/// "önemlidir", "var")? Yanılırsa yalnız kapanış birkaç yüz ms oynar.
+pub fn looks_finished(word: &str) -> bool {
+    let w: String = lower(word, "tr")
+        .chars()
+        .filter(|c| c.is_alphabetic())
+        .collect();
+    if matches!(
+        w.as_str(),
+        "var" | "yok" | "değil" | "evet" | "hayır" | "ederim" | "teşekkürler"
+    ) {
+        return true;
+    }
+    w.chars().count() > 3
+        && re!(
+            r"(?:[dt][ıiuü](?:m|n|k|n[ıiuü]z|l[ae]r)?|[dt][ıiuü]r(?:l[ae]r)?|yor(?:um|sun|uz|sunuz|lar)?|[ae]c[ae][kğ](?:[ıi]m|s[ıi]n|[ıi]z|s[ıi]n[ıi]z|l[ae]r)?|m[ıiuü]ş(?:[ıiuü]m|s[ıiuü]n|[ıiuü]z|l[ae]r)?|m[ae]l[ıi](?:y[ıi]m|y[ıi]z|s[ıi]n)?|[ıiuüae]r(?:[ıiuü]m|s[ıiuü]n|[ıiuü]z|l[ae]r)?|m[ae]z(?:l[ae]r)?)$"
+        )
+        .is_match(&w)
+}
+
 /// Türkçe tanıma çıktısının ekrana ve çeviriye giden yazımı.
 pub fn written(text: &str) -> String {
     digits(&join_split_i(text))
@@ -197,64 +161,165 @@ pub fn written(text: &str) -> String {
 
 /// `text` içindeki söylenmiş sayıları rakama çevirir.
 pub fn digits(text: &str) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
     if text.chars().any(is_unspaced) {
         return text.to_string();
     }
-    let mut out: Vec<String> = Vec::with_capacity(words.len());
-    let mut i = 0;
-    while i < words.len() {
-        let mut b = Builder::default();
-        let mut tail = Tail::None;
-        let mut end_punct = "";
-        let mut lead = "";
-        let mut j = i;
-        while j < words.len() {
-            let raw = words[j];
-            let core = raw.trim_start_matches(|c: char| !c.is_alphanumeric());
-            let prefix = &raw[..raw.len() - core.len()];
-            let core = core.trim_end_matches(|c: char| !c.is_alphanumeric());
-            let suffix = &raw[prefix.len() + core.len()..];
-            if j > i && !prefix.is_empty() {
-                break;
-            }
-            let Some((unit, t)) = number_word(&lower(core)) else {
-                break;
-            };
-            if !b.push(unit) {
-                break;
-            }
-            if j == i {
-                lead = prefix;
-            }
-            j += 1;
-            end_punct = suffix;
-            let stop = !matches!(t, Tail::None) || !suffix.is_empty();
-            tail = t;
-            if stop {
-                break;
-            }
+    let p = &*PATTERNS;
+    let t = p.glued_tens.replace_all(text, "$1 $2");
+    let t = p.glued_units.replace_all(&t, "$1 $2");
+    let t = p.decimal.replace_all(&t, |c: &Captures| {
+        let scale = c.get(3).map_or("", |m| m.as_str());
+        format!("{}{scale}", decimal(&c[1], &c[2]))
+    });
+    let t = p.decimal_suffixed.replace_all(&t, |c: &Captures| {
+        format!("{}'{}", decimal(&c[1], &c[2]), &c[3])
+    });
+    let t = p.half.replace_all(&t, |c: &Captures| {
+        format!("{},5 {}", small_value(&c[1]), &c[2])
+    });
+    whole_numbers(&t)
+}
+
+/// Bir sayı öbeği: kapsadığı sözcük sayısı, değeri ve son sözcüğün eki.
+struct Phrase {
+    words: usize,
+    value: u64,
+    suffix: String,
+}
+
+fn phrase(t: &str, words: &[(usize, usize)], first: usize) -> Phrase {
+    let (mut total, mut scale) = (0u64, None::<u64>);
+    let mut group = None::<u64>;
+    let mut suffix = String::new();
+    let mut n = 0;
+    for (k, &(a, b)) in words[first..].iter().enumerate() {
+        if k > 0 && &t[words[first + k - 1].1..a] != " " {
+            break;
         }
-        let single_ok = b.words == 1 && (20..100).contains(&b.value());
-        if b.words >= 2 || single_ok {
-            let n = formatted(&b);
-            out.push(match tail {
-                Tail::None => format!("{lead}{n}{end_punct}"),
-                Tail::Suffix(s) => format!("{lead}{n}'{s}{end_punct}"),
-                Tail::Ordinal => format!("{lead}{n}.{}", end_punct.trim_start_matches('.')),
-            });
-            i = j;
+        let w = lower(&t[a..b], "tr");
+        // "dörtte", "dörde": kök yumuşar.
+        let w = w.replace("dörd", "dört");
+        let base = if turkish_unit(&w).is_some() {
+            Some(w.as_str())
+        } else if NOT_NUMBERS.iter().any(|n| w.starts_with(n))
+            || w.ends_with("ce")
+            || w.ends_with("ca")
+        {
+            None // "iki yüzyıl", "beş binada", "yüzlerce"
+        } else if k > 0 {
+            loose_turkish(&w)
+        } else if TURKISH_STOP.contains(&w.as_str()) || w == "bir" {
+            None
         } else {
-            out.push(words[i].to_string());
-            i += 1;
+            strip_turkish(&w)
+        };
+        let Some(base) = base else { break };
+        let rest = &w[base.len()..];
+        if k == 0 && base == "on" && !rest.is_empty() {
+            break; // "ona", "onlar"
+        }
+        match turkish_unit(base) {
+            Some(TurkishUnit::Number(100.0)) => match group {
+                None => group = Some(100),
+                Some(g @ 2..=9) => group = Some(g * 100),
+                Some(_) => break,
+            },
+            Some(TurkishUnit::Number(v)) => {
+                let v = v as u64;
+                match group {
+                    None => group = Some(v),
+                    Some(g)
+                        if v > 0
+                            && v < g
+                            && ((g % 100 == 0 && v < 100)
+                                || (g % 10 == 0 && g % 100 > 0 && v < 10)) =>
+                    {
+                        group = Some(g + v);
+                    }
+                    Some(_) => break,
+                }
+            }
+            Some(TurkishUnit::Scale(s)) => {
+                let s = s as u64;
+                if scale.is_some_and(|last| s >= last) {
+                    break;
+                }
+                total += group.unwrap_or(1) * s;
+                scale = Some(s);
+                group = None;
+            }
+            None => break,
+        }
+        n = k + 1;
+        if !rest.is_empty() {
+            suffix = rest.to_string();
+            break;
         }
     }
-    out.join(" ")
+    Phrase {
+        words: n,
+        value: total + group.unwrap_or(0),
+        suffix,
+    }
+}
+
+fn whole_numbers(t: &str) -> String {
+    let words: Vec<(usize, usize)> = re!(r"[^\W\d_]+")
+        .find_iter(t)
+        .map(|m| (m.start(), m.end()))
+        .collect();
+    let word = |i: usize| words.get(i).map(|&(a, b)| lower(&t[a..b], "tr"));
+    let mut out = String::with_capacity(t.len());
+    let mut last = 0;
+    let mut i = 0;
+    while i < words.len() {
+        let p = phrase(t, &words, i);
+        let before = i.checked_sub(1).and_then(word).unwrap_or_default();
+        let after = word(i + p.words).unwrap_or_default();
+        // "3 bin": rakamdan sonra gelen çarpan zaten yazılmıştır.
+        let after_digit = re!(r"\d ?$").is_match(&t[..words[i].0]);
+        let lone_scale = p.words == 1 && p.value >= 1_000 && p.value % 1_000 == 0;
+        let idiom = p.words == 1
+            && match p.value {
+                50 => matches!(before.as_str(), "sağ" | "sol"),
+                100 => before == "bir",
+                10 => {
+                    before.starts_with("parmağ")
+                        || after == "parmak"
+                        || after.starts_with("parmağ")
+                        || after.starts_with("numara")
+                }
+                _ => false,
+            };
+        if p.words == 0 || p.value < 10 || after_digit || lone_scale || idiom {
+            i += p.words.max(1);
+            continue;
+        }
+        out.push_str(&t[last..words[i].0]);
+        out.push_str(&formatted(p.value));
+        if ORDINALS.contains(&p.suffix.as_str()) {
+            out.push('.');
+        } else if p.suffix.starts_with("lı")
+            || p.suffix.starts_with("li")
+            || p.suffix.starts_with("lu")
+            || p.suffix.starts_with("lü")
+        {
+            out.push(' ');
+            out.push_str(&p.suffix);
+        } else if !p.suffix.is_empty() {
+            out.push('\'');
+            out.push_str(&p.suffix);
+        }
+        last = words[i + p.words - 1].1;
+        i += p.words;
+    }
+    out.push_str(&t[last..]);
+    out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{digits, written};
+    use super::{digits, looks_finished, written};
 
     #[test]
     fn split_capital_i_is_joined() {
@@ -266,6 +331,31 @@ mod tests {
     }
 
     #[test]
+    fn finished_verbs() {
+        for w in [
+            "geldi.",
+            "gidiyorlar",
+            "önemlidir.",
+            "yapacağız",
+            "olmalı",
+            "var.",
+            "bilirler.",
+        ] {
+            assert!(looks_finished(w), "{w}");
+        }
+        for w in [
+            "ve",
+            "Bakanı",
+            "nedeniyle",
+            "gittiğinizde",
+            "ülkenin",
+            "için",
+        ] {
+            assert!(!looks_finished(w), "{w}");
+        }
+    }
+
+    #[test]
     fn years_and_counts() {
         assert_eq!(
             digits("Bin dokuz yüz yetmiş dokuzda kuruldu."),
@@ -273,12 +363,35 @@ mod tests {
         );
         assert_eq!(digits("iki bin on dokuz yılında"), "2019 yılında");
         assert_eq!(digits("otuz beş bin kişi"), "35 bin kişi");
-        assert_eq!(digits("üç milyon iki yüz bin lira"), "3.200.000 lira");
+        assert_eq!(digits("üç milyon iki yüz bin lira"), "3,2 milyon lira");
         assert_eq!(digits("yüzde yirmi beş arttı"), "yüzde 25 arttı");
         assert_eq!(digits("on sekiz tane madalya"), "18 tane madalya");
         assert_eq!(digits("on dokuzuncu yüzyıl"), "19. yüzyıl");
         assert_eq!(digits("beş milyon, altı yüz"), "5 milyon, 600");
         assert_eq!(digits("sayı yirmi."), "sayı 20.");
+        assert_eq!(
+            digits("bin yedi yüz elli beşteki bir deprem"),
+            "1755'teki bir deprem"
+        );
+        assert_eq!(
+            digits("on iki kişi, yüzde yüz doğru"),
+            "12 kişi, yüzde 100 doğru"
+        );
+        assert_eq!(digits("bin sekiz yüz yirmi dörtte"), "1824'te");
+    }
+
+    #[test]
+    fn decimals_halves_and_glued_words() {
+        assert_eq!(
+            digits("İki virgül sekiz milyar sterlin"),
+            "2,8 milyar sterlin"
+        );
+        assert_eq!(digits("beş virgül altıyla"), "5,6'yla");
+        assert_eq!(digits("üç virgül yirmialtı milyon"), "3,26 milyon");
+        assert_eq!(digits("on iki virgül sıfır beş"), "12,05");
+        assert_eq!(digits("Bir buçuk milyar"), "1,5 milyar");
+        assert_eq!(digits("onbin kişi, yirmialtı kişi"), "10 bin kişi, 26 kişi");
+        assert_eq!(digits("üç milyon iki yüz bin"), "3,2 milyon");
     }
 
     #[test]
@@ -291,8 +404,8 @@ mod tests {
             "on parmağında on marifet",
             "onlar geldi",
             "milyonlarca insan",
-            "yüzde yüz doğru",
             "altında kaldı",
+            "iki yüzyıl önce yüzlerce kişi beş binada",
         ] {
             assert_eq!(digits(s), s);
         }

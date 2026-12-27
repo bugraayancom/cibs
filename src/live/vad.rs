@@ -173,6 +173,21 @@ impl SpeechTracker {
     }
 }
 
+impl SpeechTracker {
+    /// Son sözcüğü `word_end` anında bittiği sanılan bölümün son sesli anı.
+    /// Tanıma modelinin sözcük zamanları birkaç yüz ms şaşabildiğinden, o
+    /// civarda konuşma kesiliyorsa kesildiği an, kesilmiyorsa sözcük sonu.
+    pub fn voice_end(&self, word_end: f64) -> f64 {
+        const SLACK: f64 = 0.6;
+        self.segments
+            .iter()
+            .map(|(_, end)| *end)
+            .filter(|end| (end - word_end).abs() <= SLACK)
+            .min_by(|a, b| (a - word_end).abs().total_cmp(&(b - word_end).abs()))
+            .unwrap_or(word_end)
+    }
+}
+
 /// `samples` içinde `from` örneğinden sonraki en sessiz 100 ms'nin ortası.
 /// Duraklamasız uzun konuşma, en az zararla buradan kesilir.
 pub fn quietest_point(samples: &[f32], from: usize) -> usize {
@@ -214,6 +229,17 @@ mod tests {
         // Geçmiş bir an için de doğru yanıt verir.
         assert!((t.silence_at(1.8) - 0.3).abs() < 1e-6);
         assert!(t.silence_at(1.0) < 1e-6);
+    }
+
+    #[test]
+    fn voice_end_ignores_room_tone_and_running_speech() {
+        let mut t = tracker();
+        t.push(&[0.9; 10]);
+        t.push(&[0.0; 20]);
+        t.push(&[0.9; 30]);
+        assert!((t.voice_end(1.3) - 1.0).abs() < 1e-6);
+        // Konuşma kesilmeden süren yerde sözcüğün kendi sonu.
+        assert!((t.voice_end(4.0) - 4.0).abs() < 1e-6);
     }
 
     #[test]

@@ -24,6 +24,9 @@ mlx = ["dep:mlx-rs"]
 # Ekran kartsız Windows/Linux (ve istenirse Mac) için işlemci arka ucu:
 # konuşma tanıma transcribe.cpp (ggml), çeviri Firefox modelleri (fxtranslate).
 cpu = ["dep:transcribe-cpp", "dep:fxtranslate"]
+# Kesin cümleler için OPUS-MT büyük modelleri (CTranslate2, C++ derler).
+# Bu özellik ya da model klasörü yoksa Firefox modelleri tek başına çalışır.
+opus = ["cpu", "dep:ct2rs"]
 # Compatibility no-op: audio decoding shells out to the system `ffmpeg` binary
 # at runtime, nothing is compiled or linked at build time.
 build-ffmpeg = []
@@ -35,6 +38,7 @@ mlx-rs = { version = "0.25.3", optional = true, features = ["metal", "accelerate
 
 transcribe-cpp = { version = "0.6.0", optional = true, default-features = false }
 fxtranslate = { version = "0.5.1", optional = true }
+ct2rs = { version = "0.12.0", optional = true, default-features = false, features = ["ruy", "sentencepiece"] }
 
 # model loading
 safetensors = "0.6"
@@ -53,6 +57,7 @@ realfft = "3"
 # errors / logging / cli
 anyhow = "1"
 thiserror = "2"
+regex = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }

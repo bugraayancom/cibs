@@ -5,12 +5,13 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::clock::Clock;
+use super::draft::{DraftConfig, DraftGate};
 use super::event::{EventKind, LiveEvent};
 use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
-use super::numbers::number_missing;
+use super::numex;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig};
 use super::text::Word;
 use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
@@ -31,6 +32,24 @@ pub struct Engines {
     pub glossary: Arc<Glossary>,
 }
 
+impl Engines {
+    /// Bu diller için gereken modelleri belleğe alır; yoksa ilk cümle modelin
+    /// yüklenmesini bekler.
+    pub fn warm_up(&self, language: Option<&str>, targets: &[String]) {
+        if self.asr.supports(language) {
+            let _ = self.asr.lane(language);
+        }
+        let Some(source) = language else { return };
+        for target in targets.iter().filter(|t| *t != source) {
+            for lane in self.draft_mt.iter().chain(&self.mt) {
+                if lane.supports(source, target) {
+                    let _ = lane.translate_blocking("1.", source, target, MtContext::default());
+                }
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SessionConfig {
     /// Konuşma dili kodu; `None` = model algılasın (destekliyorsa).
@@ -38,10 +57,17 @@ pub struct SessionConfig {
     pub targets: Vec<String>,
     /// Cümle bitmeden taslak çeviri göster.
     pub drafts: bool,
+    pub draft: DraftConfig,
+    /// Toplantının adları ve terimleri; biçim: [`Glossary::with_names`].
+    pub names: String,
     pub policy: PolicyConfig,
     pub speech: SpeechConfig,
     /// Pencereli modellerde iki çözüm arasındaki en az yeni ses (sn).
     pub step: f64,
+    /// Pencereli modelin ara çözümlere ayırabileceği işlemci payı: çözüm
+    /// uzadıkça (uzun cümle, yavaş ya da meşgul bilgisayar) ara çözümler
+    /// seyrekleşir. Duraklamadaki çözüm beklemez.
+    pub decode_share: f64,
     /// Konuşma başlangıcından önce alınan pay (sn).
     pub preroll: f64,
 }
@@ -52,9 +78,12 @@ impl Default for SessionConfig {
             language: None,
             targets: Vec::new(),
             drafts: true,
+            draft: DraftConfig::default(),
+            names: String::new(),
             policy: PolicyConfig::default(),
             speech: SpeechConfig::default(),
             step: 0.6,
+            decode_share: 0.35,
             preroll: 0.4,
         }
     }
@@ -68,6 +97,8 @@ pub enum Msg {
     Targets(Vec<String>),
     /// Konuşma dili değişti; sonraki konuşma parçasından itibaren geçerli.
     Language(Option<String>),
+    /// Toplantının ad ve terim listesi değişti.
+    Names(String),
     /// Ses bitti: kalanı işle ve kapan.
     Stop,
     #[doc(hidden)]
@@ -104,6 +135,11 @@ struct Utterance {
     /// Pencereli model: süren çözüm var mı, son çözümün kapsadığı örnek.
     decoding: bool,
     decoded_to: usize,
+    /// Son çözümden sonraki sessizlik kurala bildirildi mi?
+    pause_told: bool,
+    /// Süren çözümün başladığı an ve son çözümün süresi (sn).
+    started: Instant,
+    took: f64,
     /// Parça bitti, son sonuç bekleniyor.
     ending: bool,
     last: Hypothesis,
@@ -113,9 +149,9 @@ struct Utterance {
 struct Pending {
     src: String,
     lang: String,
+    t_voice: f64,
     waiting: usize,
     tr: BTreeMap<String, String>,
-    failed: bool,
 }
 
 pub struct LiveSession {
@@ -145,7 +181,14 @@ pub struct LiveSession {
     open_src: String,
     open_stable: usize,
     open_tr: BTreeMap<String, String>,
+    gate: DraftGate,
+    /// Açık cümlenin en son çevrilmeye değer bulunan bölümü.
+    draft_text: String,
+    /// Süren taslak çeviriler: hedef → kaynak metin.
     draft_running: BTreeMap<String, String>,
+    /// Hedef → en son istenen kaynak metin.
+    draft_asked: BTreeMap<String, String>,
+    glossary: Arc<Glossary>,
     pending: BTreeMap<usize, Pending>,
     history: VecDeque<(String, BTreeMap<String, String>)>,
     detected: Option<String>,
@@ -167,6 +210,7 @@ impl LiveSession {
         let (tx, rx) = mpsc::channel();
         let vad = (engines.vad)();
         Self {
+            glossary: Arc::new(engines.glossary.with_names(&cfg.names)),
             tracker: SpeechTracker::new(cfg.speech.clone(), vad.frame_samples()),
             policy: CommitPolicy::new(cfg.policy.clone()),
             vad,
@@ -187,7 +231,10 @@ impl LiveSession {
             open_src: String::new(),
             open_stable: 0,
             open_tr: BTreeMap::new(),
+            gate: DraftGate::default(),
+            draft_text: String::new(),
             draft_running: BTreeMap::new(),
+            draft_asked: BTreeMap::new(),
             pending: BTreeMap::new(),
             history: VecDeque::new(),
             detected: None,
@@ -199,6 +246,13 @@ impl LiveSession {
     /// Oturuma ileti göndermek için (başka iş parçacıklarından).
     pub fn sender(&self) -> Sender<Msg> {
         self.tx.clone()
+    }
+
+    /// Seçilen dillerin modellerini, oturumu bekletmeden yükletir.
+    fn warm_up(&self) {
+        let engines = self.engines.clone();
+        let (language, targets) = (self.cfg.language.clone(), self.cfg.targets.clone());
+        std::thread::spawn(move || engines.warm_up(language.as_deref(), &targets));
     }
 
     /// Şimdiye kadar alınan ses (sn).
@@ -246,10 +300,18 @@ impl LiveSession {
             Msg::Audio(samples) => self.push_audio(&samples),
             Msg::Targets(targets) => {
                 self.open_tr.retain(|t, _| targets.contains(t));
+                self.draft_asked.retain(|t, _| targets.contains(t));
                 self.cfg.targets = targets;
+                self.warm_up();
                 self.request_drafts();
             }
-            Msg::Language(language) => self.cfg.language = language,
+            Msg::Language(language) => {
+                self.cfg.language = language;
+                self.warm_up();
+            }
+            Msg::Names(names) => {
+                self.glossary = Arc::new(self.engines.glossary.with_names(&names));
+            }
             Msg::Stop => self.stopping = true,
             Msg::Window {
                 utterance,
@@ -341,7 +403,7 @@ impl LiveSession {
                 .cfg
                 .language
                 .as_deref()
-                .map(|l| self.engines.glossary.spellings(l))
+                .map(|l| self.glossary.spellings(l))
                 .unwrap_or_default(),
         }
     }
@@ -379,6 +441,9 @@ impl LiveSession {
             processed: 0,
             decoding: false,
             decoded_to: start,
+            pause_told: false,
+            started: Instant::now(),
+            took: 0.0,
             ending: false,
             last: Hypothesis::default(),
         });
@@ -452,10 +517,27 @@ impl LiveSession {
             // Duraklama: sessizliği kapsayan bir çözüm yeter, tekrarı gereksiz.
             u.decoded_to < settled_at && end >= settled_at
         } else {
-            fresh >= samples(self.cfg.step) && end - u.start >= samples(1.0)
+            fresh >= samples(self.cfg.step.max(u.took / self.cfg.decode_share))
+                && end - u.start >= samples(1.0)
         };
         if due {
             self.decode(u, end, false);
+        } else if quiet
+            && !u.pause_told
+            && u.decoded_to >= settled_at
+            && silence >= self.cfg.policy.doubtful_silence
+        {
+            // Yeni ses yok, yalnız sessizlik uzadı: çözmeden kurala bildir.
+            u.pause_told = true;
+            let start = secs(u.start);
+            let rest = Hypothesis {
+                covered: now - start,
+                timed: true,
+                ..Hypothesis::default()
+            };
+            if let Some(t) = self.observe(&rest, start, HypothesisKind::Window, false) {
+                u.start = samples(t).clamp(u.start, u.decoded_to);
+            }
         }
         true
     }
@@ -464,6 +546,8 @@ impl LiveSession {
         let audio = self.slice(u.start, to);
         let (tx, utterance, start) = (self.tx.clone(), u.id, secs(u.start));
         u.decoding = true;
+        u.started = Instant::now();
+        u.pause_told = false;
         u.decoded_to = to;
         u.lane.window(
             audio,
@@ -490,6 +574,7 @@ impl LiveSession {
             return;
         };
         u.decoding = false;
+        u.took = u.started.elapsed().as_secs_f64();
         let hyp = match result {
             Ok(h) => h,
             Err(e) => {
@@ -570,10 +655,11 @@ impl LiveSession {
             timed: hyp.timed,
             audio_end,
             silence: self.tracker.silence_at(audio_end),
+            looks_finished: self.looks_finished(hyp),
             flush,
         });
         for s in &decision.closed {
-            self.close_sentence(self.written(&s.text));
+            self.close_sentence(self.written(&s.text), self.tracker.voice_end(s.end));
         }
         let open = self.written(&decision.open_text());
         let stable = self
@@ -585,6 +671,9 @@ impl LiveSession {
         if !decision.closed.is_empty() {
             self.open_src.clear();
             self.open_tr.clear();
+            self.gate.reset();
+            self.draft_text.clear();
+            self.draft_asked.clear();
         }
         if open != self.open_src || (stable != self.open_stable && !open.is_empty()) {
             self.open_src = open;
@@ -592,17 +681,25 @@ impl LiveSession {
             if !self.open_src.is_empty() {
                 self.emit_open();
             }
-            self.request_drafts();
         }
+        self.update_draft(self.tracker.silence_at(audio_end) >= self.cfg.policy.hold_tail);
         decision.trim_to
+    }
+
+    /// Türkçede yüklem sonda olduğundan cümlenin bittiği son sözcükten
+    /// anlaşılır; öbür dillerde yalnız sessizliğe güvenilir.
+    fn looks_finished(&self, hyp: &Hypothesis) -> bool {
+        let last = hyp.words.last().map(|w| w.text.as_str());
+        self.language().as_deref() == Some("tr")
+            && last
+                .or(self.policy.last_open_word())
+                .is_some_and(super::turkish::looks_finished)
     }
 
     /// Tanıma çıktısının ekrana ve çeviriye giden yazımı.
     fn written(&self, text: &str) -> String {
-        match self.language().as_deref() {
-            Some("tr") => super::turkish::written(text),
-            _ => text.to_string(),
-        }
+        let lang = self.language().unwrap_or_default();
+        self.glossary.correct(&written(text, &lang), &lang)
     }
 
     fn language(&self) -> Option<String> {
@@ -619,6 +716,7 @@ impl LiveSession {
             stable: src.chars().count(),
             lang: lang.to_string(),
             tr: BTreeMap::new(),
+            t_voice: None,
             check: Vec::new(),
         }
     }
@@ -631,12 +729,13 @@ impl LiveSession {
         self.events.push_back(e);
     }
 
-    fn close_sentence(&mut self, src: String) {
+    fn close_sentence(&mut self, src: String, t_voice: f64) {
         let seg = self.next_seg;
         self.next_seg += 1;
         let lang = self.language().unwrap_or_default();
-        self.events
-            .push_back(self.event(EventKind::Final, seg, &src, &lang));
+        let mut e = self.event(EventKind::Final, seg, &src, &lang);
+        e.t_voice = Some(t_voice);
+        self.events.push_back(e);
 
         let targets: Vec<String> = match &self.engines.mt {
             Some(mt) => self
@@ -660,9 +759,9 @@ impl LiveSession {
             Pending {
                 src: src.clone(),
                 lang: lang.clone(),
+                t_voice,
                 waiting: targets.len(),
                 tr: BTreeMap::new(),
-                failed: false,
             },
         );
         for target in targets {
@@ -693,7 +792,7 @@ impl LiveSession {
             target: target.to_string(),
             context: MtContext {
                 previous,
-                terms: self.engines.glossary.matches(text, source),
+                terms: self.glossary.matches(text, source),
                 draft,
             },
             owner: self.owner,
@@ -708,10 +807,27 @@ impl LiveSession {
         });
     }
 
-    /// Açık cümle için, süreni olmayan her hedefe bir taslak çeviri ister.
+    /// Açık cümlenin taslak çevirisi yenilenecek kadar değiştiyse ister.
+    fn update_draft(&mut self, paused: bool) {
+        let Some(lang) = self.language() else { return };
+        if !self.cfg.drafts || self.open_src.is_empty() {
+            return;
+        }
+        let settled: String = self.open_src.chars().take(self.open_stable).collect();
+        let stable = super::text::split_words(&settled).len();
+        if let Some(text) = self
+            .gate
+            .next(&self.cfg.draft, &self.open_src, stable, paused, &lang)
+        {
+            self.draft_text = text;
+            self.request_drafts();
+        }
+    }
+
+    /// Taslak metni, süreni olmayan her hedefe çevirtir.
     fn request_drafts(&mut self) {
         let Some(lang) = self.language() else { return };
-        if !self.cfg.drafts || self.open_src.split_whitespace().count() < 2 {
+        if !self.cfg.drafts || self.draft_text.is_empty() {
             return;
         }
         let lane = self.engines.draft_mt.as_ref().or(self.engines.mt.as_ref());
@@ -720,63 +836,80 @@ impl LiveSession {
             .cfg
             .targets
             .iter()
-            .filter(|t| !self.draft_running.contains_key(*t) && lane.supports(&lang, t))
+            .filter(|t| {
+                !self.draft_running.contains_key(*t)
+                    && self.draft_asked.get(*t) != Some(&self.draft_text)
+                    && lane.supports(&lang, t)
+            })
             .cloned()
             .collect();
         for target in targets {
             self.draft_running
-                .insert(target.clone(), self.open_src.clone());
-            self.submit(self.next_seg, &self.open_src, &lang, &target, true);
+                .insert(target.clone(), self.draft_text.clone());
+            self.draft_asked
+                .insert(target.clone(), self.draft_text.clone());
+            self.submit(self.next_seg, &self.draft_text, &lang, &target, true);
         }
     }
 
     fn on_translated(&mut self, seg: usize, target: String, draft: bool, result: Result<String>) {
         if draft {
-            let asked = self.draft_running.remove(&target);
+            self.draft_running.remove(&target);
             if let (Ok(text), true) = (result, seg == self.next_seg) {
                 if self.open_tr.get(&target) != Some(&text) && !self.open_src.is_empty() {
                     self.open_tr.insert(target, text);
                     self.emit_open();
                 }
             }
-            if asked.is_some_and(|a| a != self.open_src) {
-                self.request_drafts();
-            }
+            self.request_drafts();
             return;
         }
         let Some(p) = self.pending.get_mut(&seg) else {
             return;
         };
         p.waiting -= 1;
-        match result {
+        let done = p.waiting == 0;
+        let arrived = match result {
             Ok(text) => {
                 p.tr.insert(target, text);
+                true
             }
             Err(e) => {
                 tracing::error!(error = %e, %target, "çeviri hatası");
-                p.failed = true;
+                if done && p.tr.is_empty() {
+                    self.error
+                        .get_or_insert(Error::Backend("cümle çevrilemedi".into()));
+                }
+                false
+            }
+        };
+        // Her dil hazır oldukça gider: yavaş yön öbür dinleyicileri bekletmez.
+        if arrived {
+            let p = &self.pending[&seg];
+            let mut e = self.event(EventKind::Final, seg, &p.src, &p.lang);
+            e.t_voice = Some(p.t_voice);
+            e.check =
+                p.tr.iter()
+                    .filter(|(l, t)| numex::compare(&p.src, &p.lang, t, l).count() > 0)
+                    .map(|(l, _)| l.clone())
+                    .collect();
+            e.tr.clone_from(&p.tr);
+            self.events.push_back(e);
+        }
+        if done {
+            let p = self.pending.remove(&seg).expect("yukarıda bulundu");
+            if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == p.src) {
+                h.1 = p.tr;
             }
         }
-        if p.waiting > 0 {
-            return;
-        }
-        let p = self.pending.remove(&seg).expect("yukarıda bulundu");
-        if p.failed && p.tr.is_empty() {
-            self.error
-                .get_or_insert(Error::Backend("cümle çevrilemedi".into()));
-            return;
-        }
-        if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == p.src) {
-            h.1.clone_from(&p.tr);
-        }
-        let mut e = self.event(EventKind::Final, seg, &p.src, &p.lang);
-        e.check =
-            p.tr.iter()
-                .filter(|(_, t)| number_missing(&p.src, t))
-                .map(|(l, _)| l.clone())
-                .collect();
-        e.tr = p.tr;
-        self.events.push_back(e);
+    }
+}
+
+/// Tanıma çıktısını, konuşma dilinin kurallarıyla okunur ve çevrilir hâle getirir.
+pub fn written(text: &str, lang: &str) -> String {
+    match lang {
+        "tr" => super::turkish::written(text),
+        _ => text.to_string(),
     }
 }
 

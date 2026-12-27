@@ -100,6 +100,11 @@ struct LiveArgs {
     #[arg(long)]
     simulated: bool,
 
+    /// Toplantının ad ve terim listesi (dosya; her satırda bir ad ya da
+    /// `ad = İngilizce karşılık`).
+    #[arg(long)]
+    names: Option<PathBuf>,
+
     /// Cümle bitmeden taslak çeviri üretme.
     #[arg(long)]
     no_drafts: bool,
@@ -130,7 +135,8 @@ struct StreamArgs {
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,transcribe_cpp=warn")),
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("info,transcribe_cpp=warn")),
         )
         .with_writer(std::io::stderr)
         .init();
@@ -169,6 +175,11 @@ fn session_config(
         language: from.map(language_code).transpose()?.map(str::to_string),
         targets: codes(to)?,
         drafts: live.is_none_or(|l| !l.no_drafts),
+        names: match live.and_then(|l| l.names.as_ref()) {
+            Some(p) => std::fs::read_to_string(p)
+                .map_err(|e| anyhow::anyhow!("{} okunamadı: {e}", p.display()))?,
+            None => String::new(),
+        },
         ..SessionConfig::default()
     })
 }
@@ -317,6 +328,7 @@ fn run_live_file(args: LiveFileArgs) -> anyhow::Result<()> {
         None => None,
     };
     let pcm = audio::decode_file(&args.wav)?;
+    engines.warm_up(cfg.language.as_deref(), &cfg.targets);
     run_file(&engines, cfg, clock(&args.live), &pcm, |e| {
         print_event(&e);
         if let Some(out) = &mut out {
@@ -429,6 +441,7 @@ fn run_stream_jobs(args: StreamArgs) -> anyhow::Result<()> {
         let path = args.out_dir.join(format!("{}.jsonl", job.id));
         let mut out = open_events(&path, &job.id, args.live.simulated)?;
         let cfg = session_config(Some(&job.src), &job.tgt, Some(&args.live))?;
+        engines.warm_up(cfg.language.as_deref(), &cfg.targets);
         run_file(&engines, cfg, clock(&args.live), &pcm, |e| {
             write_line(&mut out, &e)
         })?;

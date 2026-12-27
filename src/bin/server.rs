@@ -168,10 +168,10 @@ async fn status(
     Ok(Json(serde_json::json!({
         "sources": LANGUAGES
             .iter()
-            .filter(|l| state.engines.asr.lane(Some(l)).is_ok())
+            .filter(|l| state.engines.asr.supports(Some(l)))
             .collect::<Vec<_>>(),
         "targets": targets,
-        "auto_detect": state.engines.asr.lane(None).is_ok(),
+        "auto_detect": state.engines.asr.supports(None),
         "live": state.room.active.load(Ordering::Relaxed),
     }))
     .into_response())
@@ -505,7 +505,8 @@ fn error_message(message: &str) -> WsMessage {
 /// Canlı oturumun WebSocket protokolü.
 ///
 /// İstemci → sunucu: ikili çerçevelerde ham PCM (16 kHz tek kanal f32le);
-/// metin çerçevelerinde `{"type":"config","language":"tr","targets":["en"]}`
+/// metin çerçevelerinde `{"type":"config","language":"tr","targets":["en"],
+/// "names":"Kaja Kallas\nSayıştay = Court of Accounts"}`
 /// ve `{"type":"stop"}`. Sunucu → istemci: [`LiveEvent`] (`partial` / `final`)
 /// ve `{"type":"error"}`. Son cümlenin çevirisi gidince sunucu kapatır.
 async fn live_session(state: Arc<AppState>, mut socket: WebSocket) -> anyhow::Result<()> {
@@ -608,11 +609,22 @@ fn control(state: &AppState, input: &Sender<Msg>, message: &str) -> Result<(), S
             language: Option<String>,
             #[serde(default)]
             targets: Vec<String>,
+            /// Toplantının ad ve terim listesi; verilmezse değişmez.
+            #[serde(default)]
+            names: Option<String>,
         },
         Stop,
     }
     match serde_json::from_str(message).map_err(|e| format!("anlaşılmayan ileti: {e}"))? {
-        Control::Config { language, targets } => {
+        Control::Config {
+            language,
+            targets,
+            names,
+        } => {
+            const MAX_NAMES: usize = 20_000;
+            if names.as_ref().is_some_and(|n| n.len() > MAX_NAMES) {
+                return Err("ad listesi çok uzun (en çok 20 bin harf)".into());
+            }
             let parse = |l: &str| {
                 language_code(l)
                     .map(str::to_string)
@@ -625,6 +637,9 @@ fn control(state: &AppState, input: &Sender<Msg>, message: &str) -> Result<(), S
                 .transpose()?;
             let targets = targets.iter().map(|t| parse(t)).collect::<Result<_, _>>()?;
             let _ = input.send(Msg::Language(language));
+            if let Some(names) = names {
+                let _ = input.send(Msg::Names(names));
+            }
             let mut inner = state.room.lock();
             inner.speaker_targets = targets;
             inner.update_session();

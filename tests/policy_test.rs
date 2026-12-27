@@ -22,6 +22,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         timed: true,
         audio_end,
         silence,
+        looks_finished: true,
         flush: false,
     }
 }
@@ -103,7 +104,7 @@ fn punctuation_followed_by_short_pause_closes_without_waiting() {
 }
 
 #[test]
-fn rewritten_number_does_not_shift_following_words() {
+fn rewritten_number_neither_repeats_nor_drops_words() {
     let mut p = policy();
     let a = Observation {
         timed: false,
@@ -116,8 +117,144 @@ fn rewritten_number_does_not_shift_following_words() {
         timed: false,
         ..window("300 kişi geldi ve oturdu", 0.0, 3.5, 0.0)
     });
-    // Kesinleşen metin değişmez, yeni sözcük tekrar ya da kayıp olmadan eklenir.
-    assert_eq!(d.open_text(), "üç yüz kişi geldi ve oturdu");
+    assert_eq!(d.open_text(), "300 kişi geldi ve oturdu");
+}
+
+#[test]
+fn word_joined_by_a_later_decode_is_not_cut_in_half() {
+    // Gerçek kayıt: model bir çözümde "yurt dışına", ötekinde "yurtdışına"
+    // yazıyor. Eski kural "yurt"u kesinleştirip "dışına"yı düşürüyordu.
+    let mut p = policy();
+    p.observe(&window("İlk başta yurt dışına", 0.0, 2.0, 0.0));
+    let d = p.observe(&window("İlk başta yurt dışına gittiğinizde", 0.0, 1.9, 0.0));
+    assert_eq!(d.stable, "İlk başta yurt");
+    let d = p.observe(&window(
+        "İlk başta yurtdışına gittiğinizde insanlar",
+        0.0,
+        3.0,
+        0.0,
+    ));
+    assert_eq!(d.open_text(), "İlk başta yurtdışına gittiğinizde insanlar");
+    let d = p.observe(&window(
+        "İlk başta yurt dışına gittiğinizde insanlar sabırlı",
+        0.0,
+        3.5,
+        0.0,
+    ));
+    assert_eq!(
+        d.open_text(),
+        "İlk başta yurt dışına gittiğinizde insanlar sabırlı"
+    );
+}
+
+#[test]
+fn final_text_uses_the_decode_with_the_most_context() {
+    let mut p = policy();
+    p.observe(&window("ülkenin tek bir hükümdarı değil", 0.0, 3.5, 0.0));
+    let d = p.observe(&window("ülkenin tek bir hükümdarı değil", 0.0, 3.5, 0.0));
+    assert_eq!(d.stable, "ülkenin tek bir hükümdarı değil");
+    let d = p.observe(&window(
+        "ülkenin tek bir hükümdara değil halka aittir.",
+        0.0,
+        5.0,
+        0.5,
+    ));
+    assert_eq!(
+        closed(&d),
+        ["ülkenin tek bir hükümdara değil halka aittir."]
+    );
+    // Bozuk bir çözüm, yerleşmiş metni silemez.
+    let mut p = policy();
+    p.observe(&window(
+        "bugün burada toplandık çünkü karar vereceğiz",
+        0.0,
+        3.5,
+        0.0,
+    ));
+    p.observe(&window(
+        "bugün burada toplandık çünkü karar vereceğiz",
+        0.0,
+        3.5,
+        0.0,
+    ));
+    let d = p.observe(&window("hı hı", 0.0, 4.0, 0.0));
+    assert!(
+        d.stable.starts_with("bugün burada toplandık"),
+        "{}",
+        d.stable
+    );
+}
+
+#[test]
+fn breath_after_a_false_full_stop_does_not_split_the_sentence() {
+    // Bazı modeller her çözümün sonuna nokta koyar.
+    let mut p = policy();
+    let doubtful = |text: &str, end: f64, silence: f64| Observation {
+        looks_finished: false,
+        ..window(text, 0.0, end, silence)
+    };
+    let d = p.observe(&doubtful("My fellow Americans, ask not.", 2.9, 0.45));
+    assert!(d.closed.is_empty());
+    let d = p.observe(&doubtful(
+        "My fellow Americans, ask not what your country",
+        4.0,
+        0.0,
+    ));
+    assert!(d.closed.is_empty());
+    assert!(d
+        .open_text()
+        .starts_with("My fellow Americans, ask not what"));
+    // Sessizlik uzarsa kapanır; araya yeni çözüm girmesi gerekmez.
+    let mut p = policy();
+    p.observe(&doubtful("That is all.", 1.9, 0.45));
+    let d = p.observe(&doubtful("", 2.3, 0.85));
+    assert_eq!(closed(&d), ["That is all."]);
+}
+
+#[test]
+fn sentences_inside_running_speech_close_one_by_one() {
+    // Gerçek kayıt (en_talk00): "Super G." baş harf sanılınca üç cümle tek
+    // satırda birleşmiş, ilkinin çevirisi 13,7 sn gecikmişti.
+    let sentence = |text: &str, from: f64| words(text, from);
+    let mut all = sentence("Arly finished 15th in the men's sitting Super G.", 0.0);
+    all.extend(sentence(
+        "New Zealand's Adam Hall finished ninth in the standing Super G.",
+        5.0,
+    ));
+    all.extend(sentence("Handicraft products might be antiques", 11.0));
+    let mut p = policy();
+    let mut got = Vec::new();
+    let mut at = 1.0;
+    while at < 14.0 {
+        let heard = all.iter().filter(|w| w.end <= at).cloned().collect();
+        let d = p.observe(&Observation {
+            words: heard,
+            ..window("", 0.0, at, 0.0)
+        });
+        got.extend(d.closed.iter().map(|s| (s.text.clone(), at - s.end)));
+        at += 1.0;
+    }
+    let texts: Vec<&str> = got.iter().map(|g| g.0.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "Arly finished 15th in the men's sitting Super G.",
+            "New Zealand's Adam Hall finished ninth in the standing Super G.",
+        ]
+    );
+    assert!(got.iter().all(|g| g.1 < 3.0), "geç kapandı: {got:?}");
+}
+
+#[test]
+fn overlap_does_not_repeat_the_last_word() {
+    let mut p = policy();
+    p.observe(&window("Kapı açıldı. Sonra girdik içeri", 0.0, 2.9, 0.0));
+    let d = p.observe(&window("Kapı açıldı. Sonra girdik içeri", 0.0, 2.9, 0.0));
+    assert_eq!(closed(&d), ["Kapı açıldı."]);
+    // Aynı sözcük, kaymış bir zamanla yeni pencerenin başında yine duyuluyor.
+    let mut next = window("Sonra girdik içeri ve", 1.2, 3.4, 0.0);
+    next.words.insert(0, Word::new("açıldı.", 0.9, 1.15));
+    assert_eq!(p.observe(&next).open_text(), "Sonra girdik içeri ve");
 }
 
 #[test]

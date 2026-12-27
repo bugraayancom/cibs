@@ -101,7 +101,13 @@ fn run(kind: HypothesisKind, speech: Vec<(f64, f64)>, targets: &[&str]) -> Vec<L
 fn finals(events: &[LiveEvent]) -> Vec<&LiveEvent> {
     events
         .iter()
-        .filter(|e| e.kind == EventKind::Final && !e.tr.is_empty())
+        .enumerate()
+        // Her dil hazır oldukça ayrı olay gelir; sonuncusu hepsini taşır.
+        .filter(|(i, e)| {
+            let later = |l: &LiveEvent| l.seg == e.seg && l.kind == EventKind::Final;
+            e.kind == EventKind::Final && !e.tr.is_empty() && !events[i + 1..].iter().any(later)
+        })
+        .map(|(_, e)| e)
         .collect()
 }
 

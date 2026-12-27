@@ -7,20 +7,31 @@
 //! dizileriyle sınanır:
 //!
 //! 1. Bir sözcük, art arda iki çözüm aynı şeyi söylediğinde ya da ardından
-//!    yeterli sessizlik geldiğinde **kesinleşir** (yerel uzlaşma).
+//!    yeterli sessizlik geldiğinde **yerleşir** (yerel uzlaşma). Yerleşen
+//!    sözcük ekranda sabit görünür; cümle kapanana kadar, daha çok bağlamla
+//!    yapılan yeni çözüm onu yine de düzeltebilir ("yurt" → "yurtdışına").
 //! 2. Bir cümle, kesinleşmiş bir cümle sonu işaretiyle ya da uzun bir duraklama
 //!    ile **kapanır**. Ancak kapanan cümle kalıcı olarak çevrilir.
 //! 3. Ses yalnız kapanan cümlenin sonunda, küçük bir payla **kırpılır**.
 //! 4. Hiç nokta koymayan bir konuşmacı için üst sınır vardır; o durumda en
 //!    yakın virgülden ya da en uzun duraklamadan bölünür ve bu işaretlenir.
 
-use super::text::{align_prefix, common_prefix, ends_clause, ends_sentence, join_words, Word};
+use super::text::{
+    align_prefix, align_prefix_distance, common_prefix, ends_clause, ends_sentence, join_words,
+    may_end_sentence, normalize, Word,
+};
 
 #[derive(Debug, Clone)]
 pub struct PolicyConfig {
     /// Cümle sonu işaretinden sonra, yeni sözcük beklemeden kapatmak için
     /// gereken sessizlik (sn).
     pub sentence_silence: f64,
+    /// Aynısı, cümlenin bittiği kuşkuluysa (sn). Bazı modeller her çözümün
+    /// sonuna nokta koyar; nefes arasında cümle ortadan bölünmesin.
+    pub doubtful_silence: f64,
+    /// Noktası kuşkulu bir sözcükten ("Super G.") sonra cümleyi bitiren en az
+    /// ara (sn); konuşma sürerken de geçerlidir.
+    pub doubtful_gap: f64,
     /// İşaret olmasa da cümleyi kapatan sessizlik (sn).
     pub force_silence: f64,
     /// Sesin sonuna bundan yakın sözcük (sessizlik yoksa) kesinleşmez (sn).
@@ -36,6 +47,8 @@ impl Default for PolicyConfig {
     fn default() -> Self {
         Self {
             sentence_silence: 0.4,
+            doubtful_silence: 0.8,
+            doubtful_gap: 0.35,
             force_silence: 1.6,
             hold_tail: 0.4,
             max_sentence_secs: 22.0,
@@ -67,6 +80,9 @@ pub struct Observation {
     pub audio_end: f64,
     /// `audio_end` anında ne kadardır konuşma yok.
     pub silence: f64,
+    /// Son sözcük cümle bitiren bir yükleme benziyor mu? Yalnız kısa
+    /// sessizlikte, ardından söz gelmeden kapatırken sorulur.
+    pub looks_finished: bool,
     /// Konuşma parçası bitti: kalan her şey kesinleşsin.
     pub flush: bool,
 }
@@ -116,6 +132,8 @@ pub struct CommitPolicy {
     closed_in_window: Vec<Word>,
     /// Önceki çözümün kesinleşmemiş kuyruğu.
     previous_tail: Vec<Word>,
+    /// Son kapanan cümlenin son sözcüğü (payda yeniden duyulabilir).
+    last_closed: Option<Word>,
     /// Kırpma yapıldıysa bundan önceki sözcükler yeniden sayılmaz.
     floor: f64,
 }
@@ -127,8 +145,14 @@ impl CommitPolicy {
             open: Vec::new(),
             closed_in_window: Vec::new(),
             previous_tail: Vec::new(),
+            last_closed: None,
             floor: 0.0,
         }
+    }
+
+    /// Açık cümlenin yerleşmiş son sözcüğü.
+    pub fn last_open_word(&self) -> Option<&str> {
+        self.open.last().map(|w| w.text.as_str())
     }
 
     /// Henüz kesinleşmemiş sözcük var mı?
@@ -202,34 +226,77 @@ impl CommitPolicy {
                 words.into_iter().skip(done).collect()
             }
             HypothesisKind::Window => {
-                let words: Vec<Word> = if obs.timed {
-                    let floor = self.floor;
-                    words
-                        .into_iter()
-                        .skip_while(|w| w.mid() <= floor || w.end <= floor + 0.02)
-                        .collect()
-                } else {
-                    let n = align_prefix(&self.closed_in_window, &words);
-                    words.into_iter().skip(n).collect()
-                };
-                let n = align_prefix(&self.open, &words);
-                // Aynı sözcüğün daha yeni yazımı (noktalama, büyük harf) geçerli.
-                let same = common_prefix(&self.open, &words);
-                for (w, new) in self.open.iter_mut().zip(&words).take(same) {
-                    w.text.clone_from(&new.text);
-                }
-                words.into_iter().skip(n).collect()
+                let words: Vec<Word> =
+                    if obs.timed {
+                        let floor = self.floor;
+                        let mut words: Vec<Word> = words
+                            .into_iter()
+                            .skip_while(|w| w.mid() <= floor || w.end <= floor + 0.02)
+                            .collect();
+                        // Zamanı kayan son sözcük ikinci kez yazılmasın.
+                        let again = words.first().zip(self.last_closed.as_ref()).is_some_and(
+                            |(w, last)| {
+                                w.start < floor + 0.02
+                                    && normalize(&w.text) == normalize(&last.text)
+                            },
+                        );
+                        if again {
+                            words.remove(0);
+                        }
+                        words
+                    } else {
+                        let n = align_prefix(&self.closed_in_window, &words);
+                        words.into_iter().skip(n).collect()
+                    };
+                self.refresh_open(words)
             }
         }
     }
 
+    /// Açık cümleyi en yeni çözümle tazeler, ondan sonra gelenleri döndürür.
+    fn refresh_open(&mut self, mut words: Vec<Word>) -> Vec<Word> {
+        if self.open.is_empty() || words.is_empty() {
+            return words;
+        }
+        let (mut n, distance) = align_prefix_distance(&self.open, &words);
+        // Yerleşik son sözcük bu çözümde bir sonrakiyle birleşikse ya da
+        // birleşiği ayrılmışsa sınırı kaydır: "yurt | dışına" ↔ "yurtdışına".
+        let compact = |w: &[Word]| w.iter().map(|w| normalize(&w.text)).collect::<String>();
+        let old = compact(&self.open);
+        while n < words.len() && old.starts_with(&compact(&words[..=n])) {
+            n += 1;
+        }
+        // Bambaşka bir çözüm (gürültü, yarım kalan metin) eskisini silmesin.
+        if distance <= 2.max(self.open.len() * 2 / 5) && n > 0 {
+            let rest = words.split_off(n);
+            self.open = words;
+            return rest;
+        }
+        words.split_off(n)
+    }
+
     fn close_sentences(&mut self, obs: &Observation, decision: &mut Decision) {
         loop {
-            let next_tail = self.previous_tail.first().map(|w| w.text.as_str());
-            let pause = obs.flush || obs.silence >= self.cfg.sentence_silence;
+            let next_tail = self.previous_tail.first();
+            let enough = if obs.looks_finished {
+                self.cfg.sentence_silence
+            } else {
+                self.cfg.doubtful_silence
+            };
+            let pause = obs.flush || obs.silence >= enough;
             let end = (0..self.open.len()).find(|&i| {
-                let next = self.open.get(i + 1).map(|w| w.text.as_str()).or(next_tail);
-                ends_sentence(&self.open[i].text, next) && (next.is_some() || pause)
+                let word = &self.open[i];
+                let next = self.open.get(i + 1).or(next_tail);
+                let sure = ends_sentence(&word.text, next.map(|n| n.text.as_str()));
+                match next {
+                    Some(n) if !sure => {
+                        obs.timed
+                            && n.start - word.end >= self.cfg.doubtful_gap
+                            && may_end_sentence(&word.text, &n.text)
+                    }
+                    Some(_) => true,
+                    None => sure && pause,
+                }
             });
             if let Some(i) = end {
                 decision
@@ -287,6 +354,7 @@ impl CommitPolicy {
             end: words[words.len() - 1].end,
             reason,
         };
+        self.last_closed = words.last().cloned();
         self.closed_in_window.extend(words);
         sentence
     }

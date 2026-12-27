@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use fxtranslate::engine::Engine;
 use fxtranslate::shortlist::Shortlist;
 
-use super::{Cancel, MtContext, TextTranslator};
+use super::{Cancel, MtContext, PivotCache, TextTranslator};
 use crate::error::{Error, Result};
 use crate::live::text::{ends_clause, ends_sentence, join_words};
 
@@ -20,8 +20,7 @@ const PIVOT: &str = "en";
 pub struct FxTranslator {
     dir: PathBuf,
     engines: HashMap<(String, String), Engine>,
-    /// Aynı cümle birkaç hedefe çevrilirken ara İngilizce bir kez üretilir.
-    last_pivot: Option<(String, String, String)>,
+    pivots: PivotCache,
 }
 
 impl FxTranslator {
@@ -35,7 +34,7 @@ impl FxTranslator {
         Ok(Self {
             dir: dir.to_path_buf(),
             engines: HashMap::new(),
-            last_pivot: None,
+            pivots: PivotCache::default(),
         })
     }
 
@@ -129,11 +128,11 @@ impl TextTranslator for FxTranslator {
                 self.dir.display()
             )));
         }
-        let pivot = match &self.last_pivot {
-            Some((t, s, p)) if t == text && s == source => p.clone(),
-            _ => {
+        let pivot = match self.pivots.get(text, source) {
+            Some(p) => p,
+            None => {
                 let p = self.step(text, source, PIVOT)?;
-                self.last_pivot = Some((text.to_string(), source.to_string(), p.clone()));
+                self.pivots.put(text, source, &p);
                 p
             }
         };
