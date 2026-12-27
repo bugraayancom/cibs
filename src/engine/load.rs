@@ -63,6 +63,7 @@ impl EngineArgs {
         p.exists().then_some(p)
     }
 
+    #[cfg(feature = "cpu")]
     fn gguf_in(&self, sub: &str) -> Option<PathBuf> {
         ggufs(&self.in_models(sub)?).into_iter().next()
     }
@@ -267,6 +268,7 @@ fn no_model(path: &Path) -> Error {
     Error::Config(format!("tanıma modeli açılamadı: {}", path.display()))
 }
 
+#[cfg(feature = "cpu")]
 fn ggufs(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
