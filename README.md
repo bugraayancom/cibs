@@ -55,8 +55,15 @@ Studio Build Tools, Linux'ta `g++`). `ffmpeg` yalnız WAV dışındaki dosyalar 
 uçbirimden mikrofon için gerekir; tarayıcı arayüzü istemez.
 
 ```bash
+# Yalın sürüm: Firefox çeviri modelleri
 cargo build --release --no-default-features --features cpu
+# Kesin cümleler için OPUS-MT de olsun (CTranslate2'yi derler, birkaç dakika)
+cargo build --release --no-default-features --features cpu,opus
 ```
+
+Windows'ta derlerken `FXTRANSLATE_REQUIRE_SIMD=1` ortam değişkenini verin:
+`fxtranslate` 0.5.1, `std::aligned_alloc` işlevi olmayan derleyicide hata vermeden
+yavaş çekirdeğe düşer; bu değişkenle derleme yavaşlamak yerine durur.
 
 Modeller tek klasörde durur; model değiştirmek dosya değiştirmektir:
 
@@ -66,8 +73,11 @@ modeller/
             tr_*.gguf, en-de-fr_*.gguf, genel_*.gguf (kalan diller)
   ceviri/   Firefox çeviri modelleri: tr-en/, en-tr/, en-ar/ ... her birinde
             model.bin, lex.bin, vocab.spm (ya da srcvocab.spm + trgvocab.spm)
+  ceviri-kesin/  isteğe bağlı OPUS-MT modelleri (CTranslate2): tr-en/, en-ar/,
+            en-zle/, zle-en/, gmw-gmw/ ... Yoksa kesin cümleleri de Firefox çevirir
   vad/      Silero sessizlik modeli (GGUF)
   sozluk.tsv  isteğe bağlı terim ve ad sözlüğü (ilk satır: tr<sekme>en<sekme>ar)
+  adlar.txt   isteğe bağlı, her toplantıda geçen adlar (her satırda bir ad)
 ```
 
 ```bash
@@ -78,6 +88,11 @@ cibs-server --models modeller --host 0.0.0.0 --api-key <anahtar>
 # Bir kaydı canlı yayınmış gibi çevir (--simulated boş beklemeleri atlar):
 cibs live-file kayit.wav --from tr --to en,ar --models modeller --jsonl olaylar.jsonl
 ```
+
+Toplantıya özel ad ve terimler ekrandaki **Adlar ve terimler** kutusuna
+yapıştırılır (uçbirimde `--names adlar.txt`): her satırda bir ad, istenirse
+karşılığıyla (`Hazine = Treasury`). Bu adlar konuşma tanımaya ipucu olur ve
+çeviride korunur. Sayısı kaynakla tutmayan çeviri kırmızı bir notla işaretlenir.
 
 ## Mac kurulumu
 
@@ -162,10 +177,12 @@ OpenAI Whisper API'si ile uyumludur; mevcut istemciler doğrudan çalışır.
 - `GET /health` — durum kontrolü
 - `GET /v1/models` — model listesi
 - `WS /v1/live` — konuşmacı. İstemci ham PCM (16 kHz mono f32le) ve
-  `{"type":"config","language":"tr","targets":["en","ar"]}` / `{"type":"stop"}`
+  `{"type":"config","language":"tr","targets":["en","ar"],"names":"Ayşe Yılmaz\nHonshu"}` / `{"type":"stop"}`
   gönderir. Sunucu cümle başına olay döner: `partial` (taslak, değişebilir) ve
   `final` (değişmez); alanlar `seg`, `src`, `stable`, `lang`, `tr`, `check`
-  (çeviride bulunamayan sayı uyarısı), `t_audio`, `t_wall`
+  (çeviride bulunamayan sayı uyarısı), `t_audio`, `t_wall`,
+  `t_voice` (kesin cümlede son sesli an, sn). `final`, her dil hazır oldukça
+  aynı `seg` ile yeniden gelir ve `tr` alanı büyür
 - `WS /v1/listen?lang=en` — dinleyici; yalnız istediği dilin çevirisini alır
 - `POST /v1/translate` — JSON `{"text": "...", "source": "tr", "target": "en"}` →
   `{"translation": "..."}` (`source` Firefox modellerinde zorunlu)
@@ -243,4 +260,6 @@ models from HuggingFace, start `cibs-server`, and open
 MIT veya Apache-2.0 (dilediğinizi seçebilirsiniz). Ayrıntılar için
 [LICENSE-MIT](LICENSE-MIT) ve [LICENSE-APACHE](LICENSE-APACHE) dosyalarına
 bakın. Model ağırlıkları (Qwen3-ASR, Qwen3) Alibaba/Qwen'in kendi
-lisanslarına tabidir.
+lisanslarına tabidir. İşlemci sürümünün modelleri ayrı indirilir:
+OPUS-MT (Helsinki-NLP, CC-BY-4.0), Firefox çeviri modelleri (Mozilla, MPL-2.0),
+Parakeet (NVIDIA, CC-BY-4.0); dağıtırken bu adlar anılmalıdır.
