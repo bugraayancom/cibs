@@ -1,0 +1,828 @@
+//! Canlı oturum: gelen sesi dinler, tanıma ve çeviri şeritlerine iş verir,
+//! dönen sonuçlardan olay üretir. Kendisi model çalıştırmaz.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::clock::Clock;
+use super::event::{EventKind, LiveEvent};
+use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
+use super::numbers::number_missing;
+use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig};
+use super::text::Word;
+use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
+use crate::audio::SAMPLE_RATE;
+use crate::engine::{AsrContext, Hypothesis, MtContext};
+use crate::error::{Error, Result};
+use crate::glossary::Glossary;
+
+/// Bir oturumun kullandığı motorlar. Şeritler oturumlar arasında ortaktır.
+#[derive(Clone)]
+pub struct Engines {
+    pub asr: AsrRouter,
+    /// Kesin çeviri.
+    pub mt: Option<MtLane>,
+    /// Taslaklar için ayrı, hızlı çevirmen; yoksa `mt` ikisini de yapar.
+    pub draft_mt: Option<MtLane>,
+    pub vad: Arc<dyn Fn() -> Box<dyn Vad> + Send + Sync>,
+    pub glossary: Arc<Glossary>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SessionConfig {
+    /// Konuşma dili kodu; `None` = model algılasın (destekliyorsa).
+    pub language: Option<String>,
+    pub targets: Vec<String>,
+    /// Cümle bitmeden taslak çeviri göster.
+    pub drafts: bool,
+    pub policy: PolicyConfig,
+    pub speech: SpeechConfig,
+    /// Pencereli modellerde iki çözüm arasındaki en az yeni ses (sn).
+    pub step: f64,
+    /// Konuşma başlangıcından önce alınan pay (sn).
+    pub preroll: f64,
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        Self {
+            language: None,
+            targets: Vec::new(),
+            drafts: true,
+            policy: PolicyConfig::default(),
+            speech: SpeechConfig::default(),
+            step: 0.6,
+            preroll: 0.4,
+        }
+    }
+}
+
+/// Oturuma gelen her şey tek kanaldan geçer.
+pub enum Msg {
+    /// 16 kHz tek kanallı ses.
+    Audio(Vec<f32>),
+    /// Hedef diller değişti (yeni dinleyici geldi ya da ayrıldı).
+    Targets(Vec<String>),
+    /// Konuşma dili değişti; sonraki konuşma parçasından itibaren geçerli.
+    Language(Option<String>),
+    /// Ses bitti: kalanı işle ve kapan.
+    Stop,
+    #[doc(hidden)]
+    Window {
+        utterance: u64,
+        start: f64,
+        flush: bool,
+        result: Result<Hypothesis>,
+    },
+    #[doc(hidden)]
+    Stream {
+        utterance: u64,
+        update: StreamUpdate,
+    },
+    #[doc(hidden)]
+    Translated {
+        seg: usize,
+        target: String,
+        draft: bool,
+        result: Result<String>,
+    },
+}
+
+/// Süren konuşma parçası (iki uzun sessizlik arası).
+struct Utterance {
+    id: u64,
+    lane: AsrLane,
+    /// Parçanın (pencereli modelde pencerenin) başladığı örnek.
+    start: usize,
+    /// Akışlı model: ses kanalı, verilen ve işlenmiş örnek sayıları.
+    stream: Option<Sender<Vec<f32>>>,
+    fed: usize,
+    processed: usize,
+    /// Pencereli model: süren çözüm var mı, son çözümün kapsadığı örnek.
+    decoding: bool,
+    decoded_to: usize,
+    /// Parça bitti, son sonuç bekleniyor.
+    ending: bool,
+    last: Hypothesis,
+}
+
+/// Kapanmış ama çevirisi bekleyen cümle.
+struct Pending {
+    src: String,
+    lang: String,
+    waiting: usize,
+    tr: BTreeMap<String, String>,
+    failed: bool,
+}
+
+pub struct LiveSession {
+    engines: Engines,
+    cfg: SessionConfig,
+    pub clock: Clock,
+    tx: Sender<Msg>,
+    rx: Receiver<Msg>,
+    events: VecDeque<LiveEvent>,
+
+    vad: Box<dyn Vad>,
+    tracker: SpeechTracker,
+    policy: CommitPolicy,
+
+    /// Son sesler; `audio[0]` oturumun `audio_base` numaralı örneğidir.
+    audio: Vec<f32>,
+    audio_base: usize,
+    /// Bundan önceki konuşma işlendi.
+    done_until: f64,
+    utterance: Option<Utterance>,
+    /// Kanalı kapatılmış ama son sonucu gelmemiş akış parçaları.
+    draining: Vec<(u64, usize, Hypothesis)>,
+    next_utterance: u64,
+
+    owner: u64,
+    next_seg: usize,
+    open_src: String,
+    open_stable: usize,
+    open_tr: BTreeMap<String, String>,
+    draft_running: BTreeMap<String, String>,
+    pending: BTreeMap<usize, Pending>,
+    history: VecDeque<(String, BTreeMap<String, String>)>,
+    detected: Option<String>,
+    stopping: bool,
+    pub error: Option<Error>,
+}
+
+fn secs(samples: usize) -> f64 {
+    samples as f64 / SAMPLE_RATE as f64
+}
+
+fn samples(secs: f64) -> usize {
+    (secs.max(0.0) * SAMPLE_RATE as f64) as usize
+}
+
+impl LiveSession {
+    pub fn new(engines: Engines, cfg: SessionConfig, clock: Clock) -> Self {
+        static OWNER: AtomicU64 = AtomicU64::new(1);
+        let (tx, rx) = mpsc::channel();
+        let vad = (engines.vad)();
+        Self {
+            tracker: SpeechTracker::new(cfg.speech.clone(), vad.frame_samples()),
+            policy: CommitPolicy::new(cfg.policy.clone()),
+            vad,
+            engines,
+            cfg,
+            clock,
+            tx,
+            rx,
+            events: VecDeque::new(),
+            audio: Vec::new(),
+            audio_base: 0,
+            done_until: 0.0,
+            utterance: None,
+            draining: Vec::new(),
+            next_utterance: 0,
+            owner: OWNER.fetch_add(1, Ordering::Relaxed),
+            next_seg: 0,
+            open_src: String::new(),
+            open_stable: 0,
+            open_tr: BTreeMap::new(),
+            draft_running: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            history: VecDeque::new(),
+            detected: None,
+            stopping: false,
+            error: None,
+        }
+    }
+
+    /// Oturuma ileti göndermek için (başka iş parçacıklarından).
+    pub fn sender(&self) -> Sender<Msg> {
+        self.tx.clone()
+    }
+
+    /// Şimdiye kadar alınan ses (sn).
+    pub fn received(&self) -> f64 {
+        secs(self.received_samples())
+    }
+
+    fn received_samples(&self) -> usize {
+        self.audio_base + self.audio.len()
+    }
+
+    /// Şeritlerde süren ya da bekleyen iş var mı?
+    pub fn busy(&self) -> bool {
+        !self.pending.is_empty()
+            || !self.draft_running.is_empty()
+            || !self.draining.is_empty()
+            || self
+                .utterance
+                .as_ref()
+                .is_some_and(|u| u.decoding || u.processed < u.fed)
+    }
+
+    /// Durdurma istendi ve yapılacak iş kalmadı.
+    pub fn finished(&self) -> bool {
+        self.stopping && self.utterance.is_none() && !self.busy()
+    }
+
+    /// En çok `wait` kadar bekleyip gelen iletiyi işler.
+    pub fn pump(&mut self, wait: Duration) {
+        match self.rx.recv_timeout(wait) {
+            Ok(msg) => self.handle(msg),
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
+        }
+        while let Ok(msg) = self.rx.try_recv() {
+            self.handle(msg);
+        }
+    }
+
+    pub fn take_events(&mut self) -> impl Iterator<Item = LiveEvent> + '_ {
+        self.events.drain(..)
+    }
+
+    pub fn handle(&mut self, msg: Msg) {
+        match msg {
+            Msg::Audio(samples) => self.push_audio(&samples),
+            Msg::Targets(targets) => {
+                self.open_tr.retain(|t, _| targets.contains(t));
+                self.cfg.targets = targets;
+                self.request_drafts();
+            }
+            Msg::Language(language) => self.cfg.language = language,
+            Msg::Stop => self.stopping = true,
+            Msg::Window {
+                utterance,
+                start,
+                flush,
+                result,
+            } => self.on_window(utterance, start, flush, result),
+            Msg::Stream { utterance, update } => self.on_stream(utterance, update),
+            Msg::Translated {
+                seg,
+                target,
+                draft,
+                result,
+            } => self.on_translated(seg, target, draft, result),
+        }
+        self.drive();
+    }
+
+    fn push_audio(&mut self, new: &[f32]) {
+        if self.stopping {
+            return;
+        }
+        self.audio.extend_from_slice(new);
+        let probabilities = self.vad.push(new);
+        self.tracker.push(&probabilities);
+    }
+
+    fn slice(&self, from: usize, to: usize) -> Vec<f32> {
+        let a = from.saturating_sub(self.audio_base).min(self.audio.len());
+        let b = to
+            .saturating_sub(self.audio_base)
+            .clamp(a, self.audio.len());
+        self.audio[a..b].to_vec()
+    }
+
+    /// Duruma bakıp gereken işleri başlatır.
+    fn drive(&mut self) {
+        if self.utterance.is_none() {
+            if let Some(start) = self.tracker.speech_start_after(self.done_until) {
+                let from = (start - self.cfg.preroll).max(self.done_until);
+                self.begin(samples(from));
+            }
+        }
+        if let Some(mut u) = self.utterance.take() {
+            let keep = match u.lane.kind() {
+                HypothesisKind::Append => self.drive_stream(&mut u),
+                HypothesisKind::Window => self.drive_window(&mut u),
+            };
+            if keep {
+                self.utterance = Some(u);
+            }
+        }
+        self.drop_old_audio();
+    }
+
+    fn drop_old_audio(&mut self) {
+        let needed = match &self.utterance {
+            Some(u) if u.stream.is_some() => u.start + u.fed,
+            Some(u) => u.start,
+            None => samples(self.done_until),
+        };
+        // Konuşma beklerken yalnız ön pay kadar ses tutulur.
+        let recent = self
+            .received_samples()
+            .saturating_sub(samples(self.cfg.preroll + 1.0));
+        let from = if self.utterance.is_some() {
+            needed
+        } else {
+            needed.max(recent)
+        };
+        let n = from.saturating_sub(self.audio_base).min(self.audio.len());
+        if n > SAMPLE_RATE as usize {
+            self.audio.drain(..n);
+            self.audio_base += n;
+        }
+    }
+
+    fn asr_context(&self) -> AsrContext {
+        let mut previous = String::new();
+        for (src, _) in self.history.iter().rev().take(2).rev() {
+            if !previous.is_empty() {
+                previous.push(' ');
+            }
+            previous.push_str(src);
+        }
+        AsrContext {
+            previous,
+            terms: self
+                .cfg
+                .language
+                .as_deref()
+                .map(|l| self.engines.glossary.spellings(l))
+                .unwrap_or_default(),
+        }
+    }
+
+    fn begin(&mut self, start: usize) {
+        let lane = match self.engines.asr.lane(self.cfg.language.as_deref()) {
+            Ok(lane) => lane.clone(),
+            Err(e) => {
+                self.fail(e);
+                self.done_until = self.received();
+                return;
+            }
+        };
+        let id = self.next_utterance;
+        self.next_utterance += 1;
+        let stream = (lane.kind() == HypothesisKind::Append).then(|| {
+            let tx = self.tx.clone();
+            lane.stream(
+                self.cfg.language.clone(),
+                self.asr_context(),
+                move |update| {
+                    let _ = tx.send(Msg::Stream {
+                        utterance: id,
+                        update,
+                    });
+                },
+            )
+        });
+        self.utterance = Some(Utterance {
+            id,
+            lane,
+            start,
+            stream,
+            fed: 0,
+            processed: 0,
+            decoding: false,
+            decoded_to: start,
+            ending: false,
+            last: Hypothesis::default(),
+        });
+    }
+
+    /// Konuşma bitti mi: uzun sessizlik ya da ses akışının sonu.
+    fn over(&self) -> bool {
+        self.stopping
+            || self.tracker.silence_at(self.tracker.time()) >= self.cfg.policy.force_silence
+    }
+
+    fn drive_stream(&mut self, u: &mut Utterance) -> bool {
+        let from = u.start + u.fed;
+        let to = self.received_samples();
+        if to > from {
+            let chunk = self.slice(from, to);
+            u.fed += chunk.len();
+            if let Some(stream) = &u.stream {
+                let _ = stream.send(chunk);
+            }
+        }
+        if !self.over() {
+            return true;
+        }
+        // Kanal kapanınca model son sözcükleri verir (Msg::Stream End).
+        u.stream = None;
+        self.done_until = secs(u.start + u.fed);
+        self.draining
+            .push((u.id, u.start, std::mem::take(&mut u.last)));
+        false
+    }
+
+    fn drive_window(&mut self, u: &mut Utterance) -> bool {
+        if u.decoding || u.ending {
+            return true;
+        }
+        let end = self.received_samples();
+        let now = secs(end);
+        let silence = self.tracker.silence_at(self.tracker.time());
+        let speech_end = samples((now - silence).max(0.0));
+        let settled_at = speech_end + samples(self.cfg.policy.hold_tail + 0.05);
+
+        if self.over() {
+            let covered = u.decoded_to >= settled_at.min(end) || end < u.start + samples(0.1);
+            if covered && !self.policy.has_unsettled_tail() {
+                // Son çözüm bütün konuşmayı kapsıyordu; sessizliği bir daha
+                // çözmek uydurma metin riski taşır.
+                let rest = Hypothesis {
+                    covered: now - secs(u.start),
+                    ..Hypothesis::default()
+                };
+                self.observe(&rest, secs(u.start), HypothesisKind::Window, true);
+                self.done_until = now;
+                return false;
+            }
+            u.ending = true;
+            self.decode(u, end.min(speech_end + samples(0.6)), true);
+            return true;
+        }
+        let max = samples(u.lane.max_window());
+        if end - u.start >= max {
+            // Duraksız uzun konuşma: penceredeki en sessiz yerden kes.
+            let audio = self.slice(u.start, end);
+            let cut = u.start + quietest_point(&audio, audio.len() * 6 / 10);
+            self.decode(u, cut, true);
+            return true;
+        }
+        let fresh = end.saturating_sub(u.decoded_to);
+        let quiet = silence > self.cfg.policy.hold_tail;
+        let due = if quiet {
+            // Duraklama: sessizliği kapsayan bir çözüm yeter, tekrarı gereksiz.
+            u.decoded_to < settled_at && end >= settled_at
+        } else {
+            fresh >= samples(self.cfg.step) && end - u.start >= samples(1.0)
+        };
+        if due {
+            self.decode(u, end, false);
+        }
+        true
+    }
+
+    fn decode(&mut self, u: &mut Utterance, to: usize, flush: bool) {
+        let audio = self.slice(u.start, to);
+        let (tx, utterance, start) = (self.tx.clone(), u.id, secs(u.start));
+        u.decoding = true;
+        u.decoded_to = to;
+        u.lane.window(
+            audio,
+            self.cfg.language.clone(),
+            self.asr_context(),
+            move |result| {
+                let _ = tx.send(Msg::Window {
+                    utterance,
+                    start,
+                    flush,
+                    result,
+                });
+            },
+        );
+    }
+
+    fn fail(&mut self, e: Error) {
+        tracing::error!(error = %e, "tanıma hatası");
+        self.error.get_or_insert(e);
+    }
+
+    fn on_window(&mut self, id: u64, start: f64, flush: bool, result: Result<Hypothesis>) {
+        let Some(mut u) = self.utterance.take().filter(|u| u.id == id) else {
+            return;
+        };
+        u.decoding = false;
+        let hyp = match result {
+            Ok(h) => h,
+            Err(e) => {
+                self.fail(e);
+                Hypothesis {
+                    covered: secs(u.decoded_to) - start,
+                    ..Hypothesis::default()
+                }
+            }
+        };
+        let trim = self.observe(&hyp, start, HypothesisKind::Window, flush);
+        if let Some(t) = trim {
+            u.start = samples(t).clamp(u.start, u.decoded_to);
+        }
+        if flush {
+            u.start = u.decoded_to;
+            self.done_until = secs(u.decoded_to);
+        }
+        if !u.ending {
+            self.utterance = Some(u);
+        }
+    }
+
+    fn on_stream(&mut self, id: u64, update: StreamUpdate) {
+        match update {
+            StreamUpdate::Hypothesis(hyp, fed) => {
+                let start = if let Some(u) = self.utterance.as_mut().filter(|u| u.id == id) {
+                    u.processed = fed;
+                    u.last = hyp.clone();
+                    u.start
+                } else if let Some(d) = self.draining.iter_mut().find(|d| d.0 == id) {
+                    d.2 = hyp.clone();
+                    d.1
+                } else {
+                    return;
+                };
+                self.observe(&hyp, secs(start), HypothesisKind::Append, false);
+            }
+            StreamUpdate::End(result) => {
+                if let Err(e) = result {
+                    self.fail(e);
+                }
+                if let Some(i) = self.draining.iter().position(|d| d.0 == id) {
+                    let (_, start, last) = self.draining.remove(i);
+                    self.observe(&last, secs(start), HypothesisKind::Append, true);
+                } else if let Some(u) = self.utterance.take_if(|u| u.id == id) {
+                    // Akış erken koptu: eldekini kesinleştir, sonraki sesle
+                    // yeni bir parça başlasın.
+                    self.done_until = secs(u.start + u.fed);
+                    self.observe(&u.last, secs(u.start), HypothesisKind::Append, true);
+                }
+            }
+        }
+    }
+
+    /// Çözümü kurala verir, çıkan kararı olaylara ve çeviri işlerine çevirir.
+    fn observe(
+        &mut self,
+        hyp: &Hypothesis,
+        start: f64,
+        kind: HypothesisKind,
+        flush: bool,
+    ) -> Option<f64> {
+        if hyp.truncated {
+            tracing::warn!("tanıma modeli metni bitiremedi; kalan ses yeniden çözülecek");
+        }
+        if hyp.language.is_some() {
+            self.detected.clone_from(&hyp.language);
+        }
+        let audio_end = start + hyp.covered;
+        let decision = self.policy.observe(&Observation {
+            kind,
+            words: hyp
+                .words
+                .iter()
+                .map(|w| Word::new(w.text.clone(), w.start + start, w.end + start))
+                .collect(),
+            timed: hyp.timed,
+            audio_end,
+            silence: self.tracker.silence_at(audio_end),
+            flush,
+        });
+        for s in &decision.closed {
+            self.close_sentence(self.written(&s.text));
+        }
+        let open = self.written(&decision.open_text());
+        let stable = self
+            .written(&decision.stable)
+            .chars()
+            .zip(open.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        if !decision.closed.is_empty() {
+            self.open_src.clear();
+            self.open_tr.clear();
+        }
+        if open != self.open_src || (stable != self.open_stable && !open.is_empty()) {
+            self.open_src = open;
+            self.open_stable = stable;
+            if !self.open_src.is_empty() {
+                self.emit_open();
+            }
+            self.request_drafts();
+        }
+        decision.trim_to
+    }
+
+    /// Tanıma çıktısının ekrana ve çeviriye giden yazımı.
+    fn written(&self, text: &str) -> String {
+        match self.language().as_deref() {
+            Some("tr") => super::turkish::written(text),
+            _ => text.to_string(),
+        }
+    }
+
+    fn language(&self) -> Option<String> {
+        self.cfg.language.clone().or_else(|| self.detected.clone())
+    }
+
+    fn event(&self, kind: EventKind, seg: usize, src: &str, lang: &str) -> LiveEvent {
+        LiveEvent {
+            t_audio: self.received(),
+            t_wall: self.clock.now().max(self.received()),
+            kind,
+            seg,
+            src: src.to_string(),
+            stable: src.chars().count(),
+            lang: lang.to_string(),
+            tr: BTreeMap::new(),
+            check: Vec::new(),
+        }
+    }
+
+    fn emit_open(&mut self) {
+        let lang = self.language().unwrap_or_default();
+        let mut e = self.event(EventKind::Partial, self.next_seg, &self.open_src, &lang);
+        e.stable = self.open_stable;
+        e.tr = self.open_tr.clone();
+        self.events.push_back(e);
+    }
+
+    fn close_sentence(&mut self, src: String) {
+        let seg = self.next_seg;
+        self.next_seg += 1;
+        let lang = self.language().unwrap_or_default();
+        self.events
+            .push_back(self.event(EventKind::Final, seg, &src, &lang));
+
+        let targets: Vec<String> = match &self.engines.mt {
+            Some(mt) => self
+                .cfg
+                .targets
+                .iter()
+                .filter(|t| mt.supports(&lang, t))
+                .cloned()
+                .collect(),
+            None => Vec::new(),
+        };
+        self.history.push_back((src.clone(), BTreeMap::new()));
+        if self.history.len() > 8 {
+            self.history.pop_front();
+        }
+        if targets.is_empty() {
+            return;
+        }
+        self.pending.insert(
+            seg,
+            Pending {
+                src: src.clone(),
+                lang: lang.clone(),
+                waiting: targets.len(),
+                tr: BTreeMap::new(),
+                failed: false,
+            },
+        );
+        for target in targets {
+            self.submit(seg, &src, &lang, &target, false);
+        }
+    }
+
+    fn submit(&self, seg: usize, text: &str, source: &str, target: &str, draft: bool) {
+        let lane = match (draft, &self.engines.draft_mt, &self.engines.mt) {
+            (true, Some(d), _) if d.supports(source, target) => d,
+            (_, _, Some(m)) => m,
+            _ => return,
+        };
+        let previous = self
+            .history
+            .iter()
+            .rev()
+            .filter_map(|(s, tr)| tr.get(target).map(|t| (s.clone(), t.clone())))
+            .take(2)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let (tx, t) = (self.tx.clone(), target.to_string());
+        lane.submit(MtJob {
+            text: text.to_string(),
+            source: source.to_string(),
+            target: target.to_string(),
+            context: MtContext {
+                previous,
+                terms: self.engines.glossary.matches(text, source),
+                draft,
+            },
+            owner: self.owner,
+            reply: Box::new(move |result| {
+                let _ = tx.send(Msg::Translated {
+                    seg,
+                    target: t,
+                    draft,
+                    result,
+                });
+            }),
+        });
+    }
+
+    /// Açık cümle için, süreni olmayan her hedefe bir taslak çeviri ister.
+    fn request_drafts(&mut self) {
+        let Some(lang) = self.language() else { return };
+        if !self.cfg.drafts || self.open_src.split_whitespace().count() < 2 {
+            return;
+        }
+        let lane = self.engines.draft_mt.as_ref().or(self.engines.mt.as_ref());
+        let Some(lane) = lane else { return };
+        let targets: Vec<String> = self
+            .cfg
+            .targets
+            .iter()
+            .filter(|t| !self.draft_running.contains_key(*t) && lane.supports(&lang, t))
+            .cloned()
+            .collect();
+        for target in targets {
+            self.draft_running
+                .insert(target.clone(), self.open_src.clone());
+            self.submit(self.next_seg, &self.open_src, &lang, &target, true);
+        }
+    }
+
+    fn on_translated(&mut self, seg: usize, target: String, draft: bool, result: Result<String>) {
+        if draft {
+            let asked = self.draft_running.remove(&target);
+            if let (Ok(text), true) = (result, seg == self.next_seg) {
+                if self.open_tr.get(&target) != Some(&text) && !self.open_src.is_empty() {
+                    self.open_tr.insert(target, text);
+                    self.emit_open();
+                }
+            }
+            if asked.is_some_and(|a| a != self.open_src) {
+                self.request_drafts();
+            }
+            return;
+        }
+        let Some(p) = self.pending.get_mut(&seg) else {
+            return;
+        };
+        p.waiting -= 1;
+        match result {
+            Ok(text) => {
+                p.tr.insert(target, text);
+            }
+            Err(e) => {
+                tracing::error!(error = %e, %target, "çeviri hatası");
+                p.failed = true;
+            }
+        }
+        if p.waiting > 0 {
+            return;
+        }
+        let p = self.pending.remove(&seg).expect("yukarıda bulundu");
+        if p.failed && p.tr.is_empty() {
+            self.error
+                .get_or_insert(Error::Backend("cümle çevrilemedi".into()));
+            return;
+        }
+        if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == p.src) {
+            h.1.clone_from(&p.tr);
+        }
+        let mut e = self.event(EventKind::Final, seg, &p.src, &p.lang);
+        e.check =
+            p.tr.iter()
+                .filter(|(_, t)| number_missing(&p.src, t))
+                .map(|(l, _)| l.clone())
+                .collect();
+        e.tr = p.tr;
+        self.events.push_back(e);
+    }
+}
+
+/// Bir ses kaydını konuşma hızında (ya da benzetim saatiyle) oturuma verir ve
+/// olayları `sink`'e iletir.
+pub fn run_file(
+    engines: &Engines,
+    cfg: SessionConfig,
+    clock: Clock,
+    pcm: &[f32],
+    mut sink: impl FnMut(LiveEvent) -> Result<()>,
+) -> Result<()> {
+    const CHUNK: usize = SAMPLE_RATE as usize / 10;
+    let mut session = LiveSession::new(engines.clone(), cfg, clock);
+    let mut chunks = pcm.chunks(CHUNK);
+    let mut next = chunks.next();
+    let mut arrived = 0;
+    while !session.finished() {
+        let wait = match next {
+            Some(chunk) => {
+                let busy = session.busy();
+                let due = secs(arrived + chunk.len());
+                let wait = session.clock.wait_until(due, busy);
+                if wait.is_zero() {
+                    arrived += chunk.len();
+                    session.handle(Msg::Audio(chunk.to_vec()));
+                    next = chunks.next();
+                    if next.is_none() {
+                        session.handle(Msg::Stop);
+                    }
+                }
+                wait
+            }
+            None if arrived == 0 => {
+                session.handle(Msg::Stop);
+                Duration::ZERO
+            }
+            None => Duration::from_millis(200),
+        };
+        session.pump(wait);
+        for event in session.take_events() {
+            sink(event)?;
+        }
+    }
+    match session.error.take() {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
+}

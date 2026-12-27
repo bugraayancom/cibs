@@ -33,6 +33,12 @@ pub enum Error {
 
     #[error("generation error: {0}")]
     Generate(String),
+
+    #[error("iş durduruldu")]
+    Cancelled,
+
+    #[error("metin çok uzun: çıktı {0} belirteç sınırında kesildi")]
+    Truncated(usize),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

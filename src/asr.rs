@@ -70,7 +70,21 @@ impl AsrModel {
         language: Option<&str>,
         max_new_tokens: usize,
     ) -> Result<Transcription> {
-        let (_, transcription) = self.run(samples, language, &[], max_new_tokens)?;
+        let (_, transcription) = self.run(samples, language, None, &[], max_new_tokens)?;
+        Ok(transcription)
+    }
+
+    /// Like [`Self::transcribe_samples`], with names and terms to expect placed
+    /// in the model's system slot.
+    pub fn transcribe_with_context(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+        context: &str,
+        max_new_tokens: usize,
+    ) -> Result<Transcription> {
+        let context = (!context.is_empty()).then_some(context);
+        let (_, transcription) = self.run(samples, language, context, &[], max_new_tokens)?;
         Ok(transcription)
     }
 
@@ -87,13 +101,14 @@ impl AsrModel {
         forced_tokens: &[u32],
         max_new_tokens: usize,
     ) -> Result<(Vec<u32>, Transcription)> {
-        self.run(samples, language, forced_tokens, max_new_tokens)
+        self.run(samples, language, None, forced_tokens, max_new_tokens)
     }
 
     fn run(
         &mut self,
         samples: &[f32],
         language: Option<&str>,
+        context: Option<&str>,
         forced_tokens: &[u32],
         max_new_tokens: usize,
     ) -> Result<(Vec<u32>, Transcription)> {
@@ -101,7 +116,7 @@ impl AsrModel {
         let audio_seconds = samples.len() as f64 / audio::SAMPLE_RATE as f64;
 
         let lang = resolve_language(language)?;
-        let (prefix, suffix) = self.tokenizer.build_prompt(lang.as_deref(), None)?;
+        let (prefix, suffix) = self.tokenizer.build_prompt(lang.as_deref(), context)?;
 
         let mel = log_mel_spectrogram(
             samples,

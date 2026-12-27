@@ -6,6 +6,3 @@
 
 #[cfg(feature = "mlx")]
 pub use crate::backend_mlx::{eval, Array, Dtype};
-
-#[cfg(not(any(feature = "mlx", feature = "tch")))]
-compile_error!("enable one backend feature: `mlx` (Apple Silicon) or `tch` (reserved)");

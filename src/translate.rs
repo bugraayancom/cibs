@@ -9,6 +9,7 @@ use tokenizers::Tokenizer;
 
 use crate::config::TextConfig;
 use crate::decoder::Decoder;
+use crate::engine::MtContext;
 use crate::error::{Error, Result};
 use crate::generate::{self, GenerateConfig};
 use crate::qlinear::QuantParams;
@@ -88,19 +89,37 @@ impl Translator {
 
     /// Translate `text` into `target_language` (full name, e.g. "Turkish").
     pub fn translate(&mut self, text: &str, target_language: &str) -> Result<String> {
-        let text = text.trim();
-        if text.is_empty() {
+        if text.trim().is_empty() {
             return Ok(String::new());
         }
-        let t0 = Instant::now();
+        let p = crate::prompt::translation(text, None, target_language, &MtContext::default());
+        self.generate(&p.system, &p.user)
+    }
 
-        let system = "You are a professional translator. Output ONLY the translation, \
-             with no explanations, notes, or quotes."
-            .to_string();
-        let user = format!(
-            "Translate the following text into {target_language}, preserving meaning \
-             and tone:\n\n{text}"
+    /// Translate one sentence with the preceding sentences and glossary terms
+    /// as context. Languages are codes ("tr").
+    pub fn translate_with_context(
+        &mut self,
+        text: &str,
+        source: &str,
+        target: &str,
+        context: &MtContext,
+    ) -> Result<String> {
+        if text.trim().is_empty() {
+            return Ok(String::new());
+        }
+        let p = crate::prompt::translation(
+            text,
+            (!source.is_empty()).then_some(source),
+            target,
+            context,
         );
+        self.generate(&p.system, &p.user)
+    }
+
+    fn generate(&mut self, system: &str, user: &str) -> Result<String> {
+        const MAX_NEW_TOKENS: usize = 1024;
+        let t0 = Instant::now();
 
         let mut ids = Vec::with_capacity(256);
         let push_text = |ids: &mut Vec<u32>, s: &str| -> Result<()> {
@@ -126,10 +145,15 @@ impl Translator {
 
         let input_embeds = self.decoder.embed(&ids)?;
         let gen_cfg = GenerateConfig {
-            max_new_tokens: 1024,
+            max_new_tokens: MAX_NEW_TOKENS,
             eos_token_ids: self.eos.clone(),
         };
         let tokens = generate::generate_from_decoder(&mut self.decoder, &input_embeds, &gen_cfg)?;
+
+        if tokens.len() >= MAX_NEW_TOKENS {
+            // Sessizce yarım çeviri döndürmek yerine açıkça bildir.
+            return Err(Error::Truncated(MAX_NEW_TOKENS));
+        }
 
         let mut out = self
             .tokenizer

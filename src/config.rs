@@ -204,9 +204,36 @@ pub fn resolve_language(language: Option<&str>) -> Result<Option<String>> {
     )))
 }
 
+/// Dil adını ya da kodunu ("Turkish", "tr", "tr-TR") kısa koda çevirir.
+pub fn language_code(language: &str) -> Result<&'static str> {
+    let lower = language.trim().to_lowercase();
+    let short = lower.split(['-', '_']).next().unwrap_or("");
+    LANGUAGE_CODE_TO_NAME
+        .iter()
+        .find(|(code, name)| *code == short || name.to_lowercase() == lower)
+        .map(|(code, _)| *code)
+        .ok_or_else(|| Error::Config(format!("desteklenmeyen dil: {language:?}")))
+}
+
+/// Kısa kodun İngilizce adı ("tr" → "Turkish"); bilinmiyorsa kodun kendisi.
+pub fn language_name(code: &str) -> &str {
+    LANGUAGE_CODE_TO_NAME
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map_or(code, |(_, name)| *name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn language_codes() {
+        assert_eq!(language_code("tr-TR").unwrap(), "tr");
+        assert_eq!(language_code("Turkish").unwrap(), "tr");
+        assert!(language_code("klingon").is_err());
+        assert_eq!(language_name("ar"), "Arabic");
+    }
 
     #[test]
     fn audio_token_count_matches_reference() {

@@ -98,10 +98,15 @@ fn decode_with_ffmpeg(path: &Path) -> Result<Vec<f32>> {
         )));
     }
 
-    Ok(raw
+    Ok(f32le(&raw))
+}
+
+/// Ham küçük-sonlu f32 baytlarını örneklere çevirir; artık baytlar atılır.
+pub fn f32le(bytes: &[u8]) -> Vec<f32> {
+    bytes
         .chunks_exact(4)
         .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect())
+        .collect()
 }
 
 fn decode_wav(path: &Path) -> Result<Vec<f32>> {
