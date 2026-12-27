@@ -1,23 +1,30 @@
+use std::collections::{BTreeMap, VecDeque};
 use std::net::SocketAddr;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message as WsMessage, WebSocket, WebSocketUpgrade};
-use axum::extract::{Multipart, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use clap::Parser;
 use serde::{Deserialize, Serialize};
-use tokio::sync::Mutex;
+use tokio::sync::{broadcast, mpsc};
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
-use qwen3_asr::asr::AsrModel;
-use qwen3_asr::audio::SAMPLE_RATE;
-use qwen3_asr::translate::Translator;
+use qwen3_asr::audio;
+use qwen3_asr::config::language_code;
+use qwen3_asr::engine::load::EngineArgs;
+use qwen3_asr::formats::{self, Format};
+use qwen3_asr::live::clock::Clock;
+use qwen3_asr::live::event::{EventKind, LiveEvent};
+use qwen3_asr::live::session::{Engines, LiveSession, Msg, SessionConfig};
+use qwen3_asr::offline;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -25,906 +32,747 @@ use qwen3_asr::translate::Translator;
     about = "CİBS (CİB Simultane) — yerel canlı çeviri sunucusu (OpenAI uyumlu API)"
 )]
 struct Args {
-    /// Path to a HuggingFace model directory.
-    #[arg(long)]
-    model_dir: PathBuf,
+    #[command(flatten)]
+    engine: EngineArgs,
 
-    /// Optional Qwen3 instruct model directory used for local translation
-    /// (e.g. Qwen3-0.6B). When set, requests may pass `translate_to`.
-    #[arg(long)]
-    translator_dir: Option<PathBuf>,
-
-    /// Bind host.
+    /// Dinlenecek adres. Salondaki dinleyiciler için 0.0.0.0 verin
+    /// (o durumda --api-key önerilir).
     #[arg(long, default_value = "127.0.0.1")]
     host: String,
 
-    /// Bind port.
     #[arg(long, default_value_t = 8080)]
     port: u16,
 
-    /// Optional Bearer API key. When set, requests must send
-    /// `Authorization: Bearer <key>`.
-    #[arg(long)]
+    /// Erişim anahtarı. Verilirse bütün uçlar (canlı akış dahil) ister:
+    /// `Authorization: Bearer <anahtar>`, WebSocket için `?key=<anahtar>`.
+    #[arg(long, env = "CIBS_API_KEY", hide_env_values = true)]
     api_key: Option<String>,
 
-    /// Maximum new tokens per request.
+    /// Yüklenebilecek en büyük ses dosyası (MB).
     #[arg(long, default_value_t = 1024)]
-    max_tokens: usize,
+    max_upload_mb: usize,
 
-    /// Public model id advertised by `/v1/models`.
+    /// Eski sürümlerle uyum için kabul edilir; artık uzunluk sınırı yok.
+    #[arg(long, hide = true)]
+    max_tokens: Option<usize>,
+
+    /// `/v1/models` ucunun bildirdiği ad.
     #[arg(long, default_value = "cibs")]
     model_id: String,
 }
 
-/// Both models live behind a single lock: MLX does not tolerate concurrent
-/// GPU evaluation from multiple threads (segfaults), so all inference —
-/// transcription steps and translations alike — must be serialized.
-struct Engines {
-    asr: AsrModel,
-    translator: Option<Translator>,
+struct AppState {
+    engines: Engines,
+    room: Room,
+    api_key: Option<String>,
+    model_id: String,
+    /// Yalnız bu bilgisayardan erişilen kurulum (127.0.0.1).
+    loopback: bool,
 }
 
-struct AppState {
-    engines: Mutex<Engines>,
-    has_translator: bool,
-    /// Last `(text, target, translation)`; live mode often re-sends the same
-    /// transcript (e.g. during pauses), so this skips redundant generation.
-    translation_cache: Mutex<Option<(String, String, String)>>,
-    api_key: Option<String>,
-    max_tokens: usize,
-    model_id: String,
-}
+/// Arayüzde sunulan diller, önem sırasıyla.
+const LANGUAGES: &[&str] = &[
+    "tr", "en", "ar", "ru", "de", "fr", "es", "zh", "fa", "it", "pt", "ja", "ko",
+];
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("info,transcribe_cpp=warn")),
         )
         .init();
 
     let args = Args::parse();
-    info!(path = %args.model_dir.display(), "loading model");
-    let mut model = AsrModel::load(&args.model_dir)?;
-    info!("model ready");
-
-    let mut translator = match &args.translator_dir {
-        Some(dir) => Some(Translator::load(dir)?),
-        None => None,
-    };
-
-    // Warmup: the first request otherwise pays several seconds of Metal
-    // kernel compilation. Run a dummy pass through both models now.
-    {
-        let t0 = Instant::now();
-        let silence = vec![0.0f32; SAMPLE_RATE as usize];
-        if let Err(e) = model.transcribe_samples(&silence, None, 4) {
-            warn!(error = %e, "ASR warmup failed");
-        }
-        if let Some(tr) = translator.as_mut() {
-            if let Err(e) = tr.translate("Hello.", "Turkish") {
-                warn!(error = %e, "translator warmup failed");
-            }
-        }
-        info!(
-            elapsed_s = format!("{:.1}", t0.elapsed().as_secs_f64()),
-            "warmup done"
-        );
+    if args.max_tokens.is_some() {
+        warn!("--max-tokens artık kullanılmıyor");
     }
+    let addr: SocketAddr = format!("{}:{}", args.host, args.port).parse()?;
+    if !addr.ip().is_loopback() && args.api_key.is_none() {
+        warn!("sunucu ağa açık ve --api-key verilmedi: ağdaki herkes dinleyebilir");
+    }
+    let engines = tokio::task::spawn_blocking(move || args.engine.load()).await??;
+    info!(
+        tanima = engines.asr.names(),
+        ceviri = engines.mt.as_ref().map(|m| m.name()),
+        "hazır"
+    );
 
     let state = Arc::new(AppState {
-        has_translator: translator.is_some(),
-        engines: Mutex::new(Engines {
-            asr: model,
-            translator,
-        }),
-        translation_cache: Mutex::new(None),
+        engines,
+        room: Room::default(),
         api_key: args.api_key,
-        max_tokens: args.max_tokens,
         model_id: args.model_id,
+        loopback: addr.ip().is_loopback(),
     });
+    info!(%addr, "dinleniyor");
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    axum::serve(listener, app(state, args.max_upload_mb)).await?;
+    Ok(())
+}
 
-    let app = Router::new()
+fn app(state: Arc<AppState>, max_upload_mb: usize) -> Router {
+    Router::new()
         .route("/", get(index))
+        .route("/dinle", get(index))
         .route("/logo.png", get(logo))
         .route("/health", get(health))
+        .route("/v1/status", get(status))
         .route("/v1/models", get(list_models))
-        .route("/v1/audio/transcriptions", post(transcribe))
+        .route(
+            "/v1/audio/transcriptions",
+            // axum'un öntanımlı 2 MB sınırı bir dakikalık WAV'a bile yetmez.
+            post(transcribe).layer(DefaultBodyLimit::max(max_upload_mb << 20)),
+        )
         .route("/v1/translate", post(translate_text))
         .route("/v1/live", get(live_ws))
-        .with_state(state);
-
-    let addr: SocketAddr = format!("{}:{}", args.host, args.port).parse()?;
-    info!(%addr, "listening");
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app).await?;
-    Ok(())
+        .route("/v1/listen", get(listen_ws))
+        .with_state(state)
 }
 
 async fn health() -> impl IntoResponse {
     Json(serde_json::json!({ "status": "ok" }))
 }
 
-/// Minimal browser test page served at `/`.
 async fn index() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        INDEX_HTML,
+        include_str!("../../assets/index.html"),
     )
 }
 
-/// İletişim Başkanlığı logo, embedded in the binary.
+/// İletişim Başkanlığı logosu, ikilinin içinde.
 async fn logo() -> impl IntoResponse {
     (
         [
             (header::CONTENT_TYPE, "image/png"),
             (header::CACHE_CONTROL, "public, max-age=86400"),
         ],
-        LOGO_PNG,
+        include_bytes!("../../assets/logo.png").as_slice(),
     )
 }
 
-const LOGO_PNG: &[u8] = include_bytes!("../../assets/logo.png");
-
-const INDEX_HTML: &str = r#"<!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CİBS — CİB Simultane</title>
-<link rel="icon" type="image/png" href="/logo.png">
-<style>
-  :root {
-    color-scheme: light dark;
-    --red: #E30A17;
-    --red-dark: #B00812;
-    --gray: #8C8C8C;
-  }
-  body { font-family: -apple-system, system-ui, sans-serif; max-width: 760px;
-         margin: 1.6rem auto; padding: 0 1rem; line-height: 1.5; }
-  header { display: flex; align-items: center; gap: 1rem; margin-bottom: .4rem; }
-  header img { width: 72px; height: 72px; }
-  .brand h1 { font-size: 1.7rem; margin: 0; letter-spacing: .04em; }
-  .brand h1 .red { color: var(--red); }
-  .brand p { margin: .1rem 0 0; color: var(--gray); font-size: .95rem; }
-  .privacy { border-left: 3px solid var(--red); padding: .4rem .8rem;
-             color: var(--gray); font-size: .85rem; margin: 1rem 0; }
-  .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center;
-         margin: 1rem 0; }
-  select { padding: .5rem .9rem; border-radius: 10px; border: 1px solid #8884;
-           background: transparent; font-size: 1rem; }
-  button { padding: .6rem 1.5rem; border-radius: 10px; border: none;
-           background: var(--red); color: #fff; font-size: 1.05rem;
-           cursor: pointer; font-weight: 700; }
-  button:hover { background: var(--red-dark); }
-  button.rec { background: transparent; color: var(--red);
-               border: 2px solid var(--red); }
-  .label { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
-           color: var(--gray); margin: 1.1rem 0 .3rem; font-weight: 600; }
-  .out { white-space: pre-wrap; border: 1px solid #8884; border-radius: 10px;
-         padding: 1rem; min-height: 3.2rem; }
-  #trOut { font-size: 1.25rem; min-height: 5rem; border: 2px solid var(--red);
-           border-radius: 12px; }
-  .muted { opacity: .6; }
-  #stat { font-size: .85rem; color: var(--gray); }
-  #dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%;
-         background: var(--red); margin-right: .45rem; visibility: hidden;
-         animation: blink 1s infinite; vertical-align: baseline; }
-  @keyframes blink { 50% { opacity: .25; } }
-  footer { margin-top: 2rem; color: var(--gray); font-size: .8rem;
-           border-top: 1px solid #8883; padding-top: .8rem; }
-</style>
-</head>
-<body>
-<header>
-  <img src="/logo.png" alt="İletişim Başkanlığı">
-  <div class="brand">
-    <h1><span id="dot"></span><span class="red">CİBS</span></h1>
-    <p>CİB Simultane — Yerel Anlık Çeviri</p>
-  </div>
-</header>
-<div class="privacy">Tüm işlem bu cihazda gerçekleşir; hiçbir ses veya metin
-buluta gönderilmez.</div>
-
-<div class="row">
-  <button id="mic">Dinlemeye başla</button>
-  <select id="target">
-    <option value="tr" selected>Türkçeye çevir</option>
-    <option value="en">İngilizceye çevir</option>
-    <option value="de">Almancaya çevir</option>
-    <option value="fr">Fransızcaya çevir</option>
-    <option value="es">İspanyolcaya çevir</option>
-    <option value="zh">Çinceye çevir</option>
-    <option value="ru">Rusçaya çevir</option>
-    <option value="ar">Arapçaya çevir</option>
-    <option value="">Çeviri yok (sadece yazıya dök)</option>
-  </select>
-  <select id="srcLang">
-    <option value="">Konuşma dili: otomatik</option>
-    <option value="tr">Türkçe</option>
-    <option value="en">İngilizce</option>
-    <option value="zh">Çince</option>
-    <option value="de">Almanca</option>
-    <option value="fr">Fransızca</option>
-    <option value="es">İspanyolca</option>
-    <option value="ru">Rusça</option>
-    <option value="ar">Arapça</option>
-    <option value="ja">Japonca</option>
-    <option value="ko">Korece</option>
-  </select>
-  <span id="stat"></span>
-</div>
-
-<div class="label">Çeviri</div>
-<div id="trOut" class="out muted">Dinlemeye başlayınca çeviri burada görünecek.</div>
-
-<div class="label">Duyulan (transkript)</div>
-<div id="asrOut" class="out muted">…</div>
-
-<footer>CİBS &mdash; CİB Simultane &middot; T.C. Cumhurbaşkanlığı İletişim
-Başkanlığı &middot; Tamamen çevrimdışı çalışır.</footer>
-
-<script>
-// Live pipeline: an AudioWorklet captures raw microphone PCM, ~250 ms slices
-// are streamed over a WebSocket to /v1/live, and the server runs a stateful
-// forced-prefix decode so each step only generates the newest tokens.
-// Translation runs in a separate loop against /v1/translate so it never
-// blocks transcription.
-// Translation shares the GPU with transcription (single lock), so partial
-// translations run sparsely to avoid starving the live transcript.
-const TR_MS = 2500;
-const micBtn = document.getElementById('mic');
-const asrOut = document.getElementById('asrOut');
-const trOut = document.getElementById('trOut');
-const stat = document.getElementById('stat');
-const dot = document.getElementById('dot');
-let ws = null, audioCtx = null, worklet = null, mediaStream = null;
-let running = false, trTimer = null, trBusy = false, lastTranslated = null;
-let segTexts = [], segTrs = [];   // committed (frozen) segments
-let curText = '', curTr = '';     // current segment, still changing
-
-function render() {
-  const t = segTexts.concat(curText ? [curText] : []).join(' ');
-  const tr = segTrs.concat(curTr ? [curTr] : []).join(' ');
-  asrOut.classList.toggle('muted', !t);
-  asrOut.textContent = t || '…';
-  const target = document.getElementById('target').value;
-  if (target) {
-    trOut.classList.toggle('muted', !tr);
-    trOut.textContent = tr || '…';
-  } else {
-    trOut.classList.add('muted');
-    trOut.textContent = '(çeviri kapalı)';
-  }
+/// Arayüzün açılışta sorduğu bilgiler: hangi diller kullanılabilir.
+async fn status(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    authorize(&headers, None, &state)?;
+    let mt = state.engines.mt.as_ref();
+    let targets: Vec<&str> = LANGUAGES
+        .iter()
+        .copied()
+        .filter(|t| mt.is_some_and(|m| LANGUAGES.iter().any(|s| m.supports(s, t))))
+        .collect();
+    Ok(Json(serde_json::json!({
+        "sources": LANGUAGES
+            .iter()
+            .filter(|l| state.engines.asr.lane(Some(l)).is_ok())
+            .collect::<Vec<_>>(),
+        "targets": targets,
+        "auto_detect": state.engines.asr.lane(None).is_ok(),
+        "live": state.room.active.load(Ordering::Relaxed),
+    }))
+    .into_response())
 }
 
-async function fetchTranslation(text, target) {
-  const r = await fetch('/v1/translate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, target }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error?.message || r.status);
-  return j.translation;
+async fn list_models(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    authorize(&headers, None, &state)?;
+    Ok(Json(serde_json::json!({
+        "object": "list",
+        "data": [{ "id": state.model_id, "object": "model", "owned_by": "local" }],
+    }))
+    .into_response())
 }
 
-// Continuously translates the current partial transcript, independent of the
-// transcription stream.
-async function translateStep() {
-  const target = document.getElementById('target').value;
-  if (!target || trBusy) return;
-  const text = curText;
-  if (!text || text === lastTranslated) return;
-  trBusy = true;
-  try {
-    curTr = await fetchTranslation(text, target);
-    lastTranslated = text;
-    render();
-  } catch (err) {
-    // transient; next tick retries
-  } finally {
-    trBusy = false;
-  }
-}
+// --- dosya yazıya dökme -------------------------------------------------------
 
-// Re-translate a frozen segment with its final text (replaces the possibly
-// stale partial translation).
-function finalizeSegment(idx, text) {
-  const target = document.getElementById('target').value;
-  if (!target || !text) return;
-  fetchTranslation(text, target)
-    .then((tr) => { segTrs[idx] = tr; render(); })
-    .catch(() => {});
-}
-
-// --- microphone capture: AudioWorklet → 16 kHz f32 PCM → WebSocket ---
-const workletCode = `
-class PcmCapture extends AudioWorkletProcessor {
-  process(inputs) {
-    const ch = inputs[0] && inputs[0][0];
-    if (ch) this.port.postMessage(ch.slice(0));
-    return true;
-  }
-}
-registerProcessor('pcm-capture', PcmCapture);
-`;
-
-function resampleTo16k(f32, srcRate) {
-  if (srcRate === 16000) return f32;
-  const ratio = srcRate / 16000;
-  const n = Math.floor(f32.length / ratio);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = i * ratio;
-    const i0 = Math.floor(x);
-    const frac = x - i0;
-    const a = f32[i0];
-    const b = f32[Math.min(i0 + 1, f32.length - 1)];
-    out[i] = a + (b - a) * frac;
-  }
-  return out;
-}
-
-let pcmParts = [], pcmLen = 0;
-function onPcm(chunk) {
-  pcmParts.push(chunk);
-  pcmLen += chunk.length;
-  if (pcmLen < audioCtx.sampleRate / 4) return; // ~250 ms slices
-  const all = new Float32Array(pcmLen);
-  let o = 0;
-  for (const p of pcmParts) { all.set(p, o); o += p.length; }
-  pcmParts = []; pcmLen = 0;
-  const out = resampleTo16k(all, audioCtx.sampleRate);
-  if (ws && ws.readyState === 1) ws.send(out.buffer);
-}
-
-function handleServerMsg(e) {
-  let j;
-  try { j = JSON.parse(e.data); } catch (_) { return; }
-  if (j.type === 'partial') {
-    curText = j.text || '';
-    render();
-    stat.textContent = (j.audio_s?.toFixed(0) || '?') + ' sn ses · adım ' +
-                       ((j.step_ms || 0) / 1000).toFixed(1) + ' sn' +
-                       (j.language ? ' · ' + j.language : '');
-  } else if (j.type === 'commit') {
-    const idx = segTexts.length;
-    segTexts.push(j.text || '');
-    segTrs.push(curTr || '…');
-    finalizeSegment(idx, j.text || '');
-    curText = ''; curTr = ''; lastTranslated = null;
-    render();
-  } else if (j.type === 'error') {
-    stat.textContent = 'hata: ' + j.message;
-  }
-}
-
-async function startLive() {
-  try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    });
-  } catch (err) {
-    trOut.textContent = 'Mikrofon izni alınamadı: ' + err.message;
-    return false;
-  }
-  audioCtx = new AudioContext({ sampleRate: 16000 });
-  const url = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
-  await audioCtx.audioWorklet.addModule(url);
-  const src = audioCtx.createMediaStreamSource(mediaStream);
-  worklet = new AudioWorkletNode(audioCtx, 'pcm-capture');
-  worklet.port.onmessage = (e) => onPcm(e.data);
-  src.connect(worklet);
-
-  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-  ws = new WebSocket(proto + location.host + '/v1/live');
-  ws.binaryType = 'arraybuffer';
-  ws.onopen = () => ws.send(JSON.stringify({
-    type: 'config',
-    language: document.getElementById('srcLang').value || null,
-  }));
-  ws.onmessage = handleServerMsg;
-  ws.onclose = () => { if (running) stopLive(); };
-  return true;
-}
-
-function stopLive() {
-  running = false;
-  clearInterval(trTimer); trTimer = null;
-  if (ws && ws.readyState === 1) {
-    try { ws.send(JSON.stringify({ type: 'stop' })); } catch (_) {}
-  }
-  const w = ws; ws = null;
-  // Give the server a moment to send the final partial + commit.
-  if (w) setTimeout(() => { try { w.close(); } catch (_) {} }, 2500);
-  if (worklet) { worklet.disconnect(); worklet = null; }
-  if (audioCtx) { audioCtx.close(); audioCtx = null; }
-  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-  pcmParts = []; pcmLen = 0;
-  micBtn.textContent = 'Dinlemeye başla';
-  micBtn.classList.remove('rec');
-  dot.style.visibility = 'hidden';
-  stat.textContent += ' · bitti';
-}
-
-micBtn.addEventListener('click', async () => {
-  if (running) { stopLive(); return; }
-  segTexts = []; segTrs = []; curText = ''; curTr = ''; lastTranslated = null;
-  if (!await startLive()) return;
-  running = true;
-  trTimer = setInterval(translateStep, TR_MS);
-  micBtn.textContent = 'Durdur';
-  micBtn.classList.add('rec');
-  dot.style.visibility = 'visible';
-  asrOut.textContent = 'Dinleniyor…';
-  asrOut.classList.add('muted');
-  trOut.textContent = '…';
-  trOut.classList.add('muted');
-  stat.textContent = '';
-});
-</script>
-</body>
-</html>"#;
-
-#[derive(Serialize)]
-struct ModelCard {
-    id: String,
-    object: &'static str,
-    owned_by: &'static str,
-}
-
-#[derive(Serialize)]
-struct ModelList {
-    object: &'static str,
-    data: Vec<ModelCard>,
-}
-
-async fn list_models(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    Json(ModelList {
-        object: "list",
-        data: vec![ModelCard {
-            id: state.model_id.clone(),
-            object: "model",
-            owned_by: "local",
-        }],
-    })
-}
-
-#[derive(Serialize)]
-struct TranscriptionJson {
-    text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    translation: Option<String>,
-}
-
-#[derive(Serialize)]
-struct VerboseTranscription {
-    text: String,
+#[derive(Default)]
+struct TranscriptionRequest {
+    file: Vec<u8>,
+    filename: String,
     language: Option<String>,
-    duration: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    translation: Option<String>,
+    targets: Vec<String>,
+    format: Option<Format>,
+}
+
+async fn read_form(mut multipart: Multipart) -> Result<TranscriptionRequest, ApiError> {
+    let bad = |e: axum::extract::multipart::MultipartError| ApiError {
+        status: e.status(),
+        message: if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            "dosya çok büyük (sunucu ayarı: --max-upload-mb)".into()
+        } else {
+            e.body_text()
+        },
+    };
+    let mut req = TranscriptionRequest::default();
+    while let Some(field) = multipart.next_field().await.map_err(bad)? {
+        match field.name().unwrap_or("") {
+            "file" => {
+                req.filename = field.file_name().unwrap_or("audio.wav").to_string();
+                req.file = field.bytes().await.map_err(bad)?.to_vec();
+            }
+            "language" => {
+                let v = field.text().await.map_err(bad)?;
+                if !v.trim().is_empty() {
+                    req.language = Some(code(&v)?);
+                }
+            }
+            "translate_to" => {
+                let v = field.text().await.map_err(bad)?;
+                for l in v.split(',').filter(|l| !l.trim().is_empty()) {
+                    req.targets.push(code(l)?);
+                }
+            }
+            "response_format" => {
+                let v = field.text().await.map_err(bad)?;
+                req.format = Some(v.parse().map_err(ApiError::bad_request)?);
+            }
+            _ => {}
+        }
+    }
+    if req.file.is_empty() {
+        return Err(ApiError::bad_request("`file` alanı eksik"));
+    }
+    Ok(req)
+}
+
+fn code(language: &str) -> Result<String, ApiError> {
+    language_code(language)
+        .map(str::to_string)
+        .map_err(|e| ApiError::bad_request(e.to_string()))
 }
 
 async fn transcribe(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
-    mut multipart: Multipart,
+    multipart: Multipart,
 ) -> Result<Response, ApiError> {
-    authorize(&headers, state.api_key.as_deref())?;
-
-    let mut file_bytes: Option<Vec<u8>> = None;
-    let mut filename = String::from("audio.wav");
-    let mut language: Option<String> = None;
-    let mut response_format = String::from("json");
-    let mut translate_to: Option<String> = None;
-
-    while let Some(field) = multipart
-        .next_field()
-        .await
-        .map_err(|e| ApiError::bad_request(format!("multipart: {e}")))?
-    {
-        let name = field.name().unwrap_or("").to_string();
-        match name.as_str() {
-            "file" => {
-                if let Some(name) = field.file_name() {
-                    filename = name.to_string();
-                }
-                let data = field
-                    .bytes()
-                    .await
-                    .map_err(|e| ApiError::bad_request(format!("file read: {e}")))?;
-                file_bytes = Some(data.to_vec());
-            }
-            "language" => {
-                let v = field
-                    .text()
-                    .await
-                    .map_err(|e| ApiError::bad_request(format!("language: {e}")))?;
-                if !v.is_empty() {
-                    language = Some(v);
-                }
-            }
-            "translate_to" => {
-                let v = field
-                    .text()
-                    .await
-                    .map_err(|e| ApiError::bad_request(format!("translate_to: {e}")))?;
-                if !v.is_empty() {
-                    translate_to = Some(v);
-                }
-            }
-            "response_format" => {
-                response_format = field
-                    .text()
-                    .await
-                    .map_err(|e| ApiError::bad_request(format!("response_format: {e}")))?;
-            }
-            "model" => {
-                let _ = field.bytes().await;
-            }
-            _ => {
-                let _ = field.bytes().await;
-            }
-        }
-    }
-
-    let bytes = file_bytes.ok_or_else(|| ApiError::bad_request("missing form field `file`"))?;
-
-    if translate_to.is_some() && !state.has_translator {
+    authorize(&headers, None, &state)?;
+    let req = read_form(multipart).await?;
+    if !req.targets.is_empty() && state.engines.mt.is_none() {
         return Err(ApiError::bad_request(
-            "translation not available: start the server with --translator-dir",
+            "çeviri modeli yüklü değil: sunucuyu --mt ile başlatın",
         ));
     }
-
-    let max_tokens = state.max_tokens;
-    let mut engines = state.engines.lock().await;
-    let result = engines
-        .asr
-        .transcribe_bytes(&bytes, &filename, language.as_deref(), max_tokens)
-        .map_err(|e| ApiError::internal(e.to_string()))?;
-
-    // Optional local translation of the transcript.
-    let translation = match (&translate_to, engines.translator.as_mut()) {
-        (Some(target), Some(translator)) if !result.text.is_empty() => {
-            let target_name = resolve_target_language(target);
-            let cached = {
-                let cache = state.translation_cache.lock().await;
-                cache.as_ref().and_then(|(t, tgt, tr)| {
-                    (t == &result.text && tgt == &target_name).then(|| tr.clone())
-                })
-            };
-            match cached {
-                Some(tr) => Some(tr),
-                None => {
-                    let translated = translator
-                        .translate(&result.text, &target_name)
-                        .map_err(|e| ApiError::internal(format!("translation: {e}")))?;
-                    *state.translation_cache.lock().await = Some((
-                        result.text.clone(),
-                        target_name,
-                        translated.clone(),
-                    ));
-                    Some(translated)
-                }
-            }
-        }
-        _ => None,
-    };
-    drop(engines);
-
-    info!(
-        file = %filename,
-        audio_s = format!("{:.2}", result.audio_seconds),
-        elapsed_s = format!("{:.2}", result.elapsed_seconds),
-        rtf = format!("{:.3}", result.rtf),
-        gen_tokens = result.num_generated_tokens,
-        translated = translation.is_some(),
-        "transcription ok"
-    );
-
-    match response_format.as_str() {
-        "text" => Ok((
-            StatusCode::OK,
-            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-            translation.unwrap_or(result.text),
-        )
-            .into_response()),
-        "verbose_json" => Ok(Json(VerboseTranscription {
-            text: result.text,
-            language: result.language,
-            duration: result.audio_seconds,
-            translation,
-        })
-        .into_response()),
-        "json" => Ok(Json(TranscriptionJson {
-            text: result.text,
-            translation,
-        })
-        .into_response()),
-        other => {
-            warn!(response_format = %other, "unknown response_format; falling back to json");
-            Ok(Json(TranscriptionJson {
-                text: result.text,
-                translation,
-            })
-            .into_response())
-        }
-    }
-}
-
-/// Streaming parameters from the official Qwen3-ASR recipe: the first
-/// N chunks are decoded from scratch; afterwards the previous response is
-/// kept as a forced prefix minus the last few (unstable) tokens.
-const UNFIXED_CHUNK_NUM: usize = 2;
-const UNFIXED_TOKEN_NUM: usize = 5;
-/// Run a step once this much new audio has accumulated.
-const LIVE_CHUNK_SECS: f32 = 1.0;
-/// Commit the text and restart the buffer after this much audio, so the
-/// re-encoding cost per step stays bounded.
-const LIVE_SEGMENT_SECS: f32 = 15.0;
-
-async fn live_ws(State(state): State<Arc<AppState>>, ws: WebSocketUpgrade) -> Response {
-    ws.on_upgrade(move |socket| async move {
-        if let Err(e) = live_session(state, socket).await {
-            warn!(error = %e, "live session ended with error");
-        }
-    })
-}
-
-/// Stateful live-transcription session over a WebSocket.
-///
-/// Protocol: the client streams raw PCM (16 kHz mono f32le) as binary frames
-/// and JSON control messages (`{"type":"config","language":...}`,
-/// `{"type":"stop"}`) as text frames. The server answers with
-/// `{"type":"partial",...}` after every step and `{"type":"commit","text":..}`
-/// when a segment is frozen.
-async fn live_session(state: Arc<AppState>, mut socket: WebSocket) -> anyhow::Result<()> {
-    let chunk_samples = (LIVE_CHUNK_SECS * SAMPLE_RATE as f32) as usize;
-    let segment_samples = (LIVE_SEGMENT_SECS * SAMPLE_RATE as f32) as usize;
-    let min_samples = SAMPLE_RATE as usize / 2; // 0.5 s before the first step
-
-    let mut language: Option<String> = None;
-    let mut buffer: Vec<f32> = Vec::new();
-    let mut prev_tokens: Vec<u32> = Vec::new();
-    let mut step_count = 0usize;
-    let mut last_step_len = 0usize;
-    let mut last_text = String::new();
-    let mut stopping = false;
-    let mut closed = false;
-
-    info!("live session opened");
-
-    while !closed {
-        // Block briefly for the next frame, then drain whatever else queued
-        // up while the previous step was running.
-        let mut got_any = false;
-        loop {
-            let wait = if got_any { 2 } else { 100 };
-            match tokio::time::timeout(Duration::from_millis(wait), socket.recv()).await {
-                Ok(Some(Ok(msg))) => {
-                    got_any = true;
-                    match msg {
-                        WsMessage::Binary(b) => {
-                            buffer.extend(
-                                b.chunks_exact(4)
-                                    .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])),
-                            );
-                        }
-                        WsMessage::Text(t) => {
-                            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
-                                match v.get("type").and_then(|x| x.as_str()) {
-                                    Some("config") => {
-                                        language = v
-                                            .get("language")
-                                            .and_then(|x| x.as_str())
-                                            .filter(|s| !s.is_empty())
-                                            .map(|s| s.to_string());
-                                    }
-                                    Some("stop") => stopping = true,
-                                    _ => {}
-                                }
-                            }
-                        }
-                        WsMessage::Close(_) => {
-                            closed = true;
-                            break;
-                        }
-                        _ => {}
-                    }
-                }
-                Ok(Some(Err(_))) | Ok(None) => {
-                    closed = true;
-                    break;
-                }
-                Err(_) => break, // nothing pending right now
-            }
-        }
-
-        let has_new = buffer.len() > last_step_len;
-        let step_due = buffer.len() >= min_samples
-            && (buffer.len() >= last_step_len + chunk_samples || (stopping && has_new));
-        if !step_due {
-            if stopping {
-                // No new audio to process; still commit the last partial so
-                // the client keeps the final text.
-                if !last_text.is_empty() {
-                    let commit =
-                        serde_json::json!({ "type": "commit", "text": last_text });
-                    let _ = socket
-                        .send(WsMessage::Text(commit.to_string().into()))
-                        .await;
-                }
-                break;
-            }
-            continue;
-        }
-
-        let forced: Vec<u32> = if step_count < UNFIXED_CHUNK_NUM {
-            Vec::new()
-        } else {
-            let keep = prev_tokens.len().saturating_sub(UNFIXED_TOKEN_NUM);
-            prev_tokens[..keep].to_vec()
-        };
-
-        let t0 = Instant::now();
-        let step = {
-            let mut engines = state.engines.lock().await;
-            engines
-                .asr
-                .transcribe_stream_step(&buffer, language.as_deref(), &forced, 256)
-        };
-        let (tokens, tr) = match step {
-            Ok(r) => r,
-            Err(e) => {
-                let _ = socket
-                    .send(WsMessage::Text(
-                        serde_json::json!({ "type": "error", "message": e.to_string() })
-                            .to_string()
-                            .into(),
-                    ))
-                    .await;
-                break;
-            }
-        };
-        prev_tokens = tokens;
-        last_step_len = buffer.len();
-        last_text = tr.text.clone();
-        step_count += 1;
-
-        let partial = serde_json::json!({
-            "type": "partial",
-            "text": tr.text,
-            "language": tr.language,
-            "audio_s": tr.audio_seconds,
-            "step_ms": t0.elapsed().as_millis() as u64,
+    if state.room.active.load(Ordering::Relaxed) {
+        return Err(ApiError {
+            status: StatusCode::CONFLICT,
+            message: "canlı oturum sürüyor; dosya, oturum bitince işlenebilir".into(),
         });
-        if socket
-            .send(WsMessage::Text(partial.to_string().into()))
-            .await
-            .is_err()
-        {
-            break;
-        }
-
-        // Segment full (or session ending): freeze the text, restart buffer.
-        if buffer.len() >= segment_samples || stopping {
-            let commit = serde_json::json!({ "type": "commit", "text": tr.text });
-            let _ = socket
-                .send(WsMessage::Text(commit.to_string().into()))
-                .await;
-            buffer.clear();
-            prev_tokens.clear();
-            step_count = 0;
-            last_step_len = 0;
-            last_text.clear();
-        }
-        if stopping {
-            break;
-        }
     }
 
-    // Graceful close: send the close frame, then drain until the peer
-    // acknowledges so the TCP socket isn't reset mid-handshake.
-    let _ = socket.send(WsMessage::Close(None)).await;
-    loop {
-        match tokio::time::timeout(Duration::from_millis(500), socket.recv()).await {
-            Ok(Some(Ok(WsMessage::Close(_)))) | Ok(Some(Err(_))) | Ok(None) | Err(_) => break,
-            Ok(Some(Ok(_))) => {}
+    let engines = state.engines.clone();
+    let format = req.format.unwrap_or(Format::Json);
+    let targets = req.targets.clone();
+    let t0 = Instant::now();
+    let rec = blocking(move || {
+        let pcm = audio::decode_bytes(&req.file, &req.filename)
+            .map_err(|e| ApiError::bad_request(e.to_string()))?;
+        let mut rec = offline::transcribe(&engines, &pcm, req.language.as_deref())?;
+        offline::translate(&engines, &mut rec, &req.targets)?;
+        Ok(rec)
+    })
+    .await?;
+    info!(
+        audio_s = format!("{:.1}", rec.duration),
+        elapsed_s = format!("{:.1}", t0.elapsed().as_secs_f64()),
+        truncated = rec.truncated,
+        "dosya yazıya döküldü"
+    );
+    Ok(render(&rec, format, &targets))
+}
+
+fn render(rec: &offline::Recording, format: Format, targets: &[String]) -> Response {
+    let first = targets.first().map(String::as_str);
+    let plain =
+        |kind: &'static str, body: String| ([(header::CONTENT_TYPE, kind)], body).into_response();
+    let translations: BTreeMap<&str, String> = targets
+        .iter()
+        .map(|t| (t.as_str(), rec.translation(t)))
+        .collect();
+    match format {
+        Format::Text => plain(
+            "text/plain; charset=utf-8",
+            first.map_or_else(|| rec.text(), |t| rec.translation(t)),
+        ),
+        Format::Srt => plain(
+            "application/x-subrip; charset=utf-8",
+            formats::srt(rec, first),
+        ),
+        Format::Vtt => plain("text/vtt; charset=utf-8", formats::vtt(rec, first)),
+        Format::Json | Format::VerboseJson => {
+            let mut body = serde_json::json!({ "text": rec.text() });
+            if let Some(t) = first {
+                body["translation"] = translations[t].clone().into();
+                body["translations"] = serde_json::json!(translations);
+            }
+            if rec.truncated {
+                body["truncated"] = true.into();
+            }
+            if format == Format::VerboseJson {
+                body["language"] = serde_json::json!(rec.language);
+                body["duration"] = rec.duration.into();
+                body["segments"] = rec
+                    .lines
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| {
+                        serde_json::json!({
+                            "id": i, "start": l.start, "end": l.end,
+                            "text": l.text, "translations": l.tr,
+                        })
+                    })
+                    .collect();
+            }
+            Json(body).into_response()
         }
     }
-    info!("live session closed");
-    Ok(())
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, ApiError> + Send + 'static,
+) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| ApiError::from(qwen3_asr::Error::Backend(e.to_string())))?
 }
 
 #[derive(Deserialize)]
 struct TranslateRequest {
     text: String,
     target: String,
+    /// Kaynak dil. Mac'teki dil modeli için isteğe bağlı, Firefox modelleri
+    /// için zorunludur.
+    #[serde(default)]
+    source: Option<String>,
 }
 
-/// Standalone text translation endpoint. Lets the live UI fetch translations
-/// in parallel with (instead of serially after) transcription steps.
 async fn translate_text(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Json(req): Json<TranslateRequest>,
 ) -> Result<Response, ApiError> {
-    authorize(&headers, state.api_key.as_deref())?;
-    if !state.has_translator {
+    authorize(&headers, None, &state)?;
+    let target = code(&req.target)?;
+    let source = match req.source.as_deref().filter(|s| !s.is_empty()) {
+        Some(s) => code(s)?,
+        None => String::new(),
+    };
+    let Some(mt) = &state.engines.mt else {
         return Err(ApiError::bad_request(
-            "translation not available: start the server with --translator-dir",
+            "çeviri modeli yüklü değil: sunucuyu --mt ile başlatın",
         ));
-    }
-    let text = req.text.trim().to_string();
-    if text.is_empty() {
-        return Ok(Json(serde_json::json!({ "translation": "" })).into_response());
-    }
-    let target_name = resolve_target_language(&req.target);
-
-    let cached = {
-        let cache = state.translation_cache.lock().await;
-        cache.as_ref().and_then(|(t, tgt, tr)| {
-            (t == &text && tgt == &target_name).then(|| tr.clone())
-        })
     };
-    let translation = match cached {
-        Some(tr) => tr,
-        None => {
-            let translated = {
-                let mut engines = state.engines.lock().await;
-                let translator = engines
-                    .translator
-                    .as_mut()
-                    .expect("checked has_translator above");
-                translator
-                    .translate(&text, &target_name)
-                    .map_err(|e| ApiError::internal(format!("translation: {e}")))?
-            };
-            *state.translation_cache.lock().await =
-                Some((text, target_name, translated.clone()));
-            translated
-        }
-    };
+    if source != target && !mt.supports(&source, &target) {
+        return Err(ApiError::bad_request(if source.is_empty() {
+            "bu çeviri modeli için `source` (kaynak dil) gerekli".to_string()
+        } else {
+            format!("yüklü çeviri modeli {source} → {target} yönünü bilmiyor")
+        }));
+    }
+    let engines = state.engines.clone();
+    let translation = blocking(move || {
+        Ok(offline::translate_long(
+            &engines, &req.text, &source, &target,
+        )?)
+    })
+    .await?;
     Ok(Json(serde_json::json!({ "translation": translation })).into_response())
 }
 
-/// Map a language code ("tr") to the English name used in the translation
-/// prompt; unknown values pass through as-is (free-form target).
-fn resolve_target_language(target: &str) -> String {
-    qwen3_asr::config::resolve_language(Some(target))
-        .ok()
-        .flatten()
-        .unwrap_or_else(|| target.to_string())
+// --- canlı oturum ---------------------------------------------------------------
+
+/// Tek konuşmacı, çok dinleyici. Her dinleyici kendi dilini seçer; oturum,
+/// istenen dillerin birleşimine çevirir.
+struct Room {
+    active: AtomicBool,
+    inner: Mutex<RoomInner>,
+    events: broadcast::Sender<Arc<RoomEvent>>,
 }
 
-fn authorize(headers: &HeaderMap, expected: Option<&str>) -> Result<(), ApiError> {
-    let Some(expected) = expected else {
-        return Ok(());
-    };
-    let Some(value) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-    else {
-        return Err(ApiError {
-            status: StatusCode::UNAUTHORIZED,
-            message: "missing Authorization header".into(),
-        });
-    };
-    let token = value
-        .strip_prefix("Bearer ")
-        .or_else(|| value.strip_prefix("bearer "))
-        .unwrap_or(value);
-    if token != expected {
-        return Err(ApiError {
-            status: StatusCode::UNAUTHORIZED,
-            message: "invalid API key".into(),
-        });
+#[derive(Default)]
+struct RoomInner {
+    session: Option<Sender<Msg>>,
+    speaker_targets: Vec<String>,
+    /// Dinleyicilerin dilleri (dil → kişi sayısı).
+    listeners: BTreeMap<String, usize>,
+    /// Sonradan bağlananlar için son kesin cümleler.
+    recent: VecDeque<LiveEvent>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+enum RoomEvent {
+    Live(LiveEvent),
+    Reset {
+        #[serde(rename = "type")]
+        kind: &'static str,
+    },
+}
+
+impl Default for Room {
+    fn default() -> Self {
+        Self {
+            active: AtomicBool::new(false),
+            inner: Mutex::default(),
+            events: broadcast::channel(1024).0,
+        }
+    }
+}
+
+impl RoomInner {
+    fn targets(&self) -> Vec<String> {
+        let mut all = self.speaker_targets.clone();
+        for l in self.listeners.keys() {
+            if !all.contains(l) {
+                all.push(l.clone());
+            }
+        }
+        all
+    }
+
+    fn update_session(&self) {
+        if let Some(s) = &self.session {
+            let _ = s.send(Msg::Targets(self.targets()));
+        }
+    }
+}
+
+impl Room {
+    fn lock(&self) -> std::sync::MutexGuard<'_, RoomInner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn publish(&self, e: &LiveEvent) {
+        if e.kind == EventKind::Final {
+            let mut inner = self.lock();
+            inner.recent.retain(|r| r.seg != e.seg);
+            inner.recent.push_back(e.clone());
+            if inner.recent.len() > 50 {
+                inner.recent.pop_front();
+            }
+        }
+        let _ = self.events.send(Arc::new(RoomEvent::Live(e.clone())));
+    }
+}
+
+/// Konuşmacı ayrılınca (hata dahil) odayı boşaltır.
+struct SpeakerSeat(Arc<AppState>);
+
+impl Drop for SpeakerSeat {
+    fn drop(&mut self) {
+        self.0.room.lock().session = None;
+        self.0.room.active.store(false, Ordering::Release);
+    }
+}
+
+#[derive(Deserialize)]
+struct WsQuery {
+    key: Option<String>,
+    lang: Option<String>,
+}
+
+async fn live_ws(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<WsQuery>,
+    ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+    authorize(&headers, q.key.as_deref(), &state)?;
+    check_origin(&headers, &state)?;
+    Ok(ws.on_upgrade(move |socket| async move {
+        info!("canlı oturum açıldı");
+        if let Err(e) = live_session(state, socket).await {
+            warn!(error = %e, "canlı oturum hatayla bitti");
+        }
+        info!("canlı oturum kapandı");
+    }))
+}
+
+fn text(v: &impl Serialize) -> WsMessage {
+    WsMessage::Text(serde_json::to_string(v).unwrap_or_default().into())
+}
+
+fn error_message(message: &str) -> WsMessage {
+    text(&serde_json::json!({ "type": "error", "message": message }))
+}
+
+/// Canlı oturumun WebSocket protokolü.
+///
+/// İstemci → sunucu: ikili çerçevelerde ham PCM (16 kHz tek kanal f32le);
+/// metin çerçevelerinde `{"type":"config","language":"tr","targets":["en"]}`
+/// ve `{"type":"stop"}`. Sunucu → istemci: [`LiveEvent`] (`partial` / `final`)
+/// ve `{"type":"error"}`. Son cümlenin çevirisi gidince sunucu kapatır.
+async fn live_session(state: Arc<AppState>, mut socket: WebSocket) -> anyhow::Result<()> {
+    if state.room.active.swap(true, Ordering::AcqRel) {
+        socket
+            .send(error_message("başka bir canlı oturum sürüyor"))
+            .await?;
+        return Ok(socket.send(WsMessage::Close(None)).await?);
+    }
+    let seat = SpeakerSeat(state.clone());
+    let session = LiveSession::new(
+        state.engines.clone(),
+        SessionConfig {
+            targets: state.room.lock().targets(),
+            ..SessionConfig::default()
+        },
+        Clock::real(),
+    );
+    let input = session.sender();
+    {
+        let mut inner = state.room.lock();
+        inner.session = Some(input.clone());
+        inner.recent.clear();
+    }
+    let _ = state
+        .room
+        .events
+        .send(Arc::new(RoomEvent::Reset { kind: "reset" }));
+
+    let (tx, mut events) = mpsc::unbounded_channel::<Result<LiveEvent, String>>();
+    let worker_state = state.clone();
+    let worker = std::thread::Builder::new()
+        .name("cibs-oturum".into())
+        .spawn(move || {
+            let mut session = session;
+            while !session.finished() {
+                session.pump(Duration::from_millis(200));
+                let events: Vec<LiveEvent> = session.take_events().collect();
+                for e in events {
+                    worker_state.room.publish(&e);
+                    let _ = tx.send(Ok(e));
+                }
+                if let Some(e) = session.error.take() {
+                    let _ = tx.send(Err(e.to_string()));
+                }
+            }
+        })?;
+
+    let mut open = true;
+    loop {
+        tokio::select! {
+            event = events.recv() => match event {
+                Some(Ok(e)) if open => open = socket.send(text(&e)).await.is_ok(),
+                Some(Err(m)) if open => open = socket.send(error_message(&m)).await.is_ok(),
+                Some(_) => {}
+                None => break, // oturum bitti
+            },
+            msg = socket.recv(), if open => match msg {
+                Some(Ok(WsMessage::Binary(b))) => {
+                    let _ = input.send(Msg::Audio(audio::f32le(&b)));
+                }
+                Some(Ok(WsMessage::Text(t))) => {
+                    if let Err(m) = control(&state, &input, &t) {
+                        open = socket.send(error_message(&m)).await.is_ok();
+                    }
+                }
+                Some(Ok(WsMessage::Close(_)) | Err(_)) | None => {
+                    open = false;
+                    let _ = input.send(Msg::Stop);
+                }
+                Some(Ok(_)) => {}
+            },
+        }
+        if !open {
+            let _ = input.send(Msg::Stop);
+        }
+    }
+    let _ = worker.join();
+    drop(seat);
+    if open {
+        close(socket).await;
     }
     Ok(())
 }
 
+/// Kapanış çerçevesini gönderir ve karşı tarafın yanıtını kısa süre bekler.
+async fn close(mut socket: WebSocket) {
+    let _ = socket.send(WsMessage::Close(None)).await;
+    while let Ok(Some(Ok(_))) =
+        tokio::time::timeout(Duration::from_millis(500), socket.recv()).await
+    {}
+}
+
+fn control(state: &AppState, input: &Sender<Msg>, message: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    #[serde(tag = "type", rename_all = "lowercase")]
+    enum Control {
+        Config {
+            #[serde(default)]
+            language: Option<String>,
+            #[serde(default)]
+            targets: Vec<String>,
+        },
+        Stop,
+    }
+    match serde_json::from_str(message).map_err(|e| format!("anlaşılmayan ileti: {e}"))? {
+        Control::Config { language, targets } => {
+            let parse = |l: &str| {
+                language_code(l)
+                    .map(str::to_string)
+                    .map_err(|e| e.to_string())
+            };
+            let language = language
+                .as_deref()
+                .filter(|l| !l.is_empty())
+                .map(parse)
+                .transpose()?;
+            let targets = targets.iter().map(|t| parse(t)).collect::<Result<_, _>>()?;
+            let _ = input.send(Msg::Language(language));
+            let mut inner = state.room.lock();
+            inner.speaker_targets = targets;
+            inner.update_session();
+        }
+        Control::Stop => {
+            let _ = input.send(Msg::Stop);
+        }
+    }
+    Ok(())
+}
+
+/// Dinleyici: `?lang=en` ile bağlanır, yalnız o dildeki çeviriyi alır.
+async fn listen_ws(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<WsQuery>,
+    ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+    authorize(&headers, q.key.as_deref(), &state)?;
+    check_origin(&headers, &state)?;
+    let lang = code(q.lang.as_deref().unwrap_or("en"))?;
+    Ok(ws.on_upgrade(move |socket| listen_session(state, socket, lang)))
+}
+
+fn for_listener(e: &LiveEvent, lang: &str) -> LiveEvent {
+    let mut e = e.clone();
+    e.tr.retain(|t, _| t == lang);
+    e.check.retain(|t| t == lang);
+    e
+}
+
+async fn listen_session(state: Arc<AppState>, mut socket: WebSocket, lang: String) {
+    /// Dinleyici ayrılınca dilini listeden düşürür.
+    struct Seat(Arc<AppState>, String);
+    impl Drop for Seat {
+        fn drop(&mut self) {
+            let mut inner = self.0.room.lock();
+            if let Some(n) = inner.listeners.get_mut(&self.1) {
+                *n -= 1;
+                if *n == 0 {
+                    inner.listeners.remove(&self.1);
+                }
+            }
+            inner.update_session();
+        }
+    }
+    let mut events = state.room.events.subscribe();
+    let recent = {
+        let mut inner = state.room.lock();
+        *inner.listeners.entry(lang.clone()).or_default() += 1;
+        inner.update_session();
+        inner.recent.clone()
+    };
+    let _seat = Seat(state, lang.clone());
+    for e in &recent {
+        if socket.send(text(&for_listener(e, &lang))).await.is_err() {
+            return;
+        }
+    }
+    loop {
+        tokio::select! {
+            event = events.recv() => {
+                let message = match event {
+                    Ok(e) => match &*e {
+                        RoomEvent::Live(e) => text(&for_listener(e, &lang)),
+                        reset => text(reset),
+                    },
+                    // Yavaş bağlantı birkaç taslağı kaçırdı; sonrakiler gelir.
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => return,
+                };
+                if socket.send(message).await.is_err() {
+                    return;
+                }
+            }
+            msg = socket.recv() => {
+                if matches!(msg, None | Some(Err(_)) | Some(Ok(WsMessage::Close(_)))) {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+// --- erişim denetimi --------------------------------------------------------------
+
+/// `--api-key` verildiyse anahtarı ister. Tarayıcı WebSocket'e başlık
+/// ekleyemediği için canlı uçlar anahtarı `?key=` ile de kabul eder.
+fn authorize(
+    headers: &HeaderMap,
+    query_key: Option<&str>,
+    state: &AppState,
+) -> Result<(), ApiError> {
+    let Some(expected) = state.api_key.as_deref() else {
+        return Ok(());
+    };
+    let given = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| {
+            v.strip_prefix("Bearer ")
+                .or_else(|| v.strip_prefix("bearer "))
+                .unwrap_or(v)
+        })
+        .or(query_key);
+    match given {
+        Some(k) if same_secret(k, expected) => Ok(()),
+        Some(_) => Err(ApiError::unauthorized("erişim anahtarı yanlış")),
+        None => Err(ApiError::unauthorized("erişim anahtarı gerekli")),
+    }
+}
+
+/// Süresi, kaç harfin tuttuğunu ele vermeyen karşılaştırma.
+fn same_secret(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
+}
+
+/// Başka bir web sitesinin, kullanıcının tarayıcısı üzerinden yerel sunucuya
+/// bağlanıp toplantıyı dinlemesini engeller. (WebSocket, tarayıcının köken
+/// kuralına tabi değildir; denetimi sunucu yapmak zorundadır.)
+fn check_origin(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
+    let get = |name| {
+        headers
+            .get(name)
+            .and_then(|v: &header::HeaderValue| v.to_str().ok())
+    };
+    let Some(origin) = get(header::ORIGIN) else {
+        return Ok(()); // tarayıcı değil
+    };
+    let host = get(header::HOST).unwrap_or("");
+    let origin_host = origin.split_once("://").map_or("", |(_, h)| h);
+    let name = host.rsplit_once(':').map_or(host, |(n, _)| n);
+    let local = matches!(name, "localhost" | "127.0.0.1" | "[::1]");
+    if origin_host.eq_ignore_ascii_case(host) && (local || !state.loopback) {
+        Ok(())
+    } else {
+        Err(ApiError {
+            status: StatusCode::FORBIDDEN,
+            message: "bu sayfadan bağlanılamaz".into(),
+        })
+    }
+}
+
+#[derive(Debug)]
 struct ApiError {
     status: StatusCode,
     message: String,
@@ -937,26 +785,189 @@ impl ApiError {
             message: message.into(),
         }
     }
-    fn internal(message: impl Into<String>) -> Self {
+
+    fn unauthorized(message: &str) -> Self {
         Self {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
+            status: StatusCode::UNAUTHORIZED,
             message: message.into(),
+        }
+    }
+}
+
+impl From<qwen3_asr::Error> for ApiError {
+    fn from(e: qwen3_asr::Error) -> Self {
+        Self {
+            status: match e {
+                qwen3_asr::Error::Config(_) => StatusCode::BAD_REQUEST,
+                _ => StatusCode::INTERNAL_SERVER_ERROR,
+            },
+            message: e.to_string(),
         }
     }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = serde_json::json!({
-            "error": {
-                "message": self.message,
-                "type": match self.status {
-                    StatusCode::UNAUTHORIZED => "invalid_request_error",
-                    StatusCode::BAD_REQUEST => "invalid_request_error",
-                    _ => "server_error",
+        let kind = if self.status.is_client_error() {
+            "invalid_request_error"
+        } else {
+            "server_error"
+        };
+        let body = serde_json::json!({ "error": { "message": self.message, "type": kind } });
+        (self.status, Json(body)).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qwen3_asr::engine::scripted::{EchoTranslator, ScriptedRecognizer};
+    use qwen3_asr::live::lanes::{AsrLane, AsrRouter, MtLane};
+    use qwen3_asr::live::policy::HypothesisKind;
+    use qwen3_asr::live::text::Word;
+    use qwen3_asr::live::vad::EnergyVad;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Sahte motorlarla gerçek bir porta bağlanan sunucu.
+    async fn serve(api_key: Option<&str>) -> SocketAddr {
+        let recognizer = ScriptedRecognizer {
+            words: vec![Word::new("Merhaba.", 0.0, 0.5)],
+            kind: HypothesisKind::Window,
+            stream_starts: vec![],
+        };
+        let mt = MtLane::spawn(|| Ok(Box::new(EchoTranslator::default()))).unwrap();
+        let state = Arc::new(AppState {
+            engines: Engines {
+                asr: AsrRouter::single(AsrLane::spawn(Box::new(recognizer))),
+                mt: Some(mt),
+                draft_mt: None,
+                vad: Arc::new(|| Box::new(EnergyVad::default())),
+                glossary: Arc::default(),
+            },
+            room: Room::default(),
+            api_key: api_key.map(str::to_string),
+            model_id: "cibs".into(),
+            loopback: true,
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app(state, 8)).await.unwrap() });
+        addr
+    }
+
+    /// Ham HTTP isteği gönderir; durum kodunu ve yanıtı döndürür.
+    async fn send(addr: SocketAddr, request: Vec<u8>) -> (u16, String) {
+        let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+        // Sunucu büyük gövdeyi okumadan reddederse yazma yarıda kalabilir.
+        let _ = s.write_all(&request).await;
+        let mut out = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = s.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                out.extend_from_slice(&buf[..n]);
+                if out.starts_with(b"HTTP/1.1 101") {
+                    break;
                 }
             }
-        });
-        (self.status, Json(body)).into_response()
+        })
+        .await;
+        let text = String::from_utf8_lossy(&out).into_owned();
+        let status = text.split(' ').nth(1).and_then(|s| s.parse().ok());
+        (status.unwrap_or(0), text)
+    }
+
+    fn upload(addr: SocketAddr, seconds: usize, format: &str) -> Vec<u8> {
+        let mut wav = std::io::Cursor::new(Vec::new());
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 16000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut w = hound::WavWriter::new(&mut wav, spec).unwrap();
+        for i in 0..seconds * 16000 {
+            // Zaman damgası gibi okunan ilk örnek sıfır, gerisi duyulur ses.
+            w.write_sample(if i == 0 { 0i16 } else { 3000 }).unwrap();
+        }
+        w.finalize().unwrap();
+        let mut body = format!(
+            "--X\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\ntr\r\n\
+             --X\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\n{format}\r\n\
+             --X\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend(wav.into_inner());
+        body.extend(b"\r\n--X--\r\n");
+        let mut req = format!(
+            "POST /v1/audio/transcriptions HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\
+             Content-Type: multipart/form-data; boundary=X\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        req.extend(body);
+        req
+    }
+
+    fn websocket(addr: SocketAddr, path: &str, origin: &str) -> Vec<u8> {
+        format!(
+            "GET {path} HTTP/1.1\r\nHost: {addr}\r\nOrigin: {origin}\r\nUpgrade: websocket\r\n\
+             Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n\
+             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+        )
+        .into_bytes()
+    }
+
+    #[tokio::test]
+    async fn subtitle_formats_are_honoured() {
+        let addr = serve(None).await;
+        let (status, body) = send(addr, upload(addr, 1, "srt")).await;
+        assert_eq!(status, 200, "{body}");
+        assert!(body.contains("1\n00:00:00,000 --> "), "{body}");
+        let (_, body) = send(addr, upload(addr, 1, "vtt")).await;
+        assert!(body.contains("WEBVTT\n\n00:00:00.000 --> "), "{body}");
+        let (status, _) = send(addr, upload(addr, 1, "pdf")).await;
+        assert_eq!(status, 400);
+    }
+
+    #[tokio::test]
+    async fn uploads_over_two_megabytes_are_accepted() {
+        let addr = serve(None).await;
+        // 100 sn = 3,2 MB: axum'un öntanımlı sınırının üstü.
+        let (status, body) = send(addr, upload(addr, 100, "json")).await;
+        assert_eq!(status, 200, "{body}");
+        // Sunucunun kendi sınırı (burada 8 MB) yine geçerli.
+        let (status, _) = send(addr, upload(addr, 300, "json")).await;
+        assert_eq!(status, 413);
+    }
+
+    #[tokio::test]
+    async fn live_endpoints_require_the_key() {
+        let addr = serve(Some("gizli")).await;
+        let own = format!("http://{addr}");
+        for path in ["/v1/live", "/v1/listen?lang=en", "/v1/live?key=yanlis"] {
+            let (status, _) = send(addr, websocket(addr, path, &own)).await;
+            assert_eq!(status, 401, "{path}");
+        }
+        for path in ["/v1/live?key=gizli", "/v1/listen?lang=en&key=gizli"] {
+            let (status, _) = send(addr, websocket(addr, path, &own)).await;
+            assert_eq!(status, 101, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn other_web_sites_cannot_listen_in() {
+        let addr = serve(None).await;
+        let (status, _) = send(
+            addr,
+            websocket(addr, "/v1/listen?lang=en", "http://kotu.example"),
+        )
+        .await;
+        assert_eq!(status, 403);
+        let own = format!("http://{addr}");
+        let (status, _) = send(addr, websocket(addr, "/v1/listen?lang=en", &own)).await;
+        assert_eq!(status, 101);
     }
 }

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CİBS — CİB Simultane</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<style>
+  :root { color-scheme: light dark; --red: #E30A17; --red-dark: #B00812;
+          --gray: #737373; --line: #8884; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0;
+         line-height: 1.5; height: 100dvh; display: flex; flex-direction: column; }
+  header, .bar, main { width: 100%; max-width: 900px; margin: 0 auto; padding: 0 1rem; }
+  header { display: flex; align-items: center; gap: .8rem; padding-top: .8rem; }
+  header img { width: 52px; height: 52px; }
+  h1 { font-size: 1.35rem; margin: 0; color: var(--red); letter-spacing: .04em; }
+  header p { margin: 0; color: var(--gray); font-size: .85rem; }
+  .mt { margin-left: auto; border: 1px solid var(--red); color: var(--red);
+        border-radius: 6px; padding: .2rem .6rem; font-size: .85rem;
+        font-weight: 700; white-space: nowrap; }
+  .bar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center;
+         padding-top: .8rem; padding-bottom: .8rem; border-bottom: 1px solid var(--line); }
+  select, button { font: inherit; padding: .45rem .8rem; border-radius: 8px;
+                   border: 1px solid var(--line); background: transparent; color: inherit; }
+  option { color: CanvasText; background: Canvas; }
+  button.main { background: var(--red); border-color: var(--red); color: #fff;
+                font-weight: 700; cursor: pointer; }
+  button.main:hover { background: var(--red-dark); }
+  button.main.on { background: transparent; color: var(--red); border-width: 2px; }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: .35rem; flex-wrap: wrap; }
+  fieldset label { border: 1px solid var(--line); border-radius: 8px; padding: .25rem .6rem;
+                   cursor: pointer; user-select: none; }
+  fieldset label:has(:checked) { border-color: var(--red); color: var(--red); font-weight: 600; }
+  fieldset label:has(:focus-visible) { outline: 2px solid var(--red); }
+  fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+  #stat { font-size: .85rem; color: var(--gray); }
+  main { flex: 1; overflow-y: auto; padding-top: 1rem; padding-bottom: 3rem; }
+  /* Her cümle kendi satırında kalır: kesinleşen satır bir daha kıpırdamaz. */
+  .seg { padding: .55rem 0; border-bottom: 1px solid var(--line); }
+  .tr { font-size: 1.35rem; margin: 0 0 .15rem; }
+  .tr .lang { font-size: .7rem; color: var(--gray); text-transform: uppercase;
+              margin-inline-end: .5rem; font-weight: 700; }
+  .src { font-size: .95rem; color: var(--gray); margin: 0; }
+  .num { font-weight: 700; border-bottom: 2px solid var(--red); }
+  .draft .tr, .waiting .tr { opacity: .6; font-style: italic; }
+  .tag { font-size: .7rem; font-weight: 700; color: var(--gray); font-style: normal;
+         border: 1px dashed var(--gray); border-radius: 4px; padding: 0 .3rem;
+         margin-inline-end: .5rem; }
+  .draft .src .tail { opacity: .6; }
+  .check { color: var(--red); font-size: .85rem; font-weight: 600; }
+  .empty { color: var(--gray); }
+  body.listener .tr { font-size: 1.8rem; }
+  body.listener .speaker, body:not(.listener) .listen-only { display: none; }
+  footer { font-size: .75rem; color: var(--gray); text-align: center; padding: .4rem; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo.png" alt="İletişim Başkanlığı">
+  <div><h1>CİBS</h1><p>CİB Simultane — Yerel Anlık Çeviri</p></div>
+  <span class="mt">Makine çevirisi</span>
+</header>
+<div class="bar">
+  <button id="mic" class="main speaker">Dinlemeye başla</button>
+  <select id="srcLang" class="speaker" aria-label="Konuşma dili"></select>
+  <fieldset id="targets" class="speaker" aria-label="Çeviri dilleri"></fieldset>
+  <select id="listenLang" class="listen-only" aria-label="Çeviri dili"></select>
+  <span id="stat" role="status"></span>
+</div>
+<main id="list" aria-live="off"><p class="empty" id="empty"></p></main>
+<footer>Ses ve metin bu bilgisayardan dışarı çıkmaz. Bağlayıcı görüşmelerde tercüman esastır.</footer>
+
+<script>
+const NAMES = { tr: 'Türkçe', en: 'İngilizce', ar: 'Arapça', ru: 'Rusça', de: 'Almanca',
+  fr: 'Fransızca', es: 'İspanyolca', zh: 'Çince', fa: 'Farsça', it: 'İtalyanca',
+  pt: 'Portekizce', ja: 'Japonca', ko: 'Korece' };
+const $ = (id) => document.getElementById(id);
+const listener = location.pathname === '/dinle';
+document.body.classList.toggle('listener', listener);
+const list = $('list'), stat = $('stat');
+$('empty').textContent = listener
+  ? 'Konuşma başlayınca çeviri burada görünecek.'
+  : 'Dinlemeye başlayınca çeviri burada görünecek.';
+
+let key = new URLSearchParams(location.search).get('key') || sessionStorage.getItem('key') || '';
+let info = null, ws = null, audioCtx = null, worklet = null, media = null, running = false;
+let rows = new Map();
+
+// --- satırlar ---------------------------------------------------------------
+
+/** Metni, sayıları vurgulayarak öğeye koyar (HTML olarak yorumlanmaz). */
+function setText(el, text) {
+  el.textContent = '';
+  const re = /[0-9٠-٩۰-۹]+(?:[.,:٫٬/][0-9٠-٩۰-۹]+)*/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    el.append(text.slice(last, m.index));
+    const n = document.createElement('span');
+    n.className = 'num';
+    n.textContent = m[0];
+    el.append(n);
+    last = m.index + m[0].length;
+  }
+  el.append(text.slice(last));
+}
+
+function shownTargets() {
+  return listener ? [$('listenLang').value]
+    : [...$('targets').querySelectorAll(':checked')].map((c) => c.value);
+}
+
+function render(seg, e) {
+  let row = rows.get(seg);
+  if (!row) {
+    $('empty').hidden = true;
+    row = { el: document.createElement('div'), tr: {}, check: [] };
+    row.el.className = 'seg';
+    rows.set(seg, row);
+    list.append(row.el);
+  }
+  const final = e.type === 'final';
+  if (row.done && !final) return;
+  const translated = Object.keys(e.tr || {}).length > 0;
+  Object.assign(row.tr, e.tr || {});
+  if (final) {
+    row.final = true;
+    if (translated) { row.done = true; row.tr = e.tr; row.check = e.check || []; }
+  }
+  row.src = e.src; row.stable = e.stable; row.lang = e.lang;
+  draw(row);
+}
+
+function draw(row) {
+  const targets = shownTargets().filter((t) => t && t !== row.lang);
+  const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+  row.el.className = 'seg' + (!row.final ? ' draft' : targets.length && !row.done ? ' waiting' : '');
+  row.el.textContent = '';
+  for (const t of targets) {
+    if (!row.tr[t]) continue;
+    const p = document.createElement('p');
+    p.className = 'tr'; p.dir = 'auto'; p.lang = t;
+    if (!row.done) {
+      const d = document.createElement('span');
+      d.className = 'tag'; d.textContent = 'taslak';
+      p.append(d);
+    }
+    if (targets.length > 1) {
+      const l = document.createElement('span');
+      l.className = 'lang'; l.textContent = t;
+      p.append(l);
+    }
+    const s = document.createElement('span');
+    setText(s, row.tr[t]);
+    p.append(s);
+    row.el.append(p);
+    if (row.check.includes(t)) {
+      const c = document.createElement('p');
+      c.className = 'check'; c.textContent = 'Sayıyı kaynak metinden denetleyin.';
+      row.el.append(c);
+    }
+  }
+  const same = listener && $('listenLang').value === row.lang;
+  const src = document.createElement('p');
+  src.className = targets.length && !same ? 'src' : 'src tr'; src.dir = 'auto'; src.lang = row.lang;
+  const chars = [...row.src];
+  const stable = document.createElement('span'), tail = document.createElement('span');
+  setText(stable, chars.slice(0, row.final ? undefined : row.stable).join(''));
+  tail.className = 'tail';
+  if (!row.final) setText(tail, chars.slice(row.stable).join(''));
+  src.append(stable, tail);
+  row.el.append(src);
+  if (near) list.scrollTop = list.scrollHeight;
+}
+
+function redraw() { rows.forEach(draw); }
+
+function onMessage(ev) {
+  const m = JSON.parse(ev.data);
+  if (m.type === 'partial' || m.type === 'final') {
+    render(m.seg, m);
+    const lag = m.t_wall - m.t_audio;
+    stat.textContent = Math.round(m.t_audio) + ' sn ses' +
+      (lag > 1.5 ? ' · ' + lag.toFixed(0) + ' sn geride' : '') +
+      (m.lang ? ' · ' + (NAMES[m.lang] || m.lang) : '');
+  } else if (m.type === 'reset') {
+    rows.forEach((r) => r.el.remove());
+    rows = new Map();
+    $('empty').hidden = false;
+  } else if (m.type === 'error') {
+    stat.textContent = 'Hata: ' + m.message;
+  }
+}
+
+function socket(path, params) {
+  const q = new URLSearchParams(params);
+  if (key) q.set('key', key);
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  const s = new WebSocket(proto + location.host + path + '?' + q);
+  s.binaryType = 'arraybuffer';
+  s.onmessage = onMessage;
+  return s;
+}
+
+// --- mikrofon: AudioWorklet → 16 kHz f32 → WebSocket --------------------------
+
+const WORKLET = `registerProcessor('pcm', class extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) this.port.postMessage(ch.slice(0));
+    return true;
+  }
+});`;
+
+let parts = [], length = 0;
+function onPcm(chunk) {
+  parts.push(chunk); length += chunk.length;
+  if (length < 1600) return;                        // 100 ms'lik dilimler
+  const all = new Float32Array(length);
+  let o = 0;
+  for (const p of parts) { all.set(p, o); o += p.length; }
+  parts = []; length = 0;
+  if (ws && ws.readyState === 1) ws.send(all.buffer);
+}
+
+function config() {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({
+    type: 'config', language: $('srcLang').value || null, targets: shownTargets() }));
+}
+
+async function start() {
+  try {
+    media = await navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (err) {
+    stat.textContent = 'Mikrofon açılamadı: ' + err.message;
+    return;
+  }
+  // Tarayıcı 16 kHz'e kendisi, süzgeçli olarak indirger.
+  audioCtx = new AudioContext({ sampleRate: 16000 });
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+  await audioCtx.audioWorklet.addModule(url);
+  URL.revokeObjectURL(url);
+  worklet = new AudioWorkletNode(audioCtx, 'pcm');
+  worklet.port.onmessage = (e) => onPcm(e.data);
+  audioCtx.createMediaStreamSource(media).connect(worklet);
+  ws = socket('/v1/live', {});
+  ws.onopen = config;
+  ws.onclose = () => stop(false);
+  running = true;
+  $('mic').textContent = 'Durdur';
+  $('mic').classList.add('on');
+  stat.textContent = 'Dinleniyor…';
+}
+
+function stop(ask) {
+  if (!running) return;
+  running = false;
+  if (ask && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'stop' }));
+  // Bağlantıyı sunucu, son cümlenin çevirisini gönderince kapatır.
+  if (worklet) worklet.disconnect();
+  if (audioCtx) audioCtx.close();
+  if (media) media.getTracks().forEach((t) => t.stop());
+  worklet = audioCtx = media = null; parts = []; length = 0;
+  $('mic').textContent = 'Dinlemeye başla';
+  $('mic').classList.remove('on');
+}
+
+function listen() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  onMessage({ data: '{"type":"reset"}' });
+  ws = socket('/v1/listen', { lang: $('listenLang').value });
+  ws.onopen = () => { stat.textContent = 'Bağlandı, konuşma bekleniyor.'; };
+  ws.onclose = () => { stat.textContent = 'Bağlantı koptu, yeniden deneniyor…'; setTimeout(listen, 2000); };
+}
+
+// --- açılış -------------------------------------------------------------------
+
+async function init() {
+  const headers = key ? { Authorization: 'Bearer ' + key } : {};
+  const r = await fetch('/v1/status', { headers });
+  if (r.status === 401) {
+    key = prompt('Erişim anahtarı:') || '';
+    if (key) return init();
+    stat.textContent = 'Erişim anahtarı gerekli.';
+    return;
+  }
+  info = await r.json();
+  if (key) sessionStorage.setItem('key', key);
+  const add = (sel, v, text) => sel.append(new Option(text, v));
+  if (info.auto_detect) add($('srcLang'), '', 'Konuşma dili: otomatik');
+  for (const l of info.sources) add($('srcLang'), l, 'Konuşma dili: ' + (NAMES[l] || l));
+  $('srcLang').value = info.sources.includes('tr') ? 'tr' : $('srcLang').options[0].value;
+  for (const l of info.targets) {
+    add($('listenLang'), l, NAMES[l] || l);
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.value = l; box.checked = l === 'en';
+    box.onchange = () => { config(); redraw(); };
+    label.append(box, NAMES[l] || l);
+    $('targets').append(label);
+  }
+  $('srcLang').onchange = config;
+  $('mic').onclick = () => (running ? stop(true) : start());
+  if (listener) {
+    const want = new URLSearchParams(location.search).get('dil');
+    $('listenLang').value = info.targets.includes(want) ? want : info.targets[0];
+    $('listenLang').onchange = listen;
+    listen();
+  }
+}
+init().catch((e) => { stat.textContent = 'Sunucuya ulaşılamadı: ' + e.message; });
+</script>
+</body>
+</html>
