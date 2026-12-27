@@ -34,6 +34,12 @@
   fieldset label:has(:checked) { border-color: var(--red); color: var(--red); font-weight: 600; }
   fieldset label:has(:focus-visible) { outline: 2px solid var(--red); }
   fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+  details.names { flex-basis: 100%; }
+  details.names summary { cursor: pointer; font-size: .9rem; }
+  details.names textarea { width: 100%; min-height: 6rem; margin-top: .4rem; font: inherit;
+         padding: .5rem; border-radius: 8px; border: 1px solid var(--line);
+         background: transparent; color: inherit; }
+  details.names p { margin: .2rem 0 0; font-size: .8rem; color: var(--gray); }
   #stat { font-size: .85rem; color: var(--gray); }
   main { flex: 1; overflow-y: auto; padding-top: 1rem; padding-bottom: 3rem; }
   /* Her cümle kendi satırında kalır: kesinleşen satır bir daha kıpırdamaz. */
@@ -67,6 +73,13 @@
   <fieldset id="targets" class="speaker" aria-label="Çeviri dilleri"></fieldset>
   <select id="listenLang" class="listen-only" aria-label="Çeviri dili"></select>
   <span id="stat" role="status"></span>
+  <details class="names speaker">
+    <summary>Toplantının adları ve terimleri <span id="nameCount"></span></summary>
+    <textarea id="names" spellcheck="false" aria-describedby="namesHelp"
+      placeholder="Kaja Kallas&#10;Sayıştay = Court of Accounts&#10;MGK = en: NSC; ar: مجلس الأمن القومي"></textarea>
+    <p id="namesHelp">Her satıra bir ad. Kişi adları bütün dillerde aynen korunur. Kurum ve terimler için
+      karşılığını <b>=</b> işaretinden sonra yazın; yazmazsanız program kendisi çevirir.</p>
+  </details>
 </div>
 <main id="list" aria-live="off"><p class="empty" id="empty"></p></main>
 <footer>Ses ve metin bu bilgisayardan dışarı çıkmaz. Bağlayıcı görüşmelerde tercüman esastır.</footer>
@@ -225,7 +238,8 @@ function onPcm(chunk) {
 
 function config() {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({
-    type: 'config', language: $('srcLang').value || null, targets: shownTargets() }));
+    type: 'config', language: $('srcLang').value || null, targets: shownTargets(),
+    names: $('names').value }));
 }
 
 async function start() {
@@ -300,6 +314,15 @@ async function init() {
     $('targets').append(label);
   }
   $('srcLang').onchange = config;
+  // Liste yalnız bu sekmede tutulur, sekme kapanınca silinir.
+  const count = () => {
+    const n = $('names').value.split(/\n/).filter((l) => l.trim()).length;
+    $('nameCount').textContent = n ? '(' + n + ' satır)' : '';
+  };
+  $('names').value = sessionStorage.getItem('names') || '';
+  $('names').oninput = count;
+  $('names').onchange = () => { sessionStorage.setItem('names', $('names').value); count(); config(); };
+  count();
   $('mic').onclick = () => (running ? stop(true) : start());
   if (listener) {
     const want = new URLSearchParams(location.search).get('dil');
