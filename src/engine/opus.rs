@@ -80,6 +80,10 @@ impl OpusTranslator {
             .into_iter()
             .map(|(t, _)| super::join_byte_pieces(t.replace('▁', " ").trim()))
             .collect();
+        // Sözlüğünde olmayan harfi ("€", "ł") "⁇" yazar; öbür model yazabiliyor.
+        if texts.iter().any(|t| t.contains('⁇')) {
+            return Err(Error::Backend("sözlükte olmayan harf".into()));
+        }
         Ok(join_words(texts.iter().map(String::as_str)))
     }
 }

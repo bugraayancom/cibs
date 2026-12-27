@@ -681,22 +681,34 @@ impl LiveSession {
             self.detected.clone_from(&hyp.language);
         }
         let audio_end = start + hyp.covered;
+        let mut words: Vec<Word> = hyp
+            .words
+            .iter()
+            .map(|w| Word::new(w.text.clone(), w.start + start, w.end + start))
+            .collect();
+        if !hyp.timed {
+            spread_over_speech(&mut words, &self.tracker.voiced(start, audio_end));
+        }
         let decision = self.policy.observe(&Observation {
             kind,
-            words: hyp
-                .words
-                .iter()
-                .map(|w| Word::new(w.text.clone(), w.start + start, w.end + start))
-                .collect(),
+            words,
             timed: hyp.timed,
             audio_end,
-            silence: self.tracker.silence_at(audio_end),
+            silence: self.tracker.silence_around(audio_end),
             looks_finished: self.looks_finished(hyp),
             pauses: self
                 .tracker
                 .pauses(start, audio_end, self.cfg.policy.doubtful_gap),
             flush,
         });
+        tracing::debug!(
+            audio_end,
+            silence = self.tracker.silence_at(audio_end),
+            pauses = ?self.tracker.pauses(start, audio_end, 0.2),
+            closed = ?decision.closed.iter().map(|s| (&s.text, s.end, s.reason)).collect::<Vec<_>>(),
+            open = %decision.open_text(),
+            "karar"
+        );
         for s in &decision.closed {
             self.close_sentence(self.written(&s.text), self.tracker.voice_end(s.end));
         }
@@ -950,6 +962,33 @@ pub fn written(text: &str, lang: &str) -> String {
     match lang {
         "tr" => super::turkish::written(text),
         _ => text.to_string(),
+    }
+}
+
+/// Zaman vermeyen modelin sözcüklerini, uzunluklarına göre yalnız konuşulan
+/// bölümlere yayar; sessizlikler sözcükler arasında kalır.
+fn spread_over_speech(words: &mut [Word], voiced: &[(f64, f64)]) {
+    let total: f64 = voiced.iter().map(|(a, b)| b - a).sum();
+    let chars: usize = words.iter().map(|w| w.text.chars().count() + 1).sum();
+    if total <= 0.0 || chars == 0 {
+        return;
+    }
+    let at = |mut voice: f64, end: bool| -> f64 {
+        for (a, b) in voiced {
+            let len = b - a;
+            if voice < len || (end && voice <= len + 1e-9) {
+                return a + voice;
+            }
+            voice -= len;
+        }
+        voiced[voiced.len() - 1].1
+    };
+    let mut done = 0;
+    for w in words {
+        let n = w.text.chars().count() + 1;
+        w.start = at(total * done as f64 / chars as f64, false);
+        done += n;
+        w.end = at(total * done as f64 / chars as f64, true).max(w.start);
     }
 }
 

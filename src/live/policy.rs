@@ -62,6 +62,9 @@ impl Default for PolicyConfig {
     }
 }
 
+/// Harf sayısından tahmin edilen sözcük zamanlarının yanılma payı (sn).
+const TIME_SLACK: f64 = 0.6;
+
 /// Tanıma modelinin çıktısını nasıl verdiği.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypothesisKind {
@@ -190,7 +193,10 @@ impl CommitPolicy {
                         n.min(until(obs.audio_end - self.cfg.hold_tail))
                             .max(until(obs.audio_end - self.cfg.context))
                     } else {
+                        // Zamanlar tahmin: daha geniş pay.
+                        let limit = obs.audio_end - self.cfg.context - TIME_SLACK;
                         n.min(fresh.len().saturating_sub(1))
+                            .max(fresh.iter().take_while(|w| w.end <= limit).count())
                     }
                 }
             };
@@ -213,10 +219,31 @@ impl CommitPolicy {
             decision.trim_to = Some((cut - self.cfg.overlap).max(0.0));
             self.floor = cut;
             self.closed_in_window.clear();
+        } else if let (HypothesisKind::Window, Some(last)) = (obs.kind, decision.closed.last()) {
+            decision.trim_to = self.pause_after(last.end, obs);
+            if let Some(cut) = decision.trim_to {
+                self.floor = cut;
+                self.closed_in_window.clear();
+            }
         }
         decision.stable = join_words(self.open.iter().map(|w| w.text.as_str()));
         decision.tail = join_words(self.previous_tail.iter().map(|w| w.text.as_str()));
         decision
+    }
+
+    /// Sözcük zamanı bilinmiyorken kırpılabilecek yer: kapanan cümlenin
+    /// tahmini sonuna yakın tek duraklama ya da süren sessizlik.
+    fn pause_after(&self, end: f64, obs: &Observation) -> Option<f64> {
+        if self.open.is_empty() && self.previous_tail.is_empty() {
+            return (obs.silence >= self.cfg.doubtful_gap).then_some(obs.audio_end);
+        }
+        let mut near = obs
+            .pauses
+            .iter()
+            .filter(|p| p.0 - end <= 2.0 * TIME_SLACK && end - p.1 <= 2.0 * TIME_SLACK);
+        let pause = near.next()?;
+        let close = pause.0 - end <= TIME_SLACK && end - pause.1 <= TIME_SLACK;
+        (close && near.next().is_none()).then_some((pause.0 + pause.1) / 2.0)
     }
 
     /// Çözümün, daha önce kesinleşenlerden sonraki bölümü.
@@ -270,7 +297,18 @@ impl CommitPolicy {
                         }
                         words
                     } else {
-                        let n = align_prefix(&self.closed_in_window, &words);
+                        let mut n = align_prefix(&self.closed_in_window, &words);
+                        // Kırpma yeri yanlış sözcüğe düştüyse tekrar yazma.
+                        let again = self.closed_in_window.is_empty()
+                            && words.first().zip(self.last_closed.as_ref()).is_some_and(
+                                |(w, last)| {
+                                    w.start < self.floor + TIME_SLACK
+                                        && normalize(&w.text) == normalize(&last.text)
+                                },
+                            );
+                        if again {
+                            n = 1;
+                        }
                         words.into_iter().skip(n).collect()
                     };
                 self.refresh_open(words)
@@ -321,11 +359,16 @@ impl CommitPolicy {
                             || obs
                                 .pauses
                                 .iter()
-                                .any(|p| p.0 > word.mid() && p.1 < n.mid() + 0.2);
+                                .any(|p| p.0 > word.start && p.1 < n.end + 0.2);
                         obs.timed && paused && may_end_sentence(&word.text, &n.text)
                     }
                     Some(_) => true,
-                    None => sure && pause,
+                    // "Super G." ardından uzun sessizlik de bitirir.
+                    None => {
+                        (sure && pause)
+                            || (obs.silence >= self.cfg.doubtful_silence
+                                && may_end_sentence(&word.text, "X"))
+                    }
                 }
             });
             if let Some(i) = end {

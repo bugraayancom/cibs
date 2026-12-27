@@ -136,7 +136,7 @@ impl TextTranslator for CheckedTranslator {
         let first = match run(strong_first, text) {
             Err(crate::Error::Cancelled) => return Err(crate::Error::Cancelled),
             Err(e) if strong_first && base_ok => {
-                tracing::error!(error = %e, "kesin çeviri modeli hata verdi, yedek kullanılıyor");
+                tracing::warn!(error = %e, "kesin çeviri modeli çeviremedi, öbürü kullanılıyor");
                 first_is_strong = false;
                 run(false, text)?
             }

@@ -183,6 +183,30 @@ impl SpeechTracker {
             .collect()
     }
 
+    /// `t` anındaki sessizliğin, bugüne dek bilinen bütün uzunluğu (konuşma
+    /// sürüyorsa 0). Çözüm bitene kadar geçen süre de sayılır.
+    pub fn silence_around(&self, t: f64) -> f64 {
+        let before = self.silence_at(t);
+        if before <= 0.0 {
+            return 0.0;
+        }
+        let later = self.segments.iter().map(|s| s.0).find(|s| *s >= t - EPS);
+        let until = later
+            .or(self.candidate.map(|c| c.0))
+            .unwrap_or(self.time())
+            .max(t);
+        before + until - t
+    }
+
+    /// `from`-`to` arasında konuşulan bölümler.
+    pub fn voiced(&self, from: f64, to: f64) -> Vec<(f64, f64)> {
+        self.segments
+            .iter()
+            .map(|(a, b)| (a.max(from), b.min(to)))
+            .filter(|(a, b)| b > a)
+            .collect()
+    }
+
     /// Son sözcüğü `word_end` anında bittiği sanılan bölümün son sesli anı.
     /// Tanıma modelinin sözcük zamanları birkaç yüz ms şaşabildiğinden, o
     /// civarda konuşma kesiliyorsa kesildiği an, kesilmiyorsa sözcük sonu.
@@ -238,6 +262,12 @@ mod tests {
         // Geçmiş bir an için de doğru yanıt verir.
         assert!((t.silence_at(1.8) - 0.3).abs() < 1e-6);
         assert!(t.silence_at(1.0) < 1e-6);
+        // Çözüm sürerken uzayan sessizlik de sayılır, yeni konuşma sayılmaz.
+        assert!((t.silence_around(1.8) - 0.6).abs() < 1e-6);
+        t.push(&[0.9; 5]);
+        assert!((t.silence_around(1.8) - 0.6).abs() < 1e-6);
+        assert!(t.silence_around(2.3) < 1e-6);
+        assert_eq!(t.voiced(1.0, 2.2).len(), 2);
     }
 
     #[test]

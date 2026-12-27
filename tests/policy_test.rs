@@ -284,6 +284,24 @@ fn first_word_of_the_next_sentence_is_kept_when_times_shift() {
 }
 
 #[test]
+fn untimed_decodes_are_trimmed_at_a_pause_next_to_the_sentence_end() {
+    // Cohere sözcük zamanı vermez; ses kırpılmazsa pencere durmadan uzar.
+    let text = "The door is open. We went inside and sat down";
+    let obs = |pauses: Vec<(f64, f64)>| Observation {
+        timed: false,
+        pauses,
+        ..window(text, 0.0, 5.2, 0.0)
+    };
+    let d = policy().observe(&obs(vec![(2.1, 2.5)]));
+    assert_eq!(closed(&d), ["The door is open."]);
+    assert_eq!(d.trim_to, Some(2.3));
+    // Yakında iki duraklama varsa hangisi olduğu bilinmez: kırpma.
+    let d = policy().observe(&obs(vec![(1.2, 1.6), (2.1, 2.5)]));
+    assert_eq!(closed(&d), ["The door is open."]);
+    assert_eq!(d.trim_to, None);
+}
+
+#[test]
 fn a_pause_in_the_audio_separates_sentences_when_word_times_do_not() {
     let mut p = policy();
     let obs = |pauses: Vec<(f64, f64)>| Observation {
