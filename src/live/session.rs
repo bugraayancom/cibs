@@ -68,6 +68,9 @@ pub struct SessionConfig {
     /// uzadıkça (uzun cümle, yavaş ya da meşgul bilgisayar) ara çözümler
     /// seyrekleşir. Duraklamadaki çözüm beklemez.
     pub decode_share: f64,
+    /// Ara çözümler ne kadar pahalı olursa olsun en geç bu kadar sesten sonra
+    /// yenilenir (sn).
+    pub longest_step: f64,
     /// Konuşma başlangıcından önce alınan pay (sn).
     pub preroll: f64,
 }
@@ -83,7 +86,8 @@ impl Default for SessionConfig {
             policy: PolicyConfig::default(),
             speech: SpeechConfig::default(),
             step: 0.6,
-            decode_share: 0.35,
+            decode_share: 0.45,
+            longest_step: 4.0,
             preroll: 0.4,
         }
     }
@@ -137,9 +141,13 @@ struct Utterance {
     decoded_to: usize,
     /// Son çözümden sonraki sessizlik kurala bildirildi mi?
     pause_told: bool,
-    /// Süren çözümün başladığı an ve son çözümün süresi (sn).
+    /// Süren çözümün başladığı an; son çözümün süresi ve penceresi (sn).
     started: Instant,
     took: f64,
+    window: f64,
+    /// Açık cümlenin ardından duraklandı; konuşma yeniden başladıysa o an.
+    paused: bool,
+    resumed: Option<f64>,
     /// Parça bitti, son sonuç bekleniyor.
     ending: bool,
     last: Hypothesis,
@@ -444,6 +452,9 @@ impl LiveSession {
             pause_told: false,
             started: Instant::now(),
             took: 0.0,
+            window: 1.0,
+            paused: false,
+            resumed: None,
             ending: false,
             last: Hypothesis::default(),
         });
@@ -513,12 +524,25 @@ impl LiveSession {
         }
         let fresh = end.saturating_sub(u.decoded_to);
         let quiet = silence > self.cfg.policy.hold_tail;
+        if !quiet && std::mem::take(&mut u.paused) {
+            u.resumed = Some(now);
+        }
+        // Duraklamadan sonraki ilk sözcükler, önceki cümlenin bitip bitmediğini
+        // gösterir: o çözüm sırasını beklemez.
+        let context = self.cfg.policy.context;
+        let verdict = u.resumed.is_some_and(|t| now >= t + context);
+        // Cümle kapanınca pencere kısalır, çözüm de ucuzlar.
+        let expected = u.took * (secs(end - u.start) / u.window).min(1.0);
+        let interval = self
+            .cfg
+            .step
+            .max(expected / self.cfg.decode_share)
+            .min(self.cfg.longest_step);
         let due = if quiet {
             // Duraklama: sessizliği kapsayan bir çözüm yeter, tekrarı gereksiz.
             u.decoded_to < settled_at && end >= settled_at
         } else {
-            fresh >= samples(self.cfg.step.max(u.took / self.cfg.decode_share))
-                && end - u.start >= samples(1.0)
+            verdict || (fresh >= samples(interval) && end - u.start >= samples(1.0))
         };
         if due {
             self.decode(u, end, false);
@@ -548,6 +572,7 @@ impl LiveSession {
         u.decoding = true;
         u.started = Instant::now();
         u.pause_told = false;
+        u.resumed = None;
         u.decoded_to = to;
         u.lane.window(
             audio,
@@ -574,7 +599,16 @@ impl LiveSession {
             return;
         };
         u.decoding = false;
+        tracing::debug!(
+            start,
+            to = secs(u.decoded_to),
+            now = self.received(),
+            took = u.started.elapsed().as_secs_f64(),
+            flush,
+            "pencere çözüldü"
+        );
         u.took = u.started.elapsed().as_secs_f64();
+        u.window = (secs(u.decoded_to) - start).max(1.0);
         let hyp = match result {
             Ok(h) => h,
             Err(e) => {
@@ -593,6 +627,8 @@ impl LiveSession {
             u.start = u.decoded_to;
             self.done_until = secs(u.decoded_to);
         }
+        let quiet = self.tracker.silence_at(secs(u.decoded_to)) > self.cfg.policy.hold_tail;
+        u.paused = quiet && self.policy.is_open();
         if !u.ending {
             self.utterance = Some(u);
         }
@@ -656,6 +692,9 @@ impl LiveSession {
             audio_end,
             silence: self.tracker.silence_at(audio_end),
             looks_finished: self.looks_finished(hyp),
+            pauses: self
+                .tracker
+                .pauses(start, audio_end, self.cfg.policy.doubtful_gap),
             flush,
         });
         for s in &decision.closed {
@@ -890,6 +929,7 @@ impl LiveSession {
             e.t_voice = Some(p.t_voice);
             e.check =
                 p.tr.iter()
+                    .filter(|(l, _)| numex::can_warn(l) && numex::can_warn(&p.lang))
                     .filter(|(l, t)| numex::compare(&p.src, &p.lang, t, l).count() > 0)
                     .map(|(l, _)| l.clone())
                     .collect();

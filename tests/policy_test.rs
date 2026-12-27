@@ -22,6 +22,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         timed: true,
         audio_end,
         silence,
+        pauses: Vec::new(),
         looks_finished: true,
         flush: false,
     }
@@ -38,14 +39,31 @@ fn closed(d: &Decision) -> Vec<&str> {
 #[test]
 fn words_become_stable_only_after_two_agreeing_decodes() {
     let mut p = policy();
-    let d = p.observe(&window("Bugün hava çok", 0.0, 2.5, 0.0));
+    let d = p.observe(&window("Bugün hava çok", 0.0, 1.6, 0.0));
     assert_eq!((d.stable.as_str(), d.tail.as_str()), ("", "Bugün hava çok"));
-    let d = p.observe(&window("Bugün hava çöl gibi", 0.0, 3.0, 0.0));
+    let d = p.observe(&window("Bugün hava çöl gibi", 0.0, 1.95, 0.0));
     assert_eq!(
         (d.stable.as_str(), d.tail.as_str()),
         ("Bugün hava", "çöl gibi")
     );
     assert!(d.closed.is_empty());
+}
+
+#[test]
+fn one_decode_with_enough_context_is_trusted() {
+    // Yavaş bilgisayarda çözümler seyrektir: cümle ikinci çözümü beklemez.
+    let mut p = policy();
+    let d = p.observe(&window(
+        "Kapı açıldı. Sonra herkes içeri girdi",
+        0.0,
+        3.0,
+        0.0,
+    ));
+    assert_eq!(closed(&d), ["Kapı açıldı."]);
+    assert_eq!(
+        (d.stable.as_str(), d.tail.as_str()),
+        ("Sonra", "herkes içeri girdi")
+    );
 }
 
 #[test]
@@ -69,7 +87,6 @@ fn turkish_sentence_is_not_closed_before_its_verb() {
 fn audio_is_trimmed_only_at_the_closed_sentence_and_nothing_repeats() {
     let mut p = policy();
     let text = "Toplantı bitti. Sonra herkes dağıldı";
-    p.observe(&window(text, 0.0, 3.4, 0.0));
     let d = p.observe(&window(text, 0.0, 3.4, 0.0));
     assert_eq!(closed(&d), ["Toplantı bitti."]);
     let trim = d.trim_to.expect("cümle kapanınca ses kırpılır");
@@ -207,7 +224,7 @@ fn breath_after_a_false_full_stop_does_not_split_the_sentence() {
     // Sessizlik uzarsa kapanır; araya yeni çözüm girmesi gerekmez.
     let mut p = policy();
     p.observe(&doubtful("That is all.", 1.9, 0.45));
-    let d = p.observe(&doubtful("", 2.3, 0.85));
+    let d = p.observe(&doubtful("", 2.1, 0.65));
     assert_eq!(closed(&d), ["That is all."]);
 }
 
@@ -246,9 +263,46 @@ fn sentences_inside_running_speech_close_one_by_one() {
 }
 
 #[test]
+fn first_word_of_the_next_sentence_is_kept_when_times_shift() {
+    // Gerçek kayıt: "It consists of" cümlesinin ilk sözcüğü düşüyordu.
+    let mut p = policy();
+    let d = p.observe(&window(
+        "It is very simple. It consists of yoga",
+        0.0,
+        4.0,
+        0.0,
+    ));
+    assert_eq!(closed(&d), ["It is very simple."]);
+    let mut next = words("consists of yoga", 2.45);
+    next.insert(0, Word::new("It", 1.8, 1.9));
+    next.insert(0, Word::new("ple.", 1.76, 1.8));
+    let d = p.observe(&Observation {
+        words: next,
+        ..window("", 0.0, 4.2, 0.0)
+    });
+    assert_eq!(d.open_text(), "It consists of yoga");
+}
+
+#[test]
+fn a_pause_in_the_audio_separates_sentences_when_word_times_do_not() {
+    let mut p = policy();
+    let obs = |pauses: Vec<(f64, f64)>| Observation {
+        pauses,
+        ..window(
+            "He won the Super G. New Zealand's Adam Hall came",
+            0.0,
+            5.0,
+            0.0,
+        )
+    };
+    assert!(p.observe(&obs(vec![])).closed.is_empty());
+    let d = p.observe(&obs(vec![(2.3, 2.7)]));
+    assert_eq!(closed(&d), ["He won the Super G."]);
+}
+
+#[test]
 fn overlap_does_not_repeat_the_last_word() {
     let mut p = policy();
-    p.observe(&window("Kapı açıldı. Sonra girdik içeri", 0.0, 2.9, 0.0));
     let d = p.observe(&window("Kapı açıldı. Sonra girdik içeri", 0.0, 2.9, 0.0));
     assert_eq!(closed(&d), ["Kapı açıldı."]);
     // Aynı sözcük, kaymış bir zamanla yeni pencerenin başında yine duyuluyor.
@@ -302,7 +356,6 @@ fn endless_sentence_is_split_at_a_comma_and_marked() {
     let mut text: Vec<String> = (0..50).map(|i| format!("sözcük{i}")).collect();
     text[30].push(',');
     let text = text.join(" ");
-    p.observe(&window(&text, 0.0, 26.0, 0.0));
     let d = p.observe(&window(&text, 0.0, 26.0, 0.0));
     assert_eq!(d.closed.len(), 1);
     assert_eq!(d.closed[0].reason, CloseReason::TooLong);

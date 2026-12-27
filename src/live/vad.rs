@@ -174,6 +174,15 @@ impl SpeechTracker {
 }
 
 impl SpeechTracker {
+    /// `from`-`to` arasında, konuşmalar arasındaki en az `shortest` süren boşluklar.
+    pub fn pauses(&self, from: f64, to: f64, shortest: f64) -> Vec<(f64, f64)> {
+        let ends = self.segments.iter().map(|s| s.1);
+        let starts = self.segments.iter().skip(1).map(|s| s.0);
+        ends.zip(starts)
+            .filter(|(a, b)| b - a >= shortest && *a > from && *b < to)
+            .collect()
+    }
+
     /// Son sözcüğü `word_end` anında bittiği sanılan bölümün son sesli anı.
     /// Tanıma modelinin sözcük zamanları birkaç yüz ms şaşabildiğinden, o
     /// civarda konuşma kesiliyorsa kesildiği an, kesilmiyorsa sözcük sonu.
@@ -238,6 +247,8 @@ mod tests {
         t.push(&[0.0; 20]);
         t.push(&[0.9; 30]);
         assert!((t.voice_end(1.3) - 1.0).abs() < 1e-6);
+        assert_eq!(t.pauses(0.0, 6.0, 0.4).len(), 1);
+        assert!(t.pauses(0.0, 6.0, 2.5).is_empty());
         // Konuşma kesilmeden süren yerde sözcüğün kendi sonu.
         assert!((t.voice_end(4.0) - 4.0).abs() < 1e-6);
     }

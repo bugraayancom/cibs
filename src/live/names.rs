@@ -206,17 +206,25 @@ fn is_suffix(rest: &str) -> bool {
     .is_match(rest)
 }
 
-/// Söyleyişi aynı, yazılışı başka mı ("Velaskes" ↔ "Velasquez")?
-fn sounds_like(word: &str, name: &str) -> bool {
+/// Söyleyişi aynı, yazılışı başka mı ("Velaskes" ↔ "Velasquez")? Ünsüzleri
+/// aynıysa harflerin en az `alike` kadarı, değilse beşte dördü tutmalıdır.
+fn sounds_like(word: &str, name: &str, alike: f64) -> bool {
     let (a, b) = (normalize(word), normalize(name));
     let (n, m) = (a.chars().count(), b.chars().count());
     if n < 3 || m < 3 {
         return false;
     }
     let similar = 1.0 - edit_distance(&a, &b) as f64 / n.max(m) as f64;
-    let same_first = skeleton(word).chars().next() == skeleton(name).chars().next();
-    (same_first && skeleton(word) == skeleton(name) && similar >= 0.5)
-        || (n.min(m) >= 5 && similar >= 0.8)
+    let (x, y) = (skeleton(word), skeleton(name));
+    (x == y && similar >= alike) || (n.min(m) >= 5 && similar >= alike.max(0.8))
+}
+
+/// Aynı kökün başka eki mi ("Filipinli" ↔ "Filipinler", "Japon" ↔ "Japonya")?
+fn same_root(word: &str, name: &str) -> bool {
+    let (a, b) = (normalize(word), normalize(name));
+    let shared = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
+    let rest = |t: &str, n: usize| t.chars().skip(n).collect::<String>();
+    (4..=shared).any(|n| is_suffix(&rest(&a, n)) && is_suffix(&rest(&b, n)))
 }
 
 fn edit_distance(a: &str, b: &str) -> usize {
@@ -239,46 +247,22 @@ fn edit_distance(a: &str, b: &str) -> usize {
 /// Tanıma modelinin duyduğu gibi yazdığı adları listedeki yazılışa çevirir:
 /// "Arli Velaskes'in" → "Arly Velasquez'in".
 ///
-/// Tek sözcüklü adda yalnız büyük harfli (ya da uzun) ve listedekine çok
-/// benzeyen sözcük değişir; çok sözcüklü adda bütün sözcükler benzemelidir.
+/// Sıradan bir sözcüğü ada çevirmek, adı yanlış yazmaktan kötüdür: tek
+/// sözcüklü adda ölçü sıkıdır, çok sözcüklüde bütün sözcükler benzemelidir.
 pub fn correct(text: &str, names: &[&str], lang: &str) -> String {
     let mut out = text.to_string();
     for name in names {
         let parts: Vec<&str> = words(name).map(|w| w.1).collect();
-        let Some((last, init)) = parts.split_last() else {
-            continue;
-        };
-        if find(&out, name, lang).is_some() {
+        if parts.is_empty() || find(&out, name, lang).is_some() {
             continue;
         }
         let all: Vec<(usize, &str)> = words(&out).collect();
         let hit = all.windows(parts.len()).find_map(|w| {
-            let (tail, head) = w.split_last()?;
-            let alone = init.is_empty();
-            let capital = w.iter().any(|x| x.1.starts_with(char::is_uppercase));
-            if !alone && !capital {
-                return None; // "adam halde" ad değildir
+            if parts.len() == 1 {
+                heard_word(&out, w[0], parts[0], lang)
+            } else {
+                heard_words(w, &parts, lang)
             }
-            if alone && (last.chars().count() < 5 || !(capital || last.chars().count() >= 8)) {
-                return None;
-            }
-            let heads = head
-                .iter()
-                .zip(init)
-                .all(|(a, b)| normalize(a.1) == normalize(b) || sounds_like(a.1, b));
-            if !heads {
-                return None;
-            }
-            // Ek kesmesiz yazılmış olabilir: en uzun uyan gövde alınır.
-            let chars: Vec<(usize, char)> = tail.1.char_indices().collect();
-            let shortest = last.chars().count().saturating_sub(2).max(3);
-            (shortest..=chars.len()).rev().find_map(|n| {
-                let cut = chars.get(n).map_or(tail.1.len(), |c| c.0);
-                let (stem, rest) = tail.1.split_at(cut);
-                let suffix_ok = rest.is_empty() || (lang == "tr" && is_suffix(&normalize(rest)));
-                (suffix_ok && (normalize(stem) == normalize(last) || sounds_like(stem, last)))
-                    .then_some((w[0].0, tail.0 + cut, !rest.is_empty()))
-            })
         });
         if let Some((a, b, glued)) = hit {
             let tick = if glued { "'" } else { "" };
@@ -286,6 +270,62 @@ pub fn correct(text: &str, names: &[&str], lang: &str) -> String {
         }
     }
     out
+}
+
+/// Tek sözcüklü ad: değişecek bayt aralığı ve ekin kesmesiz yazılıp yazılmadığı.
+fn heard_word(
+    text: &str,
+    (at, word): (usize, &str),
+    name: &str,
+    lang: &str,
+) -> Option<(usize, usize, bool)> {
+    let n = name.chars().count();
+    let capital = word.starts_with(char::is_uppercase);
+    if n < 5 || !(capital || n >= 8) || same_root(word, name) {
+        return None;
+    }
+    // Cümle başındaki büyük harf ad olduğunu göstermez.
+    let first = text[..at]
+        .trim_end()
+        .chars()
+        .next_back()
+        .is_none_or(|c| matches!(c, '.' | '!' | '?' | '…' | ':'));
+    if sounds_like(word, name, if first || !capital { 0.8 } else { 0.65 }) {
+        return Some((at, at + word.len(), false));
+    }
+    let cut = glued_suffix(word, name, lang, 0.85)?;
+    Some((at, at + cut, true))
+}
+
+/// Çok sözcüklü ad: sözcüklerden en az biri büyük harfle başlamalı.
+fn heard_words(w: &[(usize, &str)], parts: &[&str], lang: &str) -> Option<(usize, usize, bool)> {
+    let (tail, head) = w.split_last()?;
+    let (last, init) = parts.split_last()?;
+    let same = |a: &str, b: &str| normalize(a) == normalize(b) || sounds_like(a, b, 0.5);
+    if !w.iter().any(|x| x.1.starts_with(char::is_uppercase))
+        || !head.iter().zip(init).all(|(a, b)| same(a.1, b))
+    {
+        return None;
+    }
+    if same(tail.1, last) {
+        return Some((w[0].0, tail.0 + tail.1.len(), false));
+    }
+    let cut = glued_suffix(tail.1, last, lang, 0.7)?;
+    Some((w[0].0, tail.0 + cut, true))
+}
+
+/// Kesmesiz yazılmış ekin başladığı yer ("Guteresle" → "Guteres|le").
+fn glued_suffix(word: &str, name: &str, lang: &str, alike: f64) -> Option<usize> {
+    if lang != "tr" {
+        return None;
+    }
+    let shortest = name.chars().count().saturating_sub(2).max(3);
+    let cuts: Vec<usize> = word.char_indices().map(|c| c.0).skip(shortest).collect();
+    cuts.into_iter().rev().find(|&cut| {
+        let (stem, rest) = word.split_at(cut);
+        is_suffix(&normalize(rest))
+            && (normalize(stem) == normalize(name) || sounds_like(stem, name, alike))
+    })
 }
 
 /// `text` içinde adın geçtiği bayt aralığı (son sözcüğün eki dışarıda).
@@ -468,6 +508,31 @@ mod tests {
             c("Bugün Guteresle görüştü", &names),
             "Bugün Guterres'le görüştü"
         );
+        // Listedeki ada uzaktan benzeyen sıradan sözcükler (gerçek hatalar).
+        let near = [
+            "Koreli",
+            "Branca",
+            "Bişkek",
+            "Krezel",
+            "Miller",
+            "Amman",
+            "Japonya",
+            "Filipinler",
+            "Ortadoğu",
+            "Super",
+        ];
+        for t in [
+            "Kral on altıncı Louis",
+            "Birinci Dünya Savaşı'nda",
+            "ABD Başkanı açıklamayı",
+            "Yeni Krallık'taki, Göreceli olarak",
+            "İngiliz Milletler Topluluğu",
+            "Paris Mont arasındaki, başkenti Manila'da",
+            "küçük Japon minibüsleri, Filipinli polis",
+            "birisini aradığınız zaman",
+        ] {
+            assert_eq!(c(t, &near), t);
+        }
         // Benzemeyen ya da sıradan sözcüklere dokunmaz.
         for t in [
             "Yeni hal binası",

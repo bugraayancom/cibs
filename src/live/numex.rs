@@ -84,6 +84,12 @@ impl Mismatch {
     }
 }
 
+/// Sayı sözcükleri ölçülmüş diller. Öbürlerinde yanlış alarm çoktur (%7-22):
+/// orada karşılaştırma yalnız yeniden denemeyi başlatır, uyarı göstermez.
+pub fn can_warn(lang: &str) -> bool {
+    matches!(lang, "tr" | "en" | "ar" | "ru" | "de")
+}
+
 /// Yalnız rakamla yazılan ya da 10 ve üstü değerleri karşılaştırır.
 pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch {
     let (s, h) = (numbers(source, sl), numbers(translation, tl));
@@ -116,6 +122,8 @@ pub(super) fn lower(text: &str, lang: &str) -> String {
         match (lang, c) {
             ("tr", 'İ') => out.push('i'),
             ("tr", 'I') => out.push('ı'),
+            ("fa", 'ي') => out.push('ی'),
+            ("fa", 'ك') => out.push('ک'),
             ("ru", 'ё' | 'Ё') => out.push('е'),
             ("ar", 'أ' | 'إ' | 'آ') => out.push('ا'),
             ("ar", 'ة') => out.push('ه'),
@@ -682,7 +690,10 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
                 out.may(s); // "millions of"
                 continue;
             }
-            if !run.open() && lang != "tr" {
+            // "bin" gibi tek başına çarpanın ardından yüzler gelebilir.
+            let leads = matches!(lang, "tr" | "fa")
+                || (lang == "ar" && s == 1e3 && word(i).is_some_and(|n| n.starts_with('و')));
+            if !run.open() && !leads {
                 out.may(s);
                 run.current = Some(s);
                 run.members.push(s);
@@ -752,6 +763,8 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
                 run.flush(&mut out);
                 out.may(o);
             }
+        } else if w == "و" && lang == "fa" && run.from == Some(From::Words) {
+            // "bist o panj": Farsçada basamaklar "ve" ile bağlanır
         } else if w == "and"
             && lang == "en"
             && run.from == Some(From::Words)
@@ -846,6 +859,15 @@ mod tests {
         );
         assert_eq!(stated("ثلاثة وعشرون شخصا و ١٫٥ مليار", "ar"), [23.0, 1.5e9]);
         assert_eq!(stated("35万人, 1.2亿", "zh"), [350e3, 1.2e8]);
+    }
+
+    #[test]
+    fn reads_persian_and_arabic_years() {
+        assert_eq!(stated("هزار و سیصد و نود و نه نفر", "fa"), [1399.0]);
+        assert_eq!(stated("بیست و پنج درصد", "fa"), [25.0]);
+        assert_eq!(stated("در سال دو هزار و نوزده", "fa"), [2019.0]);
+        assert_eq!(stated("في عام ألف وتسعمئة وخمسين", "ar"), [1950.0]);
+        assert!(ok("بیست و پنج نفر", "fa", "25 kişi", "tr"));
     }
 
     #[test]

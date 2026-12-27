@@ -73,11 +73,12 @@ modeller/
             tr_*.gguf, en-de-fr_*.gguf, genel_*.gguf (kalan diller)
   ceviri/   Firefox çeviri modelleri: tr-en/, en-tr/, en-ar/ ... her birinde
             model.bin, lex.bin, vocab.spm (ya da srcvocab.spm + trgvocab.spm)
-  ceviri-kesin/  isteğe bağlı OPUS-MT modelleri (CTranslate2): tr-en/, en-ar/,
-            en-zle/, zle-en/, gmw-gmw/ ... Yoksa kesin cümleleri de Firefox çevirir
+  ceviri-kesin/  isteğe bağlı OPUS-MT modelleri (CTranslate2): tr-en/, en-tr/.
+            Kesin cümlelerin Türkçe-İngilizce ayağını çevirir; yoksa Firefox çevirir
   vad/      Silero sessizlik modeli (GGUF)
   sozluk.tsv  isteğe bağlı terim ve ad sözlüğü (ilk satır: tr<sekme>en<sekme>ar)
-  adlar.txt   isteğe bağlı, her toplantıda geçen adlar (her satırda bir ad)
+  adlar.txt   isteğe bağlı, her toplantıda geçen adlar (her satırda bir ad; kısa
+              tutun: geçmeyen yüzlerce ad tanımayı bozar)
 ```
 
 ```bash

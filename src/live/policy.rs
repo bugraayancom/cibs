@@ -6,8 +6,8 @@
 //! kural saftır (saat, model, iş parçacığı bilmez) ve kaydedilmiş çözüm
 //! dizileriyle sınanır:
 //!
-//! 1. Bir sözcük, art arda iki çözüm aynı şeyi söylediğinde ya da ardından
-//!    yeterli sessizlik geldiğinde **yerleşir** (yerel uzlaşma). Yerleşen
+//! 1. Bir sözcük, art arda iki çözüm aynı şeyi söylediğinde, ardından
+//!    yeterli sessizlik ya da yeterince konuşma geldiğinde **yerleşir** (yerel uzlaşma). Yerleşen
 //!    sözcük ekranda sabit görünür; cümle kapanana kadar, daha çok bağlamla
 //!    yapılan yeni çözüm onu yine de düzeltebilir ("yurt" → "yurtdışına").
 //! 2. Bir cümle, kesinleşmiş bir cümle sonu işaretiyle ya da uzun bir duraklama
@@ -36,6 +36,9 @@ pub struct PolicyConfig {
     pub force_silence: f64,
     /// Sesin sonuna bundan yakın sözcük (sessizlik yoksa) kesinleşmez (sn).
     pub hold_tail: f64,
+    /// Ardından bu kadar ses duyulmuş sözcük tek çözümle yerleşir (sn). Çözüm
+    /// seyrekleştiğinde (yavaş bilgisayar) cümleler uzlaşma beklemesin.
+    pub context: f64,
     /// Açık cümle bundan uzun sürerse uygun bir yerden bölünür (sn, sözcük).
     pub max_sentence_secs: f64,
     pub max_sentence_words: usize,
@@ -47,10 +50,11 @@ impl Default for PolicyConfig {
     fn default() -> Self {
         Self {
             sentence_silence: 0.4,
-            doubtful_silence: 0.8,
+            doubtful_silence: 0.6,
             doubtful_gap: 0.35,
             force_silence: 1.6,
             hold_tail: 0.4,
+            context: 1.5,
             max_sentence_secs: 22.0,
             max_sentence_words: 45,
             overlap: 0.2,
@@ -80,6 +84,8 @@ pub struct Observation {
     pub audio_end: f64,
     /// `audio_end` anında ne kadardır konuşma yok.
     pub silence: f64,
+    /// Sesteki duraklamalar (başlangıç, bitiş).
+    pub pauses: Vec<(f64, f64)>,
     /// Son sözcük cümle bitiren bir yükleme benziyor mu? Yalnız kısa
     /// sessizlikte, ardından söz gelmeden kapatırken sorulur.
     pub looks_finished: bool,
@@ -134,6 +140,8 @@ pub struct CommitPolicy {
     previous_tail: Vec<Word>,
     /// Son kapanan cümlenin son sözcüğü (payda yeniden duyulabilir).
     last_closed: Option<Word>,
+    /// Son kapanan cümleden sonraki ilk sözcük, biliniyorsa.
+    next_word: Option<String>,
     /// Kırpma yapıldıysa bundan önceki sözcükler yeniden sayılmaz.
     floor: f64,
 }
@@ -146,6 +154,7 @@ impl CommitPolicy {
             closed_in_window: Vec::new(),
             previous_tail: Vec::new(),
             last_closed: None,
+            next_word: None,
             floor: 0.0,
         }
     }
@@ -153,6 +162,11 @@ impl CommitPolicy {
     /// Açık cümlenin yerleşmiş son sözcüğü.
     pub fn last_open_word(&self) -> Option<&str> {
         self.open.last().map(|w| w.text.as_str())
+    }
+
+    /// Kapanmayı bekleyen sözcük var mı?
+    pub fn is_open(&self) -> bool {
+        !self.open.is_empty() || self.has_unsettled_tail()
     }
 
     /// Henüz kesinleşmemiş sözcük var mı?
@@ -172,8 +186,9 @@ impl CommitPolicy {
                 HypothesisKind::Window => {
                     let n = common_prefix(&self.previous_tail, &fresh);
                     if obs.timed {
-                        let limit = obs.audio_end - self.cfg.hold_tail;
-                        n.min(fresh.iter().take_while(|w| w.end <= limit).count())
+                        let until = |t: f64| fresh.iter().take_while(|w| w.end <= t).count();
+                        n.min(until(obs.audio_end - self.cfg.hold_tail))
+                            .max(until(obs.audio_end - self.cfg.context))
                     } else {
                         n.min(fresh.len().saturating_sub(1))
                     }
@@ -229,10 +244,20 @@ impl CommitPolicy {
                 let words: Vec<Word> =
                     if obs.timed {
                         let floor = self.floor;
-                        let mut words: Vec<Word> = words
-                            .into_iter()
-                            .skip_while(|w| w.mid() <= floor || w.end <= floor + 0.02)
-                            .collect();
+                        let by_time = words
+                            .iter()
+                            .take_while(|w| w.mid() <= floor || w.end <= floor + 0.02)
+                            .count();
+                        // Zamanlar kaymış olabilir: yeni cümlenin bilinen ilk
+                        // sözcüğü ("It consists") paya düştü diye atılmasın.
+                        let by_text = self.next_word.as_ref().and_then(|next| {
+                            words
+                                .iter()
+                                .take(by_time)
+                                .position(|w| normalize(&w.text) == *next)
+                        });
+                        let mut words = words;
+                        words.drain(..by_text.unwrap_or(by_time));
                         // Zamanı kayan son sözcük ikinci kez yazılmasın.
                         let again = words.first().zip(self.last_closed.as_ref()).is_some_and(
                             |(w, last)| {
@@ -290,9 +315,14 @@ impl CommitPolicy {
                 let sure = ends_sentence(&word.text, next.map(|n| n.text.as_str()));
                 match next {
                     Some(n) if !sure => {
-                        obs.timed
-                            && n.start - word.end >= self.cfg.doubtful_gap
-                            && may_end_sentence(&word.text, &n.text)
+                        // Modelin sözcük zamanları boşluğu yutabilir; asıl
+                        // ölçü sesteki duraklamadır.
+                        let paused = n.start - word.end >= self.cfg.doubtful_gap
+                            || obs
+                                .pauses
+                                .iter()
+                                .any(|p| p.0 > word.mid() && p.1 < n.mid() + 0.2);
+                        obs.timed && paused && may_end_sentence(&word.text, &n.text)
                     }
                     Some(_) => true,
                     None => sure && pause,
@@ -355,6 +385,11 @@ impl CommitPolicy {
             reason,
         };
         self.last_closed = words.last().cloned();
+        self.next_word = self
+            .open
+            .first()
+            .or(self.previous_tail.first())
+            .map(|w| normalize(&w.text));
         self.closed_in_window.extend(words);
         sentence
     }
