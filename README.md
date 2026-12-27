@@ -5,7 +5,8 @@
 
 **Tamamen yerel çalışan anlık konuşma tanıma ve simultane çeviri**
 
-Apple Silicon (M1–M4) için saf Rust + MLX ile yazılmıştır.
+Rust ile yazılmıştır. Apple Silicon'da MLX/Metal ile, ekran kartsız sıradan
+Windows ve Linux bilgisayarlarında işlemciyle çalışır.
 Hiçbir ses kaydı, transkript veya çeviri cihaz dışına çıkmaz.
 
 </div>
@@ -17,15 +18,17 @@ Hiçbir ses kaydı, transkript veya çeviri cihaz dışına çıkmaz.
 CİBS, toplantı ve görüşme içeriklerinin bulut ortamına çıkmaması gereken
 kurumlar için tasarlanmıştır:
 
-- **Tüm işlem cihaz üzerinde:** Konuşma tanıma da çeviri de Mac'in kendi
-  GPU'sunda (Metal) çalışır. Google, OpenAI, DeepL gibi hiçbir dış servise
+- **Tüm işlem cihaz üzerinde:** Konuşma tanıma da çeviri de bilgisayarın
+  kendi işlemcisinde (Mac'te GPU'da) çalışır. Google, OpenAI, DeepL gibi hiçbir dış servise
   istek atılmaz.
 - **İnternet yalnızca kurulumda gerekir:** Modeller bir kez indirildikten
   sonra sistem tamamen çevrimdışı çalışır; ağ bağlantısı kesilse bile
   çalışmaya devam eder.
 - **Sunucu dışarıya kapalıdır:** Varsayılan olarak yalnızca `127.0.0.1`
   adresine bağlanır; ağdaki başka cihazlar erişemez.
-- **Kayıt tutulmaz:** Ses ve metinler bellekte işlenir, diske yazılmaz.
+- **Kayıt tutulmaz:** Canlı oturumda ses ve metin bellekte işlenir, diske
+  yazılmaz. Dosya yükleme ucunda ses, çözülürken geçici bir dosyada durur ve
+  hemen silinir.
 
 ## Özellikler
 
@@ -44,7 +47,39 @@ Performans: M serisi işlemcilerde 0.6B ASR modeli gerçek zamanın çok altınd
 gecikmesi tipik olarak 0,5–1 saniyedir; MLX kuantize checkpoint'leri
 (`mlx-community/...-4bit`) doğrudan yüklenir.
 
-## Kurulum
+## Windows / Linux (ekran kartsız) kurulum
+
+Gerekenler: AVX2 destekli 64 bit işlemci (2015 sonrası çoğu ofis bilgisayarı),
+[Rust](https://rustup.rs), CMake ve bir C++ derleyicisi (Windows'ta Visual
+Studio Build Tools, Linux'ta `g++`). `ffmpeg` yalnız WAV dışındaki dosyalar ve
+uçbirimden mikrofon için gerekir; tarayıcı arayüzü istemez.
+
+```bash
+cargo build --release --no-default-features --features cpu
+```
+
+Modeller tek klasörde durur; model değiştirmek dosya değiştirmektir:
+
+```
+modeller/
+  tanima/   konuşma tanıma, GGUF (transcribe.cpp). Dosya adı dilleri söyler:
+            tr_*.gguf, en-de-fr_*.gguf, genel_*.gguf (kalan diller)
+  ceviri/   Firefox çeviri modelleri: tr-en/, en-tr/, en-ar/ ... her birinde
+            model.bin, lex.bin, vocab.spm (ya da srcvocab.spm + trgvocab.spm)
+  vad/      Silero sessizlik modeli (GGUF)
+  sozluk.tsv  isteğe bağlı terim ve ad sözlüğü (ilk satır: tr<sekme>en<sekme>ar)
+```
+
+```bash
+# Sunucu: konuşmacı http://127.0.0.1:8080, dinleyici http://127.0.0.1:8080/dinle?dil=en
+cibs-server --models modeller
+# Salondaki telefon ve bilgisayarlar dinlesin:
+cibs-server --models modeller --host 0.0.0.0 --api-key <anahtar>
+# Bir kaydı canlı yayınmış gibi çevir (--simulated boş beklemeleri atlar):
+cibs live-file kayit.wav --from tr --to en,ar --models modeller --jsonl olaylar.jsonl
+```
+
+## Mac kurulumu
 
 ### 1. Gereksinimler
 
@@ -126,15 +161,20 @@ OpenAI Whisper API'si ile uyumludur; mevcut istemciler doğrudan çalışır.
 
 - `GET /health` — durum kontrolü
 - `GET /v1/models` — model listesi
-- `WS /v1/live` — canlı akış (web arayüzünün kullandığı WebSocket; istemci ham
-  PCM gönderir — 16 kHz mono f32le — sunucu `partial`/`commit` JSON mesajları
-  döner; zorunlu önekli artımlı çözümleme sayesinde adım gecikmesi ~0,3-0,5 sn)
-- `POST /v1/translate` — JSON `{"text": "...", "target": "tr"}` → `{"translation": "..."}`
+- `WS /v1/live` — konuşmacı. İstemci ham PCM (16 kHz mono f32le) ve
+  `{"type":"config","language":"tr","targets":["en","ar"]}` / `{"type":"stop"}`
+  gönderir. Sunucu cümle başına olay döner: `partial` (taslak, değişebilir) ve
+  `final` (değişmez); alanlar `seg`, `src`, `stable`, `lang`, `tr`, `check`
+  (çeviride bulunamayan sayı uyarısı), `t_audio`, `t_wall`
+- `WS /v1/listen?lang=en` — dinleyici; yalnız istediği dilin çevirisini alır
+- `POST /v1/translate` — JSON `{"text": "...", "source": "tr", "target": "en"}` →
+  `{"translation": "..."}` (`source` Firefox modellerinde zorunlu)
 - `POST /v1/audio/transcriptions` — multipart form:
   - `file` (zorunlu): ses dosyası
   - `language` (isteğe bağlı): konuşma dili (`tr`, `en`, ... veya tam ad)
-  - `translate_to` (isteğe bağlı): hedef çeviri dili
-  - `response_format`: `json` (varsayılan) | `text` | `verbose_json`
+  - `translate_to` (isteğe bağlı): hedef çeviri dilleri, virgülle
+  - `response_format`: `json` (varsayılan) | `text` | `verbose_json` | `srt` | `vtt`
+  - Yükleme sınırı 1 GB'tır (`--max-upload-mb`)
 
 ```bash
 curl -F file=@kayit.wav -F translate_to=tr \
@@ -151,7 +191,8 @@ with open("kayit.wav", "rb") as f:
 print(r.text)
 ```
 
-İsteğe bağlı `--api-key <anahtar>` ile Bearer doğrulaması açılabilir.
+İsteğe bağlı `--api-key <anahtar>` ile Bearer doğrulaması açılabilir; canlı
+uçlar tarayıcıdan `?key=<anahtar>` ile de kabul eder.
 
 ## Mimari
 
@@ -165,9 +206,12 @@ mikrofon / dosya
 ```
 
 - Ağırlıklar HuggingFace safetensors formatından doğrudan yüklenir.
-- Canlı mod, Qwen3-ASR'nin resmî akış reçetesini uygular: biriken ses her
-  adımda yeniden kodlanır, önceki metin son 5 token hariç "zorunlu önek"
-  olarak korunur.
+- Canlı modda bir sözcük, art arda iki çözüm uzlaşınca ya da duraklama gelince
+  kesinleşir; cümle, cümle sonunda ya da uzun duraklamada kapanır ve ancak o
+  zaman kalıcı olarak çevrilir. Öncesinde çeviri "taslak" diye gösterilir.
+  Ses yalnız kapanan cümlenin sonundan kırpılır (`src/live/policy.rs`).
+- Tanıma ve çeviri ayrı iş parçacıklarında yürür. MLX eşzamanlı GPU hesabını
+  kaldırmadığı için yalnız Mac'te aralarında bir kilit vardır.
 - Çeviri, aynı Rust çözücü implementasyonuyla çalışan bağımsız bir Qwen3
   instruct modelidir; `--translator-dir` ile istenen boyut seçilebilir
   (0.6B hızlı / 1.7B dengeli / 4B yüksek kalite).
