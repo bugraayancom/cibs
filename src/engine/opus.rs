@@ -3,38 +3,25 @@
 //! daha iyidir, taslaklar için yavaştır.
 //!
 //! Beklenen düzen: `<dizin>/<ad>/{model.bin, shared_vocabulary.json,
-//! source.spm, target.spm}`; `<ad>` aşağıdaki [`ROUTES`] tablosundadır.
+//! source.spm, target.spm}`; `<ad>` = `tr-en`, `en-tr`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use ct2rs::sys::ComputeType;
 use ct2rs::tokenizers::sentencepiece::Tokenizer;
-use ct2rs::{Config, TranslationOptions, Translator};
+use ct2rs::{ComputeType, Config, TranslationOptions, Translator};
 
-use super::{Cancel, MtContext, PivotCache, TextTranslator};
+use super::{Cancel, MtContext, TextTranslator};
 use crate::error::{Error, Result};
 use crate::live::text::join_words;
 
-/// kaynak, hedef, model klasörü, çok dilli modellerin istediği hedef etiketi
-const ROUTES: &[(&str, &str, &str, Option<&str>)] = &[
-    ("tr", "en", "tr-en", None),
-    ("en", "tr", "en-tr", None),
-    ("ar", "en", "ar-en", None),
-    ("en", "ar", "en-ar", Some(">>ara<<")),
-    ("ru", "en", "zle-en", None),
-    ("en", "ru", "en-zle", Some(">>rus<<")),
-    ("en", "de", "gmw-gmw", Some(">>deu<<")),
-    ("de", "en", "gmw-gmw", Some(">>eng<<")),
-];
-
-const PIVOT: &str = "en";
+/// Yalnız Türkçe-İngilizce ayağı; öbür diller Firefox modelleriyle tamamlanır.
+const PAIRS: &[(&str, &str, &str)] = &[("tr", "en", "tr-en"), ("en", "tr", "en-tr")];
 
 pub struct OpusTranslator {
     dir: PathBuf,
     threads: usize,
     models: HashMap<&'static str, Translator<Tokenizer>>,
-    pivots: PivotCache,
 }
 
 impl OpusTranslator {
@@ -43,9 +30,8 @@ impl OpusTranslator {
             dir: dir.to_path_buf(),
             threads: threads.max(1),
             models: HashMap::new(),
-            pivots: PivotCache::default(),
         };
-        if !ROUTES.iter().any(|r| me.has(r.2)) {
+        if !PAIRS.iter().any(|p| me.has(p.2)) {
             return Err(Error::Config(format!(
                 "OPUS çeviri modeli bulunamadı: {}",
                 dir.display()
@@ -58,15 +44,15 @@ impl OpusTranslator {
         self.dir.join(model).join("model.bin").is_file()
     }
 
-    fn route(&self, source: &str, target: &str) -> Option<(&'static str, Option<&'static str>)> {
-        ROUTES
+    fn model(&self, source: &str, target: &str) -> Option<&'static str> {
+        PAIRS
             .iter()
-            .find(|r| r.0 == source && r.1 == target && self.has(r.2))
-            .map(|r| (r.2, r.3))
+            .find(|p| p.0 == source && p.1 == target && self.has(p.2))
+            .map(|p| p.2)
     }
 
     fn step(&mut self, text: &str, source: &str, target: &str) -> Result<String> {
-        let (name, tag) = self.route(source, target).ok_or_else(|| {
+        let name = self.model(source, target).ok_or_else(|| {
             Error::Config(format!("OPUS modeli {source} → {target} yönünü bilmiyor"))
         })?;
         let dir = self.dir.join(name);
@@ -87,16 +73,12 @@ impl OpusTranslator {
             max_decoding_length: 300,
             ..TranslationOptions::default()
         };
-        let prefix: Vec<Vec<&str>> = sentences
-            .iter()
-            .map(|_| tag.into_iter().collect())
-            .collect();
         let results = self.models[name]
-            .translate_batch_with_source_prefix(&sentences, &prefix, &options, None)
+            .translate_batch(&sentences, &options, None)
             .map_err(fail)?;
         let texts: Vec<String> = results
             .into_iter()
-            .map(|(t, _)| t.replace('▁', " ").trim().to_string())
+            .map(|(t, _)| super::join_byte_pieces(t.replace('▁', " ").trim()))
             .collect();
         Ok(join_words(texts.iter().map(String::as_str)))
     }
@@ -108,8 +90,7 @@ impl TextTranslator for OpusTranslator {
     }
 
     fn supports(&self, source: &str, target: &str) -> bool {
-        self.route(source, target).is_some()
-            || (self.route(source, PIVOT).is_some() && self.route(PIVOT, target).is_some())
+        self.model(source, target).is_some()
     }
 
     fn translate(
@@ -118,22 +99,8 @@ impl TextTranslator for OpusTranslator {
         source: &str,
         target: &str,
         _context: &MtContext,
-        cancel: &Cancel,
+        _cancel: &Cancel,
     ) -> Result<String> {
-        if self.route(source, target).is_some() {
-            return self.step(text, source, target);
-        }
-        let pivot = match self.pivots.get(text, source) {
-            Some(p) => p,
-            None => {
-                let p = self.step(text, source, PIVOT)?;
-                self.pivots.put(text, source, &p);
-                p
-            }
-        };
-        if cancel.is_cancelled() {
-            return Err(Error::Cancelled);
-        }
-        self.step(&pivot, PIVOT, target)
+        self.step(text, source, target)
     }
 }

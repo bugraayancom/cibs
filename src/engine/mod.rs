@@ -25,6 +25,26 @@ pub mod mlx;
 pub mod opus;
 pub mod scripted;
 
+/// Sözlükte olmayan harfleri çeviri modelleri bayt bayt yazar
+/// ("<0xE2><0x82><0xAC>" = "€"); baytları yeniden harfe çevirir. Yarım kalmış
+/// harfler atılır.
+pub fn join_byte_pieces(text: &str) -> String {
+    if !text.contains("<0x") {
+        return text.to_string();
+    }
+    static PIECES: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"(?:<0x[0-9A-Fa-f]{2}>)+").expect("desen"));
+    PIECES
+        .replace_all(text, |c: &regex::Captures| {
+            let bytes: Vec<u8> = c[0]
+                .split('>')
+                .filter_map(|p| u8::from_str_radix(p.strip_prefix("<0x")?, 16).ok())
+                .collect();
+            String::from_utf8_lossy(&bytes).replace('\u{fffd}', "")
+        })
+        .into_owned()
+}
+
 /// Süren bir işi başka iş parçacığından durdurma bayrağı.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);
@@ -179,6 +199,20 @@ pub fn estimate_word_times(words: &[String], from: f64, to: f64) -> Vec<Word> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn byte_pieces_become_letters() {
+        assert_eq!(
+            join_byte_pieces("EUR <0xE2><0x82><0xAC> 400 Millionen, C<0xC3><0xB4>te d'Ivoire"),
+            "EUR € 400 Millionen, Côte d'Ivoire"
+        );
+        assert_eq!(
+            join_byte_pieces("Przewodnicz<0xC4><0x85>ca"),
+            "Przewodnicząca"
+        );
+        assert_eq!(join_byte_pieces("a<0xE2><0x82> b"), "a b");
+        assert_eq!(join_byte_pieces("düz metin"), "düz metin");
+    }
 
     #[test]
     fn estimated_times_cover_range_in_order() {

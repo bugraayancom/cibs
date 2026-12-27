@@ -55,7 +55,7 @@ impl FxTranslator {
         let engine = &self.engines[&key];
         let translated: Vec<String> = split_sentences(text)
             .iter()
-            .map(|s| engine.translate(s).trim().to_string())
+            .map(|s| super::join_byte_pieces(engine.translate(s).trim()))
             .collect();
         Ok(join_words(translated.iter().map(String::as_str)))
     }

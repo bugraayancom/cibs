@@ -81,7 +81,14 @@ impl EngineArgs {
             0 => std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8)),
             n => n,
         };
-        ((total / 2).max(1), total.div_ceil(2).max(1))
+        // Asıl yük tanımadır; çeviri kısa sürer, çekirdekleri onunla paylaşır.
+        // Dörtten çok iş parçacığı tanımayı artık hızlandırmıyor.
+        let recognition = if total <= 2 {
+            total
+        } else {
+            (total - 1).min(4)
+        };
+        (recognition, total.div_ceil(2))
     }
 
     pub fn load(&self) -> Result<Engines> {
