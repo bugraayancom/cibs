@@ -94,7 +94,12 @@ impl Understanding {
         let Some(known) = common(words, lang) else {
             return alone;
         };
+        let before: Vec<bool> = self.recent.iter().copied().collect();
+        let clear_before = before.len() >= WINDOW / 2 && share(&before) >= CLEARLY_COMMON;
         self.recent.extend(&known);
+        // Neredeyse yalnız adlardan oluşan cümle dil göstermez: az önce
+        // seçilen dil konuşuluyorsa ona güvenilir.
+        let alone = alone || (clear_before && only_names(words, lang));
         let extra = self.recent.len().saturating_sub(WINDOW.max(known.len()));
         self.recent.drain(..extra);
         let window: Vec<bool> = self.recent.iter().copied().collect();
@@ -113,6 +118,26 @@ fn mean_confidence(words: &[Word]) -> Option<f64> {
     let sure: Vec<f64> = words.iter().filter_map(|w| w.confidence).collect();
     (sure.len() >= LEAST_WORDS && sure.len() * 2 >= words.len())
         .then(|| sure.iter().sum::<f64>() / sure.len() as f64)
+}
+
+/// Yazısı ve akışı düzgün, ama adlar çıkınca dili belli edecek kadar sözcüğü
+/// kalmayan cümle: "South Korea's John Park finished 24th in Super G."
+fn only_names(words: &[Word], lang: &str) -> bool {
+    let named = |w: &Word| {
+        let first = w.text.chars().find(|c| c.is_alphanumeric());
+        first.is_some_and(char::is_uppercase)
+    };
+    let rest: Vec<Word> = words.iter().filter(|w| !named(w)).cloned().collect();
+    let telling = common(&rest, lang).unwrap_or_default();
+    // Adlardan söz edilmiyorsa bu bir bahane değildir.
+    rest.len() < words.len()
+        && telling.len() < LEAST_WORDS_FOR_COMMON
+        && !loops(words)
+        && words
+            .iter()
+            .flat_map(|w| w.text.chars())
+            .filter(|c| c.is_alphabetic())
+            .all(|c| in_script(c, lang))
 }
 
 /// Her sözcük dilin yaygın sözcüklerinden mi? Listesi olmayan dilde yok.
@@ -205,6 +230,21 @@ mod tests {
             .collect();
         assert_eq!(judged, [true, true, true, false, false]);
         assert!(u.judge(&words("We are now back in the main hall.", None), "en"));
+    }
+
+    #[test]
+    fn a_sentence_of_names_is_trusted_only_after_clear_speech() {
+        let names = "South Korea's John Park finished 24th in Men's Super G.";
+        let clear =
+            "We are now going to talk about the results of the games that were held in the city.";
+        let mut u = Understanding::default();
+        assert!(u.judge(&words(clear, None), "en"));
+        assert!(u.judge(&words(names, None), "en"));
+        let nonsense = "Azinru, Harguni Islahiyatara Zayi, Ba Yadas Tariqi Mutasatti, Ajansi";
+        assert!(!Understanding::default().judge(&words(nonsense, None), "en"));
+        // Adı olmayan yabancı söz bağışlanmaz.
+        let german = "wir haben gestern wieder eine große verspätung gehabt";
+        assert!(!u.judge(&words(german, None), "en"));
     }
 
     #[test]
