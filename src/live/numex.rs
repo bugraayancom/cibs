@@ -201,7 +201,7 @@ fn readings(token: &str) -> (Vec<f64>, Option<f64>) {
 }
 
 /// Metni rakam öbeklerine ve sözcüklere böler (bayt aralıkları).
-fn tokens(t: &str) -> Vec<(usize, usize)> {
+fn tokens(t: &str, lang: &str) -> Vec<(usize, usize)> {
     let c: Vec<(usize, char)> = t.char_indices().collect();
     let at = |i: usize| c.get(i).map(|x| x.1);
     let digit = |i: usize| at(i).is_some_and(|c| c.is_ascii_digit());
@@ -220,6 +220,10 @@ fn tokens(t: &str) -> Vec<(usize, usize)> {
                 Some('.' | ',' | ':' | '٫' | '٬' | '\u{a0}' | '\u{2009}' | '\u{202f}' | ' ' | '\'')
             ) && (1..=3).all(|k| digit(i + k))
                 && !digit(i + 4)
+                // Türkçe ve İngilizcede binlik ayracı boşluk değildir: "100 200 300".
+                && (at(i) != Some(' ')
+                    || !matches!(lang, "tr" | "en")
+                    || (1..=3).all(|k| at(i + k) == Some('0')))
             {
                 i += 4;
             }
@@ -511,6 +515,8 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
     // "nineteen eighty-four" 19 ile 84 değildir.
     let text = match lang {
         "en" => Cow::Owned(super::english::digits(text)),
+        // "3 milyon 412 bin 655" tek sayıdır.
+        "tr" => Cow::Owned(super::mixed::join(text, "tr", super::turkish::grouped)),
         _ => Cow::Borrowed(text),
     };
     let mut raw: String = text
@@ -608,7 +614,7 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
         }
     }
 
-    let toks = tokens(&t);
+    let toks = tokens(&t, lang);
     let word = |i: usize| toks.get(i).map(|&(a, b)| &t[a..b]);
     let mut run = Run::default();
     let mut previous_end = None;
@@ -689,10 +695,17 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
             ordinal = Some(*v);
         } else if lang == "tr" {
             let inside = run.open() && run.from == Some(From::Words) && gap == " ";
+            // "14 bini aştı": rakamdan sonra yalnız çekimli çarpan aranır.
+            let scaled = (from_digits && gap == " " && !matches!(w, "binen" | "bindi"))
+                .then(|| loose_turkish(w))
+                .flatten()
+                .filter(|b| lex.scales.contains_key(b));
             let base = if NOT_NUMBERS.iter().any(|n| w.starts_with(n)) {
                 None
             } else if inside {
                 loose_turkish(w)
+            } else if scaled.is_some() {
+                scaled
             } else if TURKISH_STOP.contains(&w) {
                 None
             } else {

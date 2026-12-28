@@ -687,7 +687,7 @@ pub fn digits(text: &str) -> String {
         i += p.words;
     }
     out.push_str(&text[last..]);
-    out
+    super::mixed::join(&out, "en", grouped)
 }
 
 #[cfg(test)]

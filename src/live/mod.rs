@@ -23,6 +23,7 @@ pub mod english;
 pub mod event;
 pub mod knownnames;
 pub mod lanes;
+pub mod mixed;
 pub mod names;
 pub mod numex;
 pub mod persian;

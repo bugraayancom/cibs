@@ -76,7 +76,7 @@ fn decimal(whole: &str, fraction: &str) -> String {
     format!("{},{zero}{}", small_value(whole), small_value(rest))
 }
 
-fn grouped(v: u64) -> String {
+pub(super) fn grouped(v: u64) -> String {
     let s = v.to_string();
     if v < 10_000 {
         return s; // yıllar: 1979
@@ -91,7 +91,7 @@ fn grouped(v: u64) -> String {
     out
 }
 
-fn formatted(v: u64) -> String {
+pub(super) fn formatted(v: u64) -> String {
     for (scale, name) in [
         (1_000_000_000_000, "trilyon"),
         (1_000_000_000, "milyar"),
@@ -191,7 +191,7 @@ pub fn digits(text: &str) -> String {
     let t = p.half.replace_all(&t, |c: &Captures| {
         format!("{},5 {}", small_value(&c[1]), &c[2])
     });
-    whole_numbers(&t)
+    super::mixed::join(&whole_numbers(&t), "tr", formatted)
 }
 
 /// Bir sayı öbeği: kapsadığı sözcük sayısı, değeri ve son sözcüğün eki.
@@ -306,12 +306,25 @@ fn whole_numbers(t: &str) -> String {
                 _ => false,
             };
         if p.words == 0 || p.value < 10 || after_digit || lone_scale || idiom {
-            i += p.words.max(1);
+            // "14 bin beş yüz": çarpandan sonrası ayrıca okunur.
+            i += if after_digit { 1 } else { p.words.max(1) };
             continue;
         }
         out.push_str(&t[last..words[i].0]);
-        out.push_str(&formatted(p.value));
-        if ORDINALS.contains(&p.suffix.as_str()) {
+        let mut written = formatted(p.value);
+        let (a, b) = words[i + p.words - 1];
+        let same_scale = written
+            .rsplit(' ')
+            .next()
+            .filter(|s| s.starts_with(char::is_alphabetic))
+            .map(|s| lower(&t[a..b], "tr").starts_with(s));
+        if same_scale == Some(false) && !p.suffix.is_empty() {
+            written = grouped(p.value); // "üç milyon iki yüz bine": "3,2 milyon" ek almaz
+        }
+        out.push_str(&written);
+        if same_scale == Some(true) {
+            out.push_str(&p.suffix); // "14 bine"
+        } else if ORDINALS.contains(&p.suffix.as_str()) {
             out.push('.');
         } else if p.suffix.starts_with("lı")
             || p.suffix.starts_with("li")
