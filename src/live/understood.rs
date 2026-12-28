@@ -5,6 +5,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
 
+use super::numex::lower;
 use super::text::Word;
 
 /// Sözcük güvenlerinin ortalaması bundan düşükse metin uydurmadır. Doğru
@@ -22,6 +23,9 @@ const LEAST_WORDS_FOR_COMMON: usize = 6;
 const WINDOW: usize = 30;
 const LEAST_COMMON_IN_WINDOW: f64 = 0.15;
 const CLEARLY_COMMON: f64 = 0.25;
+/// Arapçada belirli ad da ("ال") sayıldığından pay yüksektir: 30 sözcüklük
+/// pencerede en düşük 0,27; Türkçe ve Farsça konuşmada ortalama 0,1.
+const LEAST_COMMON_IN_ARABIC_WINDOW: f64 = 0.2;
 
 static COMMON: LazyLock<HashMap<&'static str, HashSet<&'static str>>> = LazyLock::new(|| {
     include_str!("yaygin_sozcukler.txt")
@@ -52,7 +56,12 @@ pub fn understood(words: &[Word], lang: &str) -> bool {
     };
     let own = letters().filter(|c| in_script(*c, lang)).count();
     let all = letters().count();
-    if (all >= 8 && own * 2 < all) || loops(words) {
+    // Tek satırda üç ayrı yazı: model ne duyduğunu bilmiyor. Latin harfli ad
+    // her dilde olağandır.
+    let strange = letters()
+        .filter(|c| !in_script(*c, lang) && !in_script(*c, "en"))
+        .count();
+    if (all >= 8 && own * 2 < all) || strange >= 2 || loops(words) {
         return false;
     }
     if let Some(mean) = mean_confidence(words) {
@@ -89,9 +98,12 @@ impl Understanding {
         let extra = self.recent.len().saturating_sub(WINDOW.max(known.len()));
         self.recent.drain(..extra);
         let window: Vec<bool> = self.recent.iter().copied().collect();
-        let foreign = window.len() >= WINDOW
-            && share(&window) < LEAST_COMMON_IN_WINDOW
-            && share(&known) < CLEARLY_COMMON;
+        let least = match lang {
+            "ar" => LEAST_COMMON_IN_ARABIC_WINDOW,
+            _ => LEAST_COMMON_IN_WINDOW,
+        };
+        let foreign =
+            window.len() >= WINDOW && share(&window) < least && share(&known) < CLEARLY_COMMON;
         alone && !foreign
     }
 }
@@ -107,14 +119,25 @@ fn mean_confidence(words: &[Word]) -> Option<f64> {
 fn common(words: &[Word], lang: &str) -> Option<Vec<bool>> {
     let common = COMMON.get(lang)?;
     let known = |w: &Word| {
-        w.text
-            .to_lowercase()
+        lower(&w.text, lang)
             .split(|c: char| !c.is_alphabetic())
             .filter(|w| !w.is_empty())
-            .map(|w| common.contains(w))
+            .map(|w| common.contains(w) || (lang == "ar" && arabic_function(w, common)))
             .collect::<Vec<_>>()
     };
     Some(words.iter().flat_map(known).collect())
+}
+
+/// Belirlilik takısı ya da bitişik bağlaç: "الوزير", "وللمدينه", "وفي".
+fn arabic_function(w: &str, common: &HashSet<&str>) -> bool {
+    let rest = w.strip_prefix(['و', 'ف']).unwrap_or(w);
+    let stem = rest.strip_prefix(['ب', 'ك']).unwrap_or(rest);
+    let definite = [stem.strip_prefix("ال"), rest.strip_prefix("لل")];
+    common.contains(rest)
+        || definite
+            .into_iter()
+            .flatten()
+            .any(|s| s.chars().count() >= 2)
 }
 
 fn share(known: &[bool]) -> f64 {
@@ -182,6 +205,16 @@ mod tests {
             .collect();
         assert_eq!(judged, [true, true, true, false, false]);
         assert!(u.judge(&words("We are now back in the main hall.", None), "en"));
+    }
+
+    #[test]
+    fn arabic_is_told_from_other_speech_written_in_its_letters() {
+        let ar = |t: &str| understood(&words(t, None), "ar");
+        assert!(ar("وصل الوزير إلى المدينة في الصباح وتحدث مع الناس."));
+        assert!(ar("قال إنه سيزور فندق هيلتون مع بيتر شميت غدا."));
+        // "Bugün hava çok güzel, yarın yağmur yağacak"
+        assert!(!ar("بوغون هافا تشوك غوزال يارن ياغمور ياغاجاك"));
+        assert!(!ar("وصل الوزير إلى 줄다 المدينة في الصباح."));
     }
 
     #[test]
