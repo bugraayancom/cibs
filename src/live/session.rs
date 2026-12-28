@@ -190,7 +190,10 @@ struct Utterance {
     paused: bool,
     resumed: Option<f64>,
     /// Süren çözüm, bitmeyen satırı duraklamada kapatmak için.
-    cut: bool,
+    /// (yüklemden sonra diye seçildiyse `true`).
+    cut: Option<bool>,
+    /// Yeniden çözülünce yüklemle bitmediği görülen duraklamalar (sn).
+    refused: Vec<f64>,
     /// Parça bitti, son sonuç bekleniyor.
     ending: bool,
     last: Hypothesis,
@@ -535,7 +538,8 @@ impl LiveSession {
             window: 1.0,
             paused: false,
             resumed: None,
-            cut: false,
+            cut: None,
+            refused: Vec::new(),
             ending: false,
             last: Hypothesis::default(),
         });
@@ -615,11 +619,12 @@ impl LiveSession {
             self.decode(u, cut, true);
             return true;
         }
-        if let Some(cut) = self.overdue(secs(u.start), now).map(samples) {
+        if let Some((cut, verb)) = self.overdue(secs(u.start), now, &u.refused) {
+            let cut = samples(cut);
             // Model duraklamada cümleyi bitirmedi, konuşma sürdü: sesi oraya
             // kadar yeniden çöz ve satırı kapat.
             if cut > u.start + samples(1.0) && cut < u.decoded_to {
-                u.cut = true;
+                u.cut = Some(verb);
                 self.decode(u, cut, true);
                 return true;
             }
@@ -728,7 +733,15 @@ impl LiveSession {
                 }
             }
         };
-        if std::mem::take(&mut u.cut) && !hyp.words.is_empty() {
+        if let Some(verb) = u.cut.take().filter(|_| !hyp.words.is_empty()) {
+            // Sözcük zamanları tahmindir: ses oraya kadar çözülünce sonda
+            // yüklem yoksa duraklama cümlenin içindedir.
+            let last = hyp.words.last().map_or("", |w| w.text.as_str());
+            if verb && !(self.predicate())(last, "") {
+                u.refused.push(secs(u.decoded_to));
+                self.utterance = Some(u);
+                return;
+            }
             self.policy.forget_open();
         }
         let trim = self.observe(&hyp, start, HypothesisKind::Window, flush);
@@ -871,22 +884,25 @@ impl LiveSession {
 
     /// Açık satırın, bitirilmesi gecikmiş duraklaması (sn). Sıradaki çözüm
     /// beklenmez: yavaş bilgisayarda çözümler seyrektir.
-    fn overdue(&self, start: f64, now: f64) -> Option<f64> {
+    fn overdue(&self, start: f64, now: f64, refused: &[f64]) -> Option<(f64, bool)> {
         let shortest = self.cfg.policy.predicate_gap;
+        let mut pauses = self.tracker.pauses(start, now, shortest);
+        pauses.retain(|p| !refused.iter().any(|t| (p.0..=p.1).contains(t)));
         let obs = Observation {
             kind: HypothesisKind::Window,
             words: Vec::new(),
             timed: false,
             audio_end: now,
             silence: self.tracker.silence_at(now),
-            pauses: self.tracker.pauses(start, now, shortest),
+            pauses,
             looks_finished: false,
             predicate: self.predicate(),
             verb_final: self.verb_final(),
             unmarked: self.language().as_deref() == Some("ar"),
             flush: false,
         };
-        self.policy.overdue(&obs).map(|(_, p)| (p.0 + p.1) / 2.0)
+        let end = self.policy.overdue(&obs)?;
+        Some(((end.pause.0 + end.pause.1) / 2.0, end.verb))
     }
 
     /// Türkçede yüklem sonda olduğundan cümlenin bittiği son sözcükten

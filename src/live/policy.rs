@@ -132,6 +132,16 @@ pub struct Observation {
     pub flush: bool,
 }
 
+/// Kapanması gecikmiş satırın sonu.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Overdue {
+    /// Ondan önceki sözcük sayısı.
+    pub words: usize,
+    pub pause: (f64, f64),
+    /// Yüklemden sonra diye mi seçildi (yoksa çok beklendiğinden mi)?
+    pub verb: bool,
+}
+
 /// Cümlenin neden kapandığı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CloseReason {
@@ -243,7 +253,7 @@ impl CommitPolicy {
     /// sonu: ondan önceki sözcük sayısı ve duraklama. Önce yüklemden sonraki
     /// ilk duraklama, çok beklenmişse ardından bağlaç gelen yüklemden sonraki,
     /// o da yoksa en uzunu.
-    pub fn overdue(&self, obs: &Observation) -> Option<(usize, (f64, f64))> {
+    pub fn overdue(&self, obs: &Observation) -> Option<Overdue> {
         if obs.flush {
             return None;
         }
@@ -277,7 +287,11 @@ impl CommitPolicy {
                             (k <= n || w.start < p.1 + self.cfg.hold_tail)
                                 && (obs.predicate)(&w.text, next)
                         })
-                        .map(|k| (k, p))
+                        .map(|words| Overdue {
+                            words,
+                            pause: p,
+                            verb: true,
+                        })
                 })
         };
         let sure = after_predicate(self.cfg.predicate_wait, false);
@@ -290,7 +304,11 @@ impl CommitPolicy {
                         && *n < words.len()
                 })
                 .max_by(|a, b| (a.1 .1 - a.1 .0).total_cmp(&(b.1 .1 - b.1 .0)))
-                .map(|(n, p, _)| (n, p))
+                .map(|(words, pause, _)| Overdue {
+                    words,
+                    pause,
+                    verb: false,
+                })
         })
     }
 
@@ -535,7 +553,11 @@ impl CommitPolicy {
             // Pencereli modelde kesim yerini oturum, sesi duraklamaya kadar
             // yeniden çözerek bulur; akan modelin metni geri alınamaz.
             if obs.kind == HypothesisKind::Append {
-                if let Some((n, _)) = self.overdue(obs).filter(|(n, _)| *n <= self.open.len()) {
+                if let Some(n) = self
+                    .overdue(obs)
+                    .map(|o| o.words)
+                    .filter(|n| *n <= self.open.len())
+                {
                     decision.closed.push(self.take(n, CloseReason::Pause));
                     continue;
                 }

@@ -141,6 +141,11 @@ pub fn is_predicate(word: &str) -> bool {
     }
     w.chars().count() > 3
         && !matches!(w, "şimdi" | "kendi" | "yedi" | "altı")
+        // Süre: "iki yıldır", "aylardır", "uzun süredir".
+        && !re!(
+            r"^(?:(?:yüz)?yıl|ay|gün|hafta|saat|zaman|süre|dakika|saniye)(?:l[ae]r)?[dt][ıiuü]r$"
+        )
+        .is_match(w)
         // Geçmiş zamanda "t" yalnız sert ünsüzden sonra gelir: "arttı", ama "saati".
         && re!(
             r"(?:(?:[^fstkçşhpt]d|[fstkçşhp]t)[ıiuü](?:l[ae]r)?|[dt][ıiuü]r(?:l[ae]r)?|yor(?:um|sun|uz|sunuz|lar)?|[ae]c[ae](?:k(?:l[ae]r|s[ıi]n(?:[ıi]z)?)?|ğ[ıi][mz])|m[ıiuü]ş(?:l[ae]r)?|m[ae]l[ıi](?:y[ıi][mz])?)$"
@@ -476,7 +481,18 @@ mod tests {
             assert!(super::is_predicate(w), "{w}");
         }
         for w in [
-            "kadar", "kadın", "artık", "saati", "diğer", "kararlar", "kendi", "adım", "şirketi",
+            "yıldır",
+            "aylardır",
+            "süredir",
+            "kadar",
+            "kadın",
+            "artık",
+            "saati",
+            "diğer",
+            "kararlar",
+            "kendi",
+            "adım",
+            "şirketi",
         ] {
             assert!(!super::is_predicate(w), "{w}");
         }

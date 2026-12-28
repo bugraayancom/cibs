@@ -435,3 +435,41 @@ fn noise_after_a_closed_sentence_is_not_decoded() {
         );
     }
 }
+
+/// Duraklama yüklemden iki sözcük önceyse cümle orada bölünmez: ses oraya
+/// kadar yeniden çözülünce sonda yüklem görülmez.
+#[test]
+fn a_pause_inside_the_sentence_does_not_split_it() {
+    let at = |text: &str, from: f64, step: f64| -> Vec<Word> {
+        text.split(' ')
+            .enumerate()
+            .map(|(i, w)| {
+                let start = from + step * i as f64;
+                Word::new(w, start, start + step * 0.9)
+            })
+            .collect()
+    };
+    let mut words = at("bu dil öteki dillere nazaran", 1.0, 0.4);
+    words.extend(at("daha kolaydır fakat herkes onu", 3.3, 0.15));
+    words.extend(at(
+        "böyle hızlı öğrenemez çünkü sözcükleri çok uzun olur",
+        4.05,
+        0.5,
+    ));
+    let speech = vec![(1.0, 3.0), (3.3, 8.0)];
+    let events = run_with(
+        HypothesisKind::Window,
+        speech,
+        &["en"],
+        words,
+        None,
+        SessionConfig::default(),
+    );
+    let lines = finals(&events);
+    assert!(!lines.is_empty());
+    assert!(
+        lines.iter().all(|e| !e.src.ends_with("nazaran")),
+        "{:?}",
+        lines.iter().map(|e| &e.src).collect::<Vec<_>>()
+    );
+}
