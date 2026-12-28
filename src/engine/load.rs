@@ -9,7 +9,10 @@ use super::checked::CheckedTranslator;
 use super::TextTranslator;
 use crate::error::{Error, Result};
 use crate::glossary::Glossary;
+use crate::live::ear::SecondEar;
 use crate::live::lanes::{AsrLane, AsrRouter, MtLane};
+#[cfg(feature = "cpu")]
+use crate::live::secondpass::WordList;
 use crate::live::session::Engines;
 use crate::live::vad::{EnergyVad, Vad};
 
@@ -17,7 +20,8 @@ use crate::live::vad::{EnergyVad, Vad};
 ///
 /// `--models` verilirse şu düzen aranır: `tanima/*.gguf`, `vad/*.gguf`,
 /// `ceviri/<kaynak>-<hedef>/` (Firefox), `ceviri-kesin/<ad>/` (OPUS-MT),
-/// `sozluk.tsv`, `adlar.txt` (her satırda bir ad). Tek tek verilen
+/// `ikinci/` (biten Türkçe cümleyi yeniden dinleyen model: `tr_*.gguf` ve
+/// `sozcukler.txt`), `sozluk.tsv`, `adlar.txt` (her satırda bir ad). Tek tek verilen
 /// yollar bunların önüne geçer; model değiştirmek dosya değiştirmektir.
 ///
 /// Tanıma klasöründeki dosya adı dilleri söyler: `tr_kulak.gguf` yalnız
@@ -55,6 +59,10 @@ pub struct EngineArgs {
     #[arg(long)]
     pub glossary: Option<PathBuf>,
 
+    /// Biten Türkçe cümleleri ikinci modelle yeniden dinleme.
+    #[arg(long)]
+    pub no_second_pass: bool,
+
     /// Kullanılacak toplam işlemci çekirdeği; 0 = kendisi seçsin.
     #[arg(long, default_value_t = 0)]
     pub threads: usize,
@@ -75,12 +83,16 @@ impl EngineArgs {
         ggufs(&self.in_models(sub)?).into_iter().next()
     }
 
-    /// `(tanıma, çeviri)` iş parçacığı sayıları.
-    fn split_threads(&self) -> (usize, usize) {
-        let total = match self.threads {
+    fn total_threads(&self) -> usize {
+        match self.threads {
             0 => std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 8)),
             n => n,
-        };
+        }
+    }
+
+    /// `(tanıma, çeviri)` iş parçacığı sayıları.
+    fn split_threads(&self) -> (usize, usize) {
+        let total = self.total_threads();
         // Asıl yük tanımadır; çeviri kısa sürer, çekirdekleri onunla paylaşır.
         // Dörtten çok iş parçacığı tanımayı artık hızlandırmıyor.
         let recognition = if total <= 2 {
@@ -115,6 +127,7 @@ impl EngineArgs {
                 asr: AsrRouter::default(),
                 mt,
                 draft_mt: None,
+                second: None,
                 vad: Arc::new(|| Box::new(EnergyVad::default())),
                 glossary: Arc::new(self.load_glossary()?),
             });
@@ -159,9 +172,40 @@ impl EngineArgs {
             asr,
             mt,
             draft_mt,
+            second: self.second_ear(),
             vad: self.vad_factory()?,
             glossary: Arc::new(self.load_glossary()?),
         })
+    }
+
+    /// Biten Türkçe cümleleri yeniden dinleyen model, klasörü varsa.
+    #[cfg(feature = "cpu")]
+    fn second_ear(&self) -> Option<SecondEar> {
+        let dir = self.in_models("ikinci").filter(|_| !self.no_second_pass)?;
+        let model = ggufs(&dir)
+            .into_iter()
+            .find(|f| file_languages(f).iter().any(|l| l == "tr"));
+        let words = std::fs::read_to_string(dir.join("sozcukler.txt"));
+        let (Some(model), Ok(words)) = (model, words) else {
+            tracing::warn!(dir = %dir.display(), "ikinci dinleyiş kapalı: tr_*.gguf ya da sozcukler.txt eksik");
+            return None;
+        };
+        // Yarısı: canlı tanıma ve çeviriye yer kalsın.
+        let threads = (self.total_threads() / 2).clamp(1, 4);
+        Some(SecondEar::spawn(
+            WordList::parse(&words),
+            move || {
+                Ok(Box::new(super::ggml_asr::GgmlRecognizer::load(
+                    &model, threads, None,
+                )?))
+            },
+            crate::live::ear::free_memory,
+        ))
+    }
+
+    #[cfg(not(feature = "cpu"))]
+    fn second_ear(&self) -> Option<SecondEar> {
+        None
     }
 
     fn translation_dir(&self) -> Option<PathBuf> {

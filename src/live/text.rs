@@ -6,6 +6,8 @@ pub struct Word {
     pub text: String,
     pub start: f64,
     pub end: f64,
+    /// Modelin güveni: sözcüğün en düşük olasılıklı parçası (0-1).
+    pub confidence: Option<f64>,
 }
 
 impl Word {
@@ -14,7 +16,13 @@ impl Word {
             text: text.into(),
             start,
             end,
+            confidence: None,
         }
+    }
+
+    pub fn with_confidence(mut self, p: Option<f64>) -> Self {
+        self.confidence = p;
+        self
     }
 
     pub fn mid(&self) -> f64 {

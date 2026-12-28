@@ -120,6 +120,7 @@ pub enum CloseReason {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sentence {
     pub text: String,
+    pub words: Vec<Word>,
     pub start: f64,
     pub end: f64,
     pub reason: CloseReason,
@@ -190,6 +191,11 @@ impl CommitPolicy {
     /// Açık cümlenin yerleşmiş son sözcüğü.
     pub fn last_open_word(&self) -> Option<&str> {
         self.open.last().map(|w| w.text.as_str())
+    }
+
+    /// Açık cümlenin bütün sözcükleri.
+    pub fn open_words(&self) -> Vec<Word> {
+        [self.open.as_slice(), &self.previous_tail].concat()
     }
 
     /// Kapanmayı bekleyen sözcük var mı?
@@ -491,6 +497,7 @@ impl CommitPolicy {
             text: join_words(words.iter().map(|w| w.text.as_str())),
             start: words[0].start,
             end: words[words.len() - 1].end,
+            words: words.clone(),
             reason,
         };
         for b in &mut self.breaks {

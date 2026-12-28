@@ -287,6 +287,7 @@ mod tests {
             asr: AsrRouter::single(AsrLane::spawn(Box::new(ShortWinded))),
             mt: None,
             draft_mt: None,
+            second: None,
             vad: std::sync::Arc::new(|| Box::<crate::live::vad::EnergyVad>::default()),
             glossary: Default::default(),
         };

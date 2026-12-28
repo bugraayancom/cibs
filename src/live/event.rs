@@ -10,8 +10,24 @@ use serde::{Deserialize, Serialize};
 pub enum EventKind {
     /// Taslak: sonradan değişebilir.
     Partial,
-    /// Kesin: bir daha değişmez.
+    /// Kesin: bir daha değişmez. Tek istisna, cümlenin en çok bir kez gelen
+    /// `corrected` olayıdır.
     Final,
+}
+
+/// Biten cümlenin ikinci dinleyişi ne oldu?
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SecondPass {
+    /// Sırada; metin değişirse `corrected` olayı gelir.
+    Waiting,
+    /// Canlı model yalnız bilinen sözcükler yazdı.
+    NotNeeded,
+    /// Bilgisayar canlı işe ancak yetişiyor.
+    Busy,
+    /// Boş bellek az.
+    NoMemory,
+    Failed,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -38,4 +54,16 @@ pub struct LiveEvent {
     /// Sayıları kaynakla tutmayan (eksik ya da fazla) hedef diller.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub check: Vec<String>,
+    /// Metin seçilen dilde anlaşılamadı (başka dil, gürültü): çevrilmez.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unsure: bool,
+    /// Daha önce kesin gösterilen satır, ikinci dinleyişle düzeltildi.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub corrected: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_pass: Option<SecondPass>,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }

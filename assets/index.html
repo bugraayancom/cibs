@@ -54,6 +54,7 @@
          border: 1px dashed var(--gray); border-radius: 4px; padding: 0 .3rem;
          margin-inline-end: .5rem; }
   .draft .src .tail { opacity: .6; }
+  .fixed { color: var(--gray); font-size: .8rem; }
   .check { color: var(--red); font-size: .85rem; font-weight: 600; }
   .empty { color: var(--gray); }
   body.listener .tr { font-size: 1.8rem; }
@@ -139,6 +140,8 @@ function render(seg, e) {
   if (final) {
     row.final = true;
     if (translated) { row.done = true; row.tr = e.tr; row.check = e.check || []; }
+    if (e.unsure) { row.done = true; row.unsure = true; row.tr = {}; }
+    if (e.corrected) row.corrected = true;
   }
   row.src = e.src; row.stable = e.stable; row.lang = e.lang;
   draw(row);
@@ -172,6 +175,15 @@ function draw(row) {
       c.className = 'check'; c.textContent = 'Sayıyı kaynak metinden denetleyin.';
       row.el.append(c);
     }
+  }
+  if (row.unsure) {
+    const c = document.createElement('p');
+    c.className = 'check'; c.textContent = 'Seçilen dilde anlaşılamadı, çevrilmedi.';
+    row.el.append(c);
+  } else if (row.corrected) {
+    const c = document.createElement('p');
+    c.className = 'fixed'; c.textContent = 'düzeltildi';
+    row.el.append(c);
   }
   const same = listener && $('listenLang').value === row.lang;
   const src = document.createElement('p');

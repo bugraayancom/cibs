@@ -4,10 +4,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use qwen3_asr::engine::scripted::{EchoTranslator, ScriptedRecognizer};
+use qwen3_asr::engine::{AsrContext, Hypothesis, Recognizer};
 use qwen3_asr::live::clock::Clock;
-use qwen3_asr::live::event::{EventKind, LiveEvent};
+use qwen3_asr::live::ear::SecondEar;
+use qwen3_asr::live::event::{EventKind, LiveEvent, SecondPass};
 use qwen3_asr::live::lanes::{AsrLane, AsrRouter, MtLane};
 use qwen3_asr::live::policy::HypothesisKind;
+use qwen3_asr::live::secondpass::WordList;
 use qwen3_asr::live::session::{run_file, Engines, SessionConfig};
 use qwen3_asr::live::text::Word;
 use qwen3_asr::live::vad::Vad;
@@ -56,8 +59,26 @@ fn script() -> Vec<Word> {
 }
 
 fn run(kind: HypothesisKind, speech: Vec<(f64, f64)>, targets: &[&str]) -> Vec<LiveEvent> {
+    run_with(
+        kind,
+        speech,
+        targets,
+        script(),
+        None,
+        SessionConfig::default(),
+    )
+}
+
+fn run_with(
+    kind: HypothesisKind,
+    speech: Vec<(f64, f64)>,
+    targets: &[&str],
+    words: Vec<Word>,
+    second: Option<SecondEar>,
+    cfg: SessionConfig,
+) -> Vec<LiveEvent> {
     let recognizer = ScriptedRecognizer {
-        words: script(),
+        words,
         kind,
         // Akış parçaları, konuşmadan 0,4 sn önce başlar (kare sınırına yuvarlı).
         stream_starts: vec![0.5, 8.5],
@@ -73,6 +94,7 @@ fn run(kind: HypothesisKind, speech: Vec<(f64, f64)>, targets: &[&str]) -> Vec<L
             .unwrap(),
         ),
         draft_mt: None,
+        second,
         vad: Arc::new(move || {
             Box::new(FixedVad {
                 speech: speech.clone(),
@@ -87,7 +109,7 @@ fn run(kind: HypothesisKind, speech: Vec<(f64, f64)>, targets: &[&str]) -> Vec<L
     let cfg = SessionConfig {
         language: Some("tr".into()),
         targets: targets.iter().map(|s| s.to_string()).collect(),
-        ..SessionConfig::default()
+        ..cfg
     };
     let mut events = Vec::new();
     run_file(&engines, cfg, Clock::simulated(), &pcm, |e| {
@@ -174,4 +196,136 @@ fn transcription_only_without_targets() {
         events.iter().filter(|e| e.kind == EventKind::Final).count(),
         3
     );
+}
+
+/// Her cümlede aynı sözcükleri duyan ikinci model.
+struct Hears(&'static str);
+
+impl Recognizer for Hears {
+    fn name(&self) -> String {
+        "ikinci".into()
+    }
+    fn transcribe(
+        &mut self,
+        _: &[f32],
+        _: Option<&str>,
+        _: &AsrContext,
+    ) -> qwen3_asr::Result<Hypothesis> {
+        let word = |w| Word::new(w, 0.0, 0.0).with_confidence(Some(0.9));
+        Ok(Hypothesis {
+            words: self.0.split(' ').map(word).collect(),
+            ..Hypothesis::default()
+        })
+    }
+}
+
+fn unsure_script(p: f64) -> Vec<Word> {
+    let set = |w: Word| {
+        let p = if w.text.starts_with("Ankara") {
+            p
+        } else {
+            0.95
+        };
+        w.with_confidence(Some(p))
+    };
+    script().into_iter().map(set).collect()
+}
+
+fn ear(hears: &'static str, free: u64) -> Option<SecondEar> {
+    let known = "sayın\nbakan\nbugün\ngitmedi\nyarın\ngidecek\nteşekkür\nederim";
+    Some(SecondEar::spawn(
+        WordList::parse(known),
+        move || Ok(Box::new(Hears(hears))),
+        move || Some(free << 30),
+    ))
+}
+
+fn of_first(events: &[LiveEvent]) -> Vec<&LiveEvent> {
+    let first = |e: &&LiveEvent| e.kind == EventKind::Final && e.seg == 0;
+    events.iter().filter(first).collect()
+}
+
+#[test]
+fn second_pass_replaces_a_shown_line_once() {
+    let second = ear("Sayın Bakan bugün Angara'ya gitmedi.", 8);
+    let go = |second, targets: &[&str]| {
+        run_with(
+            HypothesisKind::Window,
+            SPEECH.to_vec(),
+            targets,
+            unsure_script(0.6),
+            second,
+            SessionConfig::default(),
+        )
+    };
+    let events = go(second, &["en", "ar"]);
+    let first = of_first(&events);
+    let (last, shown) = first.split_last().unwrap();
+    assert!(shown
+        .iter()
+        .all(|e| !e.corrected && e.src.contains("Ankara'ya")));
+    assert!(shown.iter().any(|e| e.tr.len() == 2));
+    assert!(last.corrected);
+    assert_eq!(last.src, "Sayın Bakan bugün Angara'ya gitmedi.");
+    assert_eq!(last.tr["en"], "[en] Sayın Bakan bugün Angara'ya gitmedi.");
+    assert_eq!(last.tr.len(), 2);
+    assert_eq!(events.iter().filter(|e| e.corrected).count(), 1);
+    // Bilinen sözcüklerden oluşan cümle yeniden dinlenmez.
+    assert!(events
+        .iter()
+        .any(|e| e.seg == 1 && e.second_pass == Some(SecondPass::NotNeeded)));
+    // Aynı şeyi duyarsa satır değişmez.
+    let events = go(ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8), &["en"]);
+    assert!(events.iter().all(|e| !e.corrected));
+}
+
+#[test]
+fn second_pass_gives_way_on_a_weak_computer_and_says_so() {
+    let go = |free, cfg| {
+        run_with(
+            HypothesisKind::Window,
+            SPEECH.to_vec(),
+            &["en"],
+            unsure_script(0.6),
+            ear("Sayın Bakan bugün Angara'ya gitmedi.", free),
+            cfg,
+        )
+    };
+    for (free, share, why) in [
+        (3, 0.5, SecondPass::NoMemory),
+        // Hiçbir yük "az" sayılmazsa canlı iş hep geride demektir.
+        (8, -1.0, SecondPass::Busy),
+    ] {
+        let events = go(
+            free,
+            SessionConfig {
+                busy_share: share,
+                ..SessionConfig::default()
+            },
+        );
+        assert!(events.iter().all(|e| !e.corrected));
+        let last = *of_first(&events).last().unwrap();
+        assert_eq!(last.second_pass, Some(why));
+        assert_eq!(last.src, "Sayın Bakan bugün Ankara'ya gitmedi.");
+        assert!(last.tr.contains_key("en"));
+    }
+}
+
+#[test]
+fn speech_that_was_not_understood_is_marked_and_not_translated() {
+    let words = script()
+        .into_iter()
+        .map(|w| w.with_confidence(Some(0.6)))
+        .collect();
+    let events = run_with(
+        HypothesisKind::Window,
+        SPEECH.to_vec(),
+        &["en"],
+        words,
+        None,
+        SessionConfig::default(),
+    );
+    let first = of_first(&events);
+    assert!(!first.is_empty());
+    assert!(first.iter().all(|e| e.unsure && e.tr.is_empty()));
 }

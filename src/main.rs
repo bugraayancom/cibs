@@ -236,9 +236,13 @@ fn print_event(e: &LiveEvent) {
             };
             write!(out, "\r\x1b[2K\x1b[2m{tail}\x1b[0m")
         }
+        EventKind::Final if e.unsure => {
+            writeln!(out, "\r\x1b[2K{}  [anlaşılamadı, çevrilmedi]", e.src)
+        }
         EventKind::Final if e.tr.is_empty() => writeln!(out, "\r\x1b[2K{}", e.src),
         EventKind::Final => {
-            let mut r = write!(out, "\r\x1b[2K");
+            let fixed = if e.corrected { "[düzeltildi] " } else { "" };
+            let mut r = write!(out, "\r\x1b[2K{fixed}");
             for (lang, text) in &e.tr {
                 let mark = if e.check.contains(lang) {
                     "  [sayıyı denetleyin]"

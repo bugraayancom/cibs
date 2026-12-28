@@ -105,6 +105,17 @@ impl GgmlRecognizer {
     }
 }
 
+/// Sözcüğün en az olası parçasının olasılığı; model vermiyorsa yok.
+fn confidence(t: &Transcript, first: i32, n: i32) -> Option<f64> {
+    let first = usize::try_from(first).ok()?;
+    let tokens = t.tokens.get(first..first + usize::try_from(n).ok()?)?;
+    let least = tokens.iter().map(|t| t.p as f64).min_by(f64::total_cmp)?;
+    // Binde birden ince farklar ölçüm değil.
+    (0.0..=1.0)
+        .contains(&least)
+        .then(|| (least * 1000.0).round() / 1000.0)
+}
+
 /// Modelin zamanlı sözcüklerini, yoksa bölüt ya da pencere içinde dağıtılmış
 /// tahmini zamanları verir.
 fn hypothesis(t: &Transcript, language: Option<&str>, audio_secs: f64, covered: f64) -> Hypothesis {
@@ -114,7 +125,12 @@ fn hypothesis(t: &Transcript, language: Option<&str>, audio_secs: f64, covered: 
         t.words
             .iter()
             // Boşluksuz yazılarda bir "sözcük" birçok harf olabilir.
-            .flat_map(|w| estimate_word_times(&split_words(&w.text), ms(w.t0_ms), ms(w.t1_ms)))
+            .flat_map(|w| {
+                let p = confidence(t, w.first_token, w.n_tokens);
+                estimate_word_times(&split_words(&w.text), ms(w.t0_ms), ms(w.t1_ms))
+                    .into_iter()
+                    .map(move |x| x.with_confidence(p))
+            })
             .collect()
     } else if !t.segments.is_empty() && t.timestamp_kind == TimestampKind::Segment {
         t.segments

@@ -288,6 +288,8 @@ pub struct MtJob {
     pub source: String,
     pub target: String,
     pub context: MtContext,
+    /// Düzeltme çevirisi: şerit boş kalınca yapılır.
+    pub late: bool,
     /// Aynı anahtarlı bekleyen taslak, yenisi gelince düşer.
     pub owner: u64,
     pub reply: Box<dyn FnOnce(Result<String>) + Send>,
@@ -297,6 +299,7 @@ pub struct MtJob {
 struct MtQueue {
     finals: VecDeque<MtJob>,
     drafts: VecDeque<MtJob>,
+    late: VecDeque<MtJob>,
     running_draft: Option<Cancel>,
     closed: bool,
 }
@@ -380,6 +383,9 @@ impl MtLane {
                                 q.running_draft = Some(cancel.clone());
                                 break (job, cancel);
                             }
+                            if let Some(job) = q.late.pop_front() {
+                                break (job, Cancel::default());
+                            }
                             if q.closed {
                                 return;
                             }
@@ -427,6 +433,8 @@ impl MtLane {
                 }
                 keep.push_back(job);
                 q.drafts = keep;
+            } else if job.late {
+                q.late.push_back(job);
             } else {
                 if let Some(c) = &q.running_draft {
                     c.cancel();
@@ -453,6 +461,7 @@ impl MtLane {
             source: source.to_string(),
             target: target.to_string(),
             context,
+            late: false,
             owner: 0,
             reply: Box::new(move |r| {
                 let _ = tx.send(r);
@@ -480,6 +489,7 @@ mod tests {
                 draft,
                 ..Default::default()
             },
+            late: false,
             owner: 1,
             reply: Box::new(move |r| {
                 let _ = tx.send(match r {

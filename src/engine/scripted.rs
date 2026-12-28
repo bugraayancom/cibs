@@ -38,7 +38,10 @@ impl Recognizer for ScriptedRecognizer {
                 .words
                 .iter()
                 .filter(|w| w.start >= start - 0.01 && w.end <= start + len)
-                .map(|w| Word::new(w.text.clone(), w.start - start, w.end - start))
+                .map(|w| {
+                    Word::new(w.text.clone(), w.start - start, w.end - start)
+                        .with_confidence(w.confidence)
+                })
                 .collect(),
             timed: true,
             language: language.map(str::to_string),
@@ -61,7 +64,10 @@ impl Recognizer for ScriptedRecognizer {
                 .words
                 .iter()
                 .filter(|w| w.start >= start && w.end <= start + len)
-                .map(|w| Word::new(w.text.clone(), w.start - start, w.end - start))
+                .map(|w| {
+                    Word::new(w.text.clone(), w.start - start, w.end - start)
+                        .with_confidence(w.confidence)
+                })
                 .collect();
             io.emit(Hypothesis {
                 words,

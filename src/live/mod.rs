@@ -7,6 +7,9 @@
 //! * [`numex`]   — metindeki sayıları okuma, kaynakla çeviriyi karşılaştırma
 //! * [`turkish`] — yazıyla sayılar ve Türkçe tanıma çıktısının onarımı
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
+//! * [`secondpass`] — biten Türkçe cümlenin ikinci dinleyişle düzeltilmesi
+//! * [`ear`]     — ikinci dinleyişin iş parçacığı, bellek ve yük sınırı
+//! * [`understood`] — metin seçilen dilde mi, yoksa uydurma mı
 //! * [`draft`]   — taslak çevirinin ne zaman yenileneceği
 //! * [`event`]   — ekrana, dosyaya ve sınava giden olaylar
 //! * [`clock`]   — gerçek saat ve boş beklemeyi atlayan benzetim saati
@@ -14,12 +17,15 @@
 
 pub mod clock;
 pub mod draft;
+pub mod ear;
 pub mod event;
 pub mod lanes;
 pub mod names;
 pub mod numex;
 pub mod policy;
+pub mod secondpass;
 pub mod session;
 pub mod text;
 pub mod turkish;
+pub mod understood;
 pub mod vad;

@@ -84,10 +84,24 @@ impl Mismatch {
     }
 }
 
+/// Her dilde sorulan büyük sayı.
+const LARGE: f64 = 1000.0;
+
 /// Sayı sözcükleri ölçülmüş diller. Öbürlerinde yanlış alarm çoktur (%7-22):
 /// orada karşılaştırma yalnız yeniden denemeyi başlatır, uyarı göstermez.
 pub fn can_warn(lang: &str) -> bool {
     matches!(lang, "tr" | "en" | "ar" | "ru" | "de")
+}
+
+/// Çeviri, sayıları denetlensin diye işaretlenmeli mi? Sayı sözcükleri
+/// ölçülmemiş dillerde yalnız büyük sayılara bakılır.
+pub fn suspicious(source: &str, sl: &str, translation: &str, tl: &str) -> bool {
+    let m = compare(source, sl, translation, tl);
+    let all = can_warn(sl) && can_warn(tl);
+    m.missing
+        .iter()
+        .chain(&m.invented)
+        .any(|v| all || *v >= LARGE)
 }
 
 /// Yalnız rakamla yazılan ya da 10 ve üstü değerleri karşılaştırır.
@@ -202,7 +216,7 @@ fn tokens(t: &str) -> Vec<(usize, usize)> {
             // Binlik öbekler: ayraç + tam üç rakam.
             while matches!(
                 at(i),
-                Some('.' | ',' | ':' | '٫' | '٬' | '\u{a0}' | '\u{202f}' | ' ' | '\'')
+                Some('.' | ',' | ':' | '٫' | '٬' | '\u{a0}' | '\u{2009}' | '\u{202f}' | ' ' | '\'')
             ) && (1..=3).all(|k| digit(i + k))
                 && !digit(i + 4)
             {
@@ -281,6 +295,9 @@ pub(super) fn turkish_unit(base: &str) -> Option<TurkishUnit> {
         .map(|v| TurkishUnit::Number(*v))
         .or_else(|| lex.scales.get(base).map(|v| TurkishUnit::Scale(*v)))
 }
+
+/// Başı sayı köküne benzeyen sözcük aileleri: "bir binicinin" 1000 değildir.
+pub(super) const NOT_NUMBERS: &[&str] = &["bina", "binici", "yüzyıl", "yüzey", "yüzme", "yüzücü"];
 
 /// Sayı kökü gibi başlayıp sayı olmayan yaygın Türkçe sözcükler.
 pub(super) const TURKISH_STOP: &[&str] = &[
@@ -466,6 +483,19 @@ impl Run {
     }
 }
 
+/// Çarpandan önce yazıyla söylenen küçük sayı ("deux millions").
+fn few(word: &str, lang: &str) -> Option<f64> {
+    let words = match lang {
+        "fr" => "deux trois quatre cinq six sept huit neuf dix",
+        "es" => "dos tres cuatro cinco seis siete ocho nueve diez",
+        "it" => "due tre quattro cinque sei sette otto nove dieci",
+        "pt" => "dois três quatro cinco seis sete oito nove dez",
+        _ => return None,
+    };
+    let at = words.split(' ').position(|w| w == word)?;
+    Some(at as f64 + 2.0)
+}
+
 fn state(out: &mut Numbers, value: f64) {
     out.stated.push(Value { value, soft: false });
     out.may(value);
@@ -571,6 +601,7 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
     let mut run = Run::default();
     let mut previous_end = None;
     let mut i = 0;
+    let mut word_before = "";
     while i < toks.len() {
         let (a, b) = toks[i];
         let w = &t[a..b];
@@ -585,6 +616,7 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
         }
         previous_end = Some(b);
         i += 1;
+        let previous = std::mem::replace(&mut word_before, w);
 
         if lang == "tr" {
             if let Some((_, v)) = TURKISH_PLURALS.iter().find(|(p, _)| *p == w) {
@@ -645,7 +677,9 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
             ordinal = Some(*v);
         } else if lang == "tr" {
             let inside = run.open() && run.from == Some(From::Words) && gap == " ";
-            let base = if inside {
+            let base = if NOT_NUMBERS.iter().any(|n| w.starts_with(n)) {
+                None
+            } else if inside {
                 loose_turkish(w)
             } else if TURKISH_STOP.contains(&w) {
                 None
@@ -688,10 +722,15 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
         if let Some(s) = scale {
             if european && !run.open() && (w.ends_with('s') || w.ends_with("en")) {
                 out.may(s); // "millions of"
+                            // "deux millions": yazıyla sayılarını bilmediğimiz diller.
+                if let Some(n) = few(previous, lang) {
+                    out.may(n * s);
+                }
                 continue;
             }
             // "bin" gibi tek başına çarpanın ardından yüzler gelebilir.
             let leads = matches!(lang, "tr" | "fa")
+                || matches!(w, "mille" | "mil")
                 || (lang == "ar" && s == 1e3 && word(i).is_some_and(|n| n.starts_with('و')));
             if !run.open() && !leads {
                 out.may(s);
@@ -888,6 +927,65 @@ mod tests {
         assert!(!ok("2019 yılında", "tr", "in that year", "en"));
         assert!(!ok("o yıl", "tr", "in 2019", "en"));
         assert!(!ok("1755'te", "tr", "in 1750 five", "en"));
+    }
+
+    #[test]
+    fn large_numbers_are_checked_in_every_language() {
+        let asks = suspicious;
+        let en = "Last year 132,000 people left.";
+        assert!(!asks(
+            en,
+            "en",
+            "Letztes Jahr gingen 132.000 Menschen.",
+            "de"
+        ));
+        assert!(asks(en, "en", "Letztes Jahr gingen 13.200 Menschen.", "de"));
+        assert!(!asks(
+            en,
+            "en",
+            "L'an dernier, 132\u{2009}000 personnes.",
+            "fr"
+        ));
+        assert!(!asks(
+            en,
+            "en",
+            "L'an dernier, 132\u{202f}000 personnes.",
+            "fr"
+        ));
+        assert!(asks(en, "en", "L'an dernier, 32 000 personnes.", "fr"));
+        assert!(asks(en, "en", "L'an dernier, des gens sont partis.", "fr"));
+        let tr = "İki milyon kişi geldi.";
+        assert!(!asks(
+            tr,
+            "tr",
+            "Deux millions de personnes sont venues.",
+            "fr"
+        ));
+        assert!(asks(
+            tr,
+            "tr",
+            "Trois millions de personnes sont venues.",
+            "fr"
+        ));
+        assert!(!asks("Bin yıl önce.", "tr", "Mille anni fa.", "it"));
+        // Küçük sayılar bu dillerde yazıyla çıkabilir; sorulmaz.
+        assert!(!asks(
+            "15 kişi geldi.",
+            "tr",
+            "Quinze personnes sont venues.",
+            "fr"
+        ));
+    }
+
+    #[test]
+    fn words_that_only_begin_like_a_number_are_not_numbers() {
+        assert!(stated("Düşen bir binicinin atı.", "tr")
+            .iter()
+            .all(|v| *v < 10.0));
+        assert!(stated("Eski bir binanın çatısı.", "tr")
+            .iter()
+            .all(|v| *v < 10.0));
+        assert_eq!(stated("Yirmi binanın çatısı.", "tr"), [20.0]);
     }
 
     #[test]

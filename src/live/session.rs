@@ -9,11 +9,14 @@ use std::time::{Duration, Instant};
 
 use super::clock::Clock;
 use super::draft::{DraftConfig, DraftGate};
-use super::event::{EventKind, LiveEvent};
+use super::ear::SecondEar;
+use super::event::{EventKind, LiveEvent, SecondPass};
 use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
 use super::numex;
-use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig};
+use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
+use super::secondpass::{self, NameList};
 use super::text::Word;
+use super::understood::understood;
 use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
 use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, Hypothesis, MtContext};
@@ -28,6 +31,8 @@ pub struct Engines {
     pub mt: Option<MtLane>,
     /// Taslaklar için ayrı, hızlı çevirmen; yoksa `mt` ikisini de yapar.
     pub draft_mt: Option<MtLane>,
+    /// Biten Türkçe cümleleri yeniden dinleyen model.
+    pub second: Option<SecondEar>,
     pub vad: Arc<dyn Fn() -> Box<dyn Vad> + Send + Sync>,
     pub glossary: Arc<Glossary>,
 }
@@ -38,6 +43,9 @@ impl Engines {
     pub fn warm_up(&self, language: Option<&str>, targets: &[String]) {
         if self.asr.supports(language) {
             let _ = self.asr.lane(language);
+        }
+        if let (Some("tr"), Some(ear)) = (language, &self.second) {
+            ear.warm_up();
         }
         let Some(source) = language else { return };
         for target in targets.iter().filter(|t| *t != source) {
@@ -71,6 +79,12 @@ pub struct SessionConfig {
     /// Ara çözümler ne kadar pahalı olursa olsun en geç bu kadar sesten sonra
     /// yenilenir (sn).
     pub longest_step: f64,
+    /// Canlı tanıma, geçen sürenin bundan çoğunu alıyorsa ikinci dinleyişe
+    /// yer yoktur.
+    pub busy_share: f64,
+    /// İkinci dinleyiş, cümle bittikten bu kadar sonra hâlâ başlayamadıysa
+    /// atlanır (sn).
+    pub second_wait: f64,
     /// Konuşma başlangıcından önce alınan pay (sn).
     pub preroll: f64,
 }
@@ -88,9 +102,20 @@ impl Default for SessionConfig {
             step: 0.6,
             decode_share: 0.45,
             longest_step: 4.0,
+            busy_share: 0.5,
+            second_wait: 5.0,
             preroll: 0.4,
         }
     }
+}
+
+/// Çeviri isteğinin türü.
+#[derive(Clone, Copy, PartialEq)]
+enum MtKind {
+    Draft,
+    Final,
+    /// İkinci dinleyişle değişen satır.
+    Correction,
 }
 
 /// Oturuma gelen her şey tek kanaldan geçer.
@@ -124,6 +149,17 @@ pub enum Msg {
         draft: bool,
         result: Result<String>,
     },
+    #[doc(hidden)]
+    Reheard {
+        seg: usize,
+        result: std::result::Result<Vec<Word>, SecondPass>,
+    },
+    #[doc(hidden)]
+    Retranslated {
+        seg: usize,
+        target: String,
+        result: Result<String>,
+    },
 }
 
 /// Süren konuşma parçası (iki uzun sessizlik arası).
@@ -139,6 +175,8 @@ struct Utterance {
     /// Pencereli model: süren çözüm var mı, son çözümün kapsadığı örnek.
     decoding: bool,
     decoded_to: usize,
+    /// Son çözümün getirdiği yeni ses (sn).
+    fresh: f64,
     /// Son çözümden sonra kurala bildirilen sessizlik (sn).
     pause_told: f64,
     /// Süren çözümün başladığı an; son çözümün süresi ve penceresi (sn).
@@ -160,6 +198,23 @@ struct Pending {
     t_voice: f64,
     waiting: usize,
     tr: BTreeMap<String, String>,
+    second_pass: Option<SecondPass>,
+}
+
+/// İkinci kez dinlenecek (ya da dinlenen) cümle ve ekrandaki hâli.
+struct Rehearing {
+    seg: usize,
+    src: String,
+    lang: String,
+    t_voice: f64,
+    tr: BTreeMap<String, String>,
+    live: Vec<Word>,
+    samples: Vec<f32>,
+    closed_at: f64,
+    /// Düzeltilmiş metin ve gelen çevirileri; beklenen çeviri sayısı.
+    fixed: String,
+    fixed_tr: BTreeMap<String, String>,
+    waiting: usize,
 }
 
 pub struct LiveSession {
@@ -198,6 +253,11 @@ pub struct LiveSession {
     draft_asked: BTreeMap<String, String>,
     glossary: Arc<Glossary>,
     pending: BTreeMap<usize, Pending>,
+    /// İkinci dinleyiş sırası ve şu an dinlenen ya da çevrilen cümle.
+    rehearings: VecDeque<Rehearing>,
+    rehearing: Option<Rehearing>,
+    /// Canlı tanımanın aldığı süre payı (yumuşatılmış).
+    live_share: f64,
     history: VecDeque<(String, BTreeMap<String, String>)>,
     detected: Option<String>,
     stopping: bool,
@@ -244,6 +304,9 @@ impl LiveSession {
             draft_running: BTreeMap::new(),
             draft_asked: BTreeMap::new(),
             pending: BTreeMap::new(),
+            rehearings: VecDeque::new(),
+            rehearing: None,
+            live_share: 0.0,
             history: VecDeque::new(),
             detected: None,
             stopping: false,
@@ -277,6 +340,8 @@ impl LiveSession {
         !self.pending.is_empty()
             || !self.draft_running.is_empty()
             || !self.draining.is_empty()
+            || !self.rehearings.is_empty()
+            || self.rehearing.is_some()
             || self
                 .utterance
                 .as_ref()
@@ -334,6 +399,12 @@ impl LiveSession {
                 draft,
                 result,
             } => self.on_translated(seg, target, draft, result),
+            Msg::Reheard { seg, result } => self.on_reheard(seg, result),
+            Msg::Retranslated {
+                seg,
+                target,
+                result,
+            } => self.on_retranslated(seg, target, result),
         }
         self.drive();
     }
@@ -373,6 +444,7 @@ impl LiveSession {
             }
         }
         self.drop_old_audio();
+        self.rehear();
     }
 
     fn drop_old_audio(&mut self) {
@@ -449,6 +521,7 @@ impl LiveSession {
             processed: 0,
             decoding: false,
             decoded_to: start,
+            fresh: 0.0,
             pause_told: 0.0,
             started: Instant::now(),
             took: 0.0,
@@ -577,6 +650,7 @@ impl LiveSession {
         u.started = Instant::now();
         u.pause_told = 0.0;
         u.resumed = None;
+        u.fresh = secs(to.saturating_sub(u.decoded_to));
         u.decoded_to = to;
         u.lane.window(
             audio,
@@ -613,6 +687,8 @@ impl LiveSession {
         );
         u.took = u.started.elapsed().as_secs_f64();
         u.window = (secs(u.decoded_to) - start).max(1.0);
+        let share = u.took / u.fresh.max(self.cfg.step);
+        self.live_share += 0.3 * (share - self.live_share);
         let hyp = match result {
             Ok(h) => h,
             Err(e) => {
@@ -688,7 +764,11 @@ impl LiveSession {
         let mut words: Vec<Word> = hyp
             .words
             .iter()
-            .map(|w| Word::new(w.text.clone(), w.start + start, w.end + start))
+            .map(|w| Word {
+                start: w.start + start,
+                end: w.end + start,
+                ..w.clone()
+            })
             .collect();
         if !hyp.timed {
             spread_over_speech(&mut words, &self.tracker.voiced(start, audio_end));
@@ -715,7 +795,7 @@ impl LiveSession {
             "karar"
         );
         for s in &decision.closed {
-            self.close_sentence(self.written(&s.text), self.tracker.voice_end(s.end));
+            self.close_sentence(s);
         }
         let open = self.written(&decision.open_text());
         let stable = self
@@ -774,7 +854,30 @@ impl LiveSession {
             tr: BTreeMap::new(),
             t_voice: None,
             check: Vec::new(),
+            unsure: false,
+            corrected: false,
+            second_pass: None,
         }
+    }
+
+    /// Kesin satır olayı; sayıları tutmayan diller işaretlenir.
+    fn final_event(
+        &self,
+        seg: usize,
+        src: &str,
+        lang: &str,
+        t_voice: f64,
+        tr: &BTreeMap<String, String>,
+    ) -> LiveEvent {
+        let mut e = self.event(EventKind::Final, seg, src, lang);
+        e.t_voice = Some(t_voice);
+        e.check = tr
+            .iter()
+            .filter(|(l, t)| numex::suspicious(src, lang, t, l))
+            .map(|(l, _)| l.clone())
+            .collect();
+        e.tr.clone_from(tr);
+        e
     }
 
     fn emit_open(&mut self) {
@@ -785,13 +888,38 @@ impl LiveSession {
         self.events.push_back(e);
     }
 
-    fn close_sentence(&mut self, src: String, t_voice: f64) {
+    fn close_sentence(&mut self, s: &Sentence) {
+        let (src, t_voice) = (self.written(&s.text), self.tracker.voice_end(s.end));
         let seg = self.next_seg;
         self.next_seg += 1;
         let lang = self.language().unwrap_or_default();
-        let mut e = self.event(EventKind::Final, seg, &src, &lang);
-        e.t_voice = Some(t_voice);
+        let unsure = !understood(&s.words, &lang);
+        let second_pass = match &self.engines.second {
+            Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s)),
+            _ => None,
+        };
+        let mut e = self.final_event(seg, &src, &lang, t_voice, &BTreeMap::new());
+        e.unsure = unsure;
+        e.second_pass = second_pass;
         self.events.push_back(e);
+        if unsure {
+            return;
+        }
+        if second_pass == Some(SecondPass::Waiting) {
+            self.rehearings.push_back(Rehearing {
+                seg,
+                src: src.clone(),
+                lang: lang.clone(),
+                t_voice,
+                tr: BTreeMap::new(),
+                live: s.words.clone(),
+                samples: self.sentence_audio(s),
+                closed_at: self.received(),
+                fixed: String::new(),
+                fixed_tr: BTreeMap::new(),
+                waiting: 0,
+            });
+        }
 
         let targets: Vec<String> = match &self.engines.mt {
             Some(mt) => self
@@ -818,14 +946,121 @@ impl LiveSession {
                 t_voice,
                 waiting: targets.len(),
                 tr: BTreeMap::new(),
+                second_pass,
             },
         );
         for target in targets {
-            self.submit(seg, &src, &lang, &target, false);
+            self.submit(seg, &src, &lang, &target, MtKind::Final);
         }
     }
 
-    fn submit(&self, seg: usize, text: &str, source: &str, target: &str, draft: bool) {
+    /// Cümlenin sesi, iki yanında az bir payla.
+    fn sentence_audio(&self, s: &Sentence) -> Vec<f32> {
+        const MARGIN: f64 = 0.3;
+        self.slice(samples(s.start - MARGIN), samples(s.end + MARGIN))
+    }
+
+    fn judge_second(&self, ear: &SecondEar, s: &Sentence) -> SecondPass {
+        match ear.judge(&s.words, s.end - s.start) {
+            SecondPass::Waiting if self.behind() => SecondPass::Busy,
+            verdict => verdict,
+        }
+    }
+
+    /// Canlı iş ikinci dinleyişe yer bırakmıyor mu?
+    fn behind(&self) -> bool {
+        self.live_share > self.cfg.busy_share
+    }
+
+    /// Canlı iş izin verince sıradaki cümleyi ikinci kez dinletir.
+    fn rehear(&mut self) {
+        if self.rehearing.is_some() || !self.pending.is_empty() {
+            return;
+        }
+        let Some(ear) = &self.engines.second else {
+            return;
+        };
+        let Some(next) = self.rehearings.front() else {
+            return;
+        };
+        // Ses bittiyse canlı iş de bitmiştir.
+        if self.behind() && !self.stopping {
+            if self.received() - next.closed_at > self.cfg.second_wait {
+                let r = self.rehearings.pop_front().expect("yukarıda görüldü");
+                self.report_skipped(&r, SecondPass::Busy);
+            }
+            return;
+        }
+        let mut next = self.rehearings.pop_front().expect("yukarıda görüldü");
+        let (tx, seg) = (self.tx.clone(), next.seg);
+        ear.listen(std::mem::take(&mut next.samples), move |result| {
+            let _ = tx.send(Msg::Reheard { seg, result });
+        });
+        self.rehearing = Some(next);
+    }
+
+    /// Beklenen ikinci dinleyiş yapılmadı: satır aynen kalır, nedeni yazılır.
+    fn report_skipped(&mut self, r: &Rehearing, why: SecondPass) {
+        let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr);
+        e.second_pass = Some(why);
+        self.events.push_back(e);
+    }
+
+    fn on_reheard(&mut self, seg: usize, result: std::result::Result<Vec<Word>, SecondPass>) {
+        let Some(mut r) = self.rehearing.take_if(|r| r.seg == seg) else {
+            return;
+        };
+        let second = match result {
+            Ok(words) => words,
+            Err(why) => return self.report_skipped(&r, why),
+        };
+        let Some(ear) = &self.engines.second else {
+            return;
+        };
+        let spellings = self.glossary.spellings(&r.lang);
+        let names = NameList::new(spellings.iter().map(String::as_str));
+        r.fixed = self.written(&secondpass::correct(&r.live, &second, &names, &ear.words));
+        if r.fixed == r.src {
+            return;
+        }
+        r.waiting = r.tr.len();
+        for target in r.tr.keys() {
+            self.submit(seg, &r.fixed, &r.lang, target, MtKind::Correction);
+        }
+        if r.waiting == 0 {
+            self.replace(r);
+        } else {
+            self.rehearing = Some(r);
+        }
+    }
+
+    fn on_retranslated(&mut self, seg: usize, target: String, result: Result<String>) {
+        let Some(mut r) = self.rehearing.take_if(|r| r.seg == seg) else {
+            return;
+        };
+        r.waiting -= 1;
+        if let Ok(text) = result {
+            r.fixed_tr.insert(target, text);
+        }
+        if r.waiting > 0 {
+            self.rehearing = Some(r);
+        } else if r.fixed_tr.len() == r.tr.len() && r.fixed_tr != r.tr {
+            self.replace(r);
+        }
+    }
+
+    /// Kesin satırı bir kereye mahsus düzeltilmişiyle değiştirir.
+    fn replace(&mut self, r: Rehearing) {
+        let mut e = self.final_event(r.seg, &r.fixed, &r.lang, r.t_voice, &r.fixed_tr);
+        e.corrected = true;
+        self.events.push_back(e);
+        if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == r.src) {
+            *h = (r.fixed, r.fixed_tr);
+        }
+    }
+
+    fn submit(&self, seg: usize, text: &str, source: &str, target: &str, kind: MtKind) {
+        let draft = kind == MtKind::Draft;
         let lane = match (draft, &self.engines.draft_mt, &self.engines.mt) {
             (true, Some(d), _) if d.supports(source, target) => d,
             (_, _, Some(m)) => m,
@@ -851,13 +1086,21 @@ impl LiveSession {
                 terms: self.glossary.matches(text, source),
                 draft,
             },
+            late: kind == MtKind::Correction,
             owner: self.owner,
             reply: Box::new(move |result| {
-                let _ = tx.send(Msg::Translated {
-                    seg,
-                    target: t,
-                    draft,
-                    result,
+                let _ = tx.send(match kind {
+                    MtKind::Correction => Msg::Retranslated {
+                        seg,
+                        target: t,
+                        result,
+                    },
+                    _ => Msg::Translated {
+                        seg,
+                        target: t,
+                        draft,
+                        result,
+                    },
                 });
             }),
         });
@@ -867,6 +1110,9 @@ impl LiveSession {
     fn update_draft(&mut self, paused: bool) {
         let Some(lang) = self.language() else { return };
         if !self.cfg.drafts || self.open_src.is_empty() {
+            return;
+        }
+        if !understood(&self.policy.open_words(), &lang) {
             return;
         }
         let settled: String = self.open_src.chars().take(self.open_stable).collect();
@@ -904,7 +1150,13 @@ impl LiveSession {
                 .insert(target.clone(), self.draft_text.clone());
             self.draft_asked
                 .insert(target.clone(), self.draft_text.clone());
-            self.submit(self.next_seg, &self.draft_text, &lang, &target, true);
+            self.submit(
+                self.next_seg,
+                &self.draft_text,
+                &lang,
+                &target,
+                MtKind::Draft,
+            );
         }
     }
 
@@ -942,19 +1194,15 @@ impl LiveSession {
         // Her dil hazır oldukça gider: yavaş yön öbür dinleyicileri bekletmez.
         if arrived {
             let p = &self.pending[&seg];
-            let mut e = self.event(EventKind::Final, seg, &p.src, &p.lang);
-            e.t_voice = Some(p.t_voice);
-            e.check =
-                p.tr.iter()
-                    .filter(|(l, _)| numex::can_warn(l) && numex::can_warn(&p.lang))
-                    .filter(|(l, t)| numex::compare(&p.src, &p.lang, t, l).count() > 0)
-                    .map(|(l, _)| l.clone())
-                    .collect();
-            e.tr.clone_from(&p.tr);
+            let mut e = self.final_event(seg, &p.src, &p.lang, p.t_voice, &p.tr);
+            e.second_pass = p.second_pass;
             self.events.push_back(e);
         }
         if done {
             let p = self.pending.remove(&seg).expect("yukarıda bulundu");
+            if let Some(r) = self.rehearings.iter_mut().find(|r| r.seg == seg) {
+                r.tr.clone_from(&p.tr);
+            }
             if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == p.src) {
                 h.1 = p.tr;
             }

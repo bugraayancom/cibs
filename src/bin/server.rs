@@ -451,8 +451,11 @@ impl Room {
     fn publish(&self, e: &LiveEvent) {
         if e.kind == EventKind::Final {
             let mut inner = self.lock();
-            inner.recent.retain(|r| r.seg != e.seg);
-            inner.recent.push_back(e.clone());
+            // Düzeltilen satır yerinde kalır.
+            match inner.recent.iter_mut().find(|r| r.seg == e.seg) {
+                Some(old) => *old = e.clone(),
+                None => inner.recent.push_back(e.clone()),
+            }
             if inner.recent.len() > 50 {
                 inner.recent.pop_front();
             }
@@ -856,6 +859,7 @@ mod tests {
                 asr: AsrRouter::single(AsrLane::spawn(Box::new(recognizer))),
                 mt: Some(mt),
                 draft_mt: None,
+                second: None,
                 vad: Arc::new(|| Box::new(EnergyVad::default())),
                 glossary: Arc::default(),
             },

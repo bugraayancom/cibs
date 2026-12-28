@@ -11,14 +11,11 @@ use std::sync::LazyLock;
 use regex::{Captures, Regex};
 
 use super::numex::{
-    loose_turkish, lower, re, strip_turkish, turkish_unit, TurkishUnit, TURKISH_STOP,
+    loose_turkish, lower, re, strip_turkish, turkish_unit, TurkishUnit, NOT_NUMBERS, TURKISH_STOP,
 };
 use super::text::is_unspaced;
 
 const ORDINALS: &[&str] = &["ıncı", "inci", "uncu", "üncü", "ncı", "nci"];
-
-/// Sayı kökü gibi başlayan ama önünde sayı olsa da sayı olmayanlar.
-const NOT_NUMBERS: &[&str] = &["bina", "binici", "yüzyıl", "yüzey", "yüzme", "yüzücü"];
 
 /// Kalıpları, sözcüğün büyük harfle başlayanını da tanıyacak biçimde kurar.
 fn any_case(words: &str) -> String {
