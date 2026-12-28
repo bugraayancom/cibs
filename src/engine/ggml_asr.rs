@@ -115,6 +115,29 @@ fn confidence(t: &Transcript, first: i32, n: i32) -> Option<f64> {
         .then(|| (least * 1000.0).round() / 1000.0)
 }
 
+/// Akan tanımada sözcük satırı gelmez, yalnız parçalar gelir: boşlukla başlayan
+/// parça yeni sözcüktür. Sayılar tutmuyorsa güven bilinmiyor demektir.
+fn with_token_confidence<'a>(
+    words: Vec<Word>,
+    tokens: impl Iterator<Item = (&'a str, f64)>,
+) -> Vec<Word> {
+    let mut least: Vec<f64> = Vec::new();
+    for (text, p) in tokens {
+        match least.last_mut() {
+            Some(last) if !text.starts_with([' ', '\u{2581}']) => *last = last.min(p),
+            _ => least.push(p),
+        }
+    }
+    if least.len() != words.len() {
+        return words;
+    }
+    words
+        .into_iter()
+        .zip(least)
+        .map(|(w, p)| w.with_confidence(Some(p).filter(|p| (0.0..=1.0).contains(p))))
+        .collect()
+}
+
 /// Modelin zamanlı sözcüklerini, yoksa bölüt ya da pencere içinde dağıtılmış
 /// tahmini zamanları verir.
 fn hypothesis(t: &Transcript, language: Option<&str>, audio_secs: f64, covered: f64) -> Hypothesis {
@@ -137,7 +160,11 @@ fn hypothesis(t: &Transcript, language: Option<&str>, audio_secs: f64, covered: 
             .flat_map(|s| estimate_word_times(&split_words(&s.text), ms(s.t0_ms), ms(s.t1_ms)))
             .collect()
     } else {
-        estimate_word_times(&split_words(&t.text), 0.0, audio_secs)
+        let words = estimate_word_times(&split_words(&t.text), 0.0, audio_secs);
+        with_token_confidence(
+            words,
+            t.tokens.iter().map(|t| (t.text.as_str(), t.p as f64)),
+        )
     };
     Hypothesis {
         words,
@@ -273,5 +300,22 @@ impl Vad for SileroVad {
 
     fn frame_samples(&self) -> usize {
         self.frame_samples
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn word_confidence_comes_from_its_least_likely_piece() {
+        let words = || vec![Word::new("Merhaba", 0.0, 0.5), Word::new("dünya", 0.5, 1.0)];
+        let pieces = [(" Mer", 0.9), ("haba", 0.6), (" dünya", 0.8)];
+        let of = |w: Vec<Word>| w.iter().map(|w| w.confidence).collect::<Vec<_>>();
+        let got = with_token_confidence(words(), pieces.into_iter());
+        assert_eq!(of(got), [Some(0.6), Some(0.8)]);
+        // Parçalar sözcüklerle eşleşmiyorsa güven yoktur.
+        let got = with_token_confidence(words(), pieces.into_iter().take(2));
+        assert_eq!(of(got), [None, None]);
     }
 }
