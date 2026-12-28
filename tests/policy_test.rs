@@ -23,7 +23,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         audio_end,
         silence,
         pauses: Vec::new(),
-        predicate: |_| false,
+        predicate: |_, _| false,
         looks_finished: true,
         verb_final: true,
         flush: false,
@@ -209,7 +209,7 @@ fn breath_after_a_false_full_stop_does_not_split_the_sentence() {
     // Bazı modeller her çözümün sonuna nokta koyar.
     let mut p = policy();
     let doubtful = |text: &str, end: f64, silence: f64| Observation {
-        predicate: |_| false,
+        predicate: |_, _| false,
         looks_finished: false,
         ..window(text, 0.0, end, silence)
     };
@@ -311,7 +311,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
     let mut p = policy();
     let obs = |text: &str, end: f64, silence: f64| Observation {
         timed: false,
-        predicate: |_| false,
+        predicate: |_, _| false,
         looks_finished: false,
         verb_final: false,
         ..window(text, 0.0, end, silence)
@@ -338,7 +338,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
 #[test]
 fn unpunctuated_speech_closes_at_a_clear_pause_unless_the_verb_comes_last() {
     let obs = |verb_final: bool| Observation {
-        predicate: |_| false,
+        predicate: |_, _| false,
         looks_finished: false,
         verb_final,
         ..window("we met the minister and then left", 0.0, 4.3, 0.85)
@@ -443,7 +443,7 @@ fn a_finished_verb_before_a_pause_does_not_wait_for_punctuation() {
     // Hiç nokta koymayan akan model: cümle yüklemde bitti, konuşma sürdü.
     let obs = |text: &str, audio_end: f64| Observation {
         kind: HypothesisKind::Append,
-        predicate: |w| w == "bitti",
+        predicate: |w, next| w == "bitti" && next != "ve",
         looks_finished: false,
         pauses: vec![(2.95, 3.2)],
         ..window(text, 0.0, audio_end, 0.0)
@@ -456,6 +456,25 @@ fn a_finished_verb_before_a_pause_does_not_wait_for_punctuation() {
         5.8,
     ));
     assert_eq!(closed(&d), ["uzun süren çalışma nihayet bugün bitti"]);
+}
+
+#[test]
+fn a_conjunction_after_the_verb_keeps_the_line_open() {
+    let mut p = policy();
+    let d = p.observe(&Observation {
+        kind: HypothesisKind::Append,
+        predicate: |w, next| w == "bitti" && next != "ve",
+        looks_finished: false,
+        verb_final: true,
+        pauses: vec![(2.95, 3.2)],
+        ..window(
+            "uzun süren çalışma nihayet bugün bitti ve yeni bir işe başlıyoruz",
+            0.0,
+            5.8,
+            0.0,
+        )
+    });
+    assert!(d.closed.is_empty());
 }
 
 #[test]

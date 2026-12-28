@@ -845,11 +845,11 @@ impl LiveSession {
         matches!(self.language().as_deref(), Some("tr" | "fa"))
     }
 
-    fn predicate(&self) -> fn(&str) -> bool {
+    fn predicate(&self) -> fn(&str, &str) -> bool {
         match self.language().as_deref() {
-            Some("tr") => super::turkish::is_predicate,
-            Some("fa") => super::persian::is_predicate,
-            _ => |_| false,
+            Some("tr") => super::turkish::ends_sentence,
+            Some("fa") => super::persian::ends_sentence,
+            _ => |_, _| false,
         }
     }
 

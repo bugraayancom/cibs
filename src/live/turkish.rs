@@ -148,6 +148,15 @@ pub fn is_predicate(word: &str) -> bool {
         .is_match(w)
 }
 
+/// Yüklem olan `word`den sonra cümle bitiyor mu? Ardından bağlaç ya da soru
+/// eki geliyorsa söz sürüyordur ("geldi mi", "dedi ki", "yaptı ve").
+pub fn ends_sentence(word: &str, next: &str) -> bool {
+    let next = lower(next, "tr");
+    is_predicate(word)
+        && !matches!(next.as_str(), "ve" | "ki" | "diye")
+        && !re!(r"^m(?:[ıiuü](?:y[dm]?[ıiuü].*|s[ıiuü]n(?:[ıiuü]z)?)?|[ıi]d[ıi]r)$").is_match(&next)
+}
+
 /// Sözcük, cümle bitiren bir yükleme benziyor mu ("geldi", "gidecekler",
 /// "önemlidir", "var")? Yanılırsa yalnız kapanış birkaç yüz ms oynar.
 pub fn looks_finished(word: &str) -> bool {
@@ -442,6 +451,15 @@ mod tests {
     fn separate_numbers_do_not_merge() {
         assert_eq!(digits("yirmi otuz kişi"), "20 30 kişi");
         assert_eq!(digits("yirmi beş, otuz iki"), "25, 32");
+    }
+
+    #[test]
+    fn a_conjunction_keeps_the_sentence_open() {
+        assert!(super::ends_sentence("geldi", "Bugün"));
+        assert!(super::ends_sentence("geldi", "misafirler"));
+        for next in ["ve", "ki", "diye", "mi", "midir", "miydi"] {
+            assert!(!super::ends_sentence("geldi", next), "{next}");
+        }
     }
 
     #[test]

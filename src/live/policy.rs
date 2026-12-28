@@ -82,7 +82,7 @@ impl Default for PolicyConfig {
             predicate_gap: 0.2,
             predicate_wait: 2.5,
             pause_wait: 4.0,
-            verb_final_wait: 10.0,
+            verb_final_wait: 14.0,
             overlap: 0.2,
         }
     }
@@ -118,8 +118,9 @@ pub struct Observation {
     /// Son sözcük cümle bitiren bir yükleme benziyor mu? Yalnız kısa
     /// sessizlikte, ardından söz gelmeden kapatırken sorulur.
     pub looks_finished: bool,
-    /// Sözcük cümle bitiren bir yüklem mi? Emin olunmayan sözcüğe "hayır" der.
-    pub predicate: fn(&str) -> bool,
+    /// Sözcük, ardından gelen sözcükle birlikte bakınca, cümle bitiren bir
+    /// yüklem mi? Emin olunmayana "hayır" der.
+    pub predicate: fn(&str, &str) -> bool,
     /// Dilin yüklemi cümle sonunda mı?
     pub verb_final: bool,
     /// Konuşma parçası bitti: kalan her şey kesinleşsin.
@@ -235,7 +236,8 @@ impl CommitPolicy {
 
     /// Üzerinden yeterince konuşma geçtiği halde modelin bitirmediği cümlenin
     /// sonu: ondan önceki sözcük sayısı ve duraklama. Önce yüklemden sonraki
-    /// ilk, yoksa en uzun duraklama.
+    /// ilk duraklama, çok beklenmişse ardından bağlaç gelen yüklemden sonraki,
+    /// o da yoksa en uzunu.
     pub fn overdue(&self, obs: &Observation) -> Option<(usize, (f64, f64))> {
         if obs.flush {
             return None;
@@ -253,23 +255,26 @@ impl CommitPolicy {
                 (n, *p, obs.audio_end - p.1)
             })
         };
-        let after_predicate = candidates()
-            .filter(|(_, p, waited)| {
-                p.1 - p.0 >= self.cfg.predicate_gap && *waited >= self.cfg.predicate_wait
-            })
-            .find_map(|(n, p, _)| {
-                // Sözcük zamanı duraklamanın bir iki sözcük gerisinde kalabilir
-                // (akan model geç yazar).
-                (n..=n + 2)
-                    .rev()
-                    .filter(|&k| k >= 3 && k < words.len())
-                    .find(|&k| {
-                        let w = &words[k - 1];
-                        (k <= n || w.start < p.1 + self.cfg.hold_tail) && (obs.predicate)(&w.text)
-                    })
-                    .map(|k| (k, p))
-            });
-        after_predicate.or_else(|| {
+        let after_predicate = |wait: f64, joined: bool| {
+            candidates()
+                .filter(|(_, p, waited)| p.1 - p.0 >= self.cfg.predicate_gap && *waited >= wait)
+                .find_map(|(n, p, _)| {
+                    // Sözcük zamanı duraklamanın bir iki sözcük gerisinde
+                    // kalabilir (akan model geç yazar).
+                    (n..=n + 2)
+                        .rev()
+                        .filter(|&k| k >= 3 && k < words.len())
+                        .find(|&k| {
+                            let w = &words[k - 1];
+                            let next = if joined { "" } else { &words[k].text };
+                            (k <= n || w.start < p.1 + self.cfg.hold_tail)
+                                && (obs.predicate)(&w.text, next)
+                        })
+                        .map(|k| (k, p))
+                })
+        };
+        let sure = after_predicate(self.cfg.predicate_wait, false);
+        sure.or_else(|| after_predicate(wait, true)).or_else(|| {
             candidates()
                 .filter(|(n, p, waited)| {
                     p.1 - p.0 >= self.cfg.doubtful_gap
