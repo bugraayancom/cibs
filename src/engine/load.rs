@@ -10,8 +10,9 @@ use super::TextTranslator;
 use crate::error::{Error, Result};
 use crate::glossary::Glossary;
 use crate::live::ear::SecondEar;
-use crate::live::lanes::{AsrLane, AsrRouter, MtLane};
 #[cfg(feature = "cpu")]
+use crate::live::knownnames::KnownNames;
+use crate::live::lanes::{AsrLane, AsrRouter, MtLane};
 use crate::live::secondpass::WordList;
 use crate::live::session::Engines;
 use crate::live::vad::{EnergyVad, Vad};
@@ -192,7 +193,8 @@ impl EngineArgs {
         };
         // Yarısı: canlı tanıma ve çeviriye yer kalsın.
         let threads = (self.total_threads() / 2).clamp(1, 4);
-        Some(SecondEar::spawn(
+        let known = std::fs::read_to_string(dir.join("bilinen_adlar.txt")).unwrap_or_default();
+        let ear = SecondEar::spawn(
             WordList::parse(&words),
             move || {
                 Ok(Box::new(super::ggml_asr::GgmlRecognizer::load(
@@ -200,7 +202,8 @@ impl EngineArgs {
                 )?))
             },
             crate::live::ear::free_memory,
-        ))
+        );
+        Some(ear.with_known(KnownNames::parse(&known)))
     }
 
     #[cfg(not(feature = "cpu"))]

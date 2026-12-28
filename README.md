@@ -76,7 +76,8 @@ modeller/
   ceviri-kesin/  isteğe bağlı OPUS-MT modelleri (CTranslate2): tr-en/, en-tr/.
             Kesin cümlelerin Türkçe-İngilizce ayağını çevirir; yoksa Firefox çevirir
   ikinci/   isteğe bağlı ikinci dinleyiş: tr_*.gguf, sozcukler.txt (her satırda
-            bir Türkçe sözcük) ve KAYNAK.txt
+            bir Türkçe sözcük), bilinen_adlar.txt (listesiz düzeltilecek
+            yabancı adlar, isteğe bağlı) ve KAYNAK.txt
   vad/      Silero sessizlik modeli (GGUF)
   sozluk.tsv  isteğe bağlı terim ve ad sözlüğü (ilk satır: tr<sekme>en<sekme>ar)
   adlar.txt   isteğe bağlı, her toplantıda geçen adlar (her satırda bir ad; kısa
@@ -101,7 +102,9 @@ karşılığıyla (`Hazine = Treasury`). Bu adlar konuşma tanımaya ipucu olur 
 ikinci bir modelle yeniden dinlenir. Satır beklemez: önce ilk hâli çıkar, metin
 değişirse bir kez "düzeltildi" notuyla değişir. Boş bellek 4 GB'ın altındaysa ya
 da bilgisayar canlı işe ancak yetişiyorsa bu adım kendiliğinden atlanır;
-`--no-second-pass` tümüyle kapatır.
+`--no-second-pass` tümüyle kapatır. Duyulduğu gibi yazılmış yabancı bir ad
+("Kaşivazaki") `bilinen_adlar.txt` içindeki tek bir ada açıkça benziyorsa onun
+yazılışını alır; toplantının ad listesi önce gelir.
 
 Seçilen dilde anlaşılamayan söz (başka dil, gürültü) işaretlenir ve çevrilmez.
 Başka dilde konuşma her zaman yakalanamaz.
@@ -278,5 +281,7 @@ bakın. Model ağırlıkları (Qwen3-ASR, Qwen3) Alibaba/Qwen'in kendi
 lisanslarına tabidir. İşlemci sürümünün modelleri ayrı indirilir:
 OPUS-MT (Helsinki-NLP, CC-BY-4.0), Firefox çeviri modelleri (Mozilla, MPL-2.0),
 Parakeet (NVIDIA, CC-BY-4.0), Cohere Transcribe (Apache-2.0),
-Nemotron 3.5 ASR (NVIDIA, OpenMDW-1.1); `ikinci/sozcukler.txt` wordfreq
-verisindendir (CC-BY-SA 4.0, değiştirilirse aynı lisansla paylaşılır). Dağıtırken bu adlar anılmalıdır.
+Nemotron 3.5 ASR (NVIDIA, OpenMDW-1.1); `ikinci/sozcukler.txt` ve
+`ikinci/bilinen_adlar.txt` wordfreq verisindendir (CC-BY-SA 4.0, değiştirilirse
+aynı lisansla paylaşılır); ikincisi GeoNames kent adlarını da içerir (CC-BY 4.0).
+Dağıtırken bu adlar anılmalıdır.

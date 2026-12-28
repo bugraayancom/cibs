@@ -21,6 +21,7 @@ pub mod draft;
 pub mod ear;
 pub mod english;
 pub mod event;
+pub mod knownnames;
 pub mod lanes;
 pub mod names;
 pub mod numex;

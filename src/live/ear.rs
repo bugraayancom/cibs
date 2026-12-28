@@ -11,6 +11,7 @@ use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, Recognizer};
 use crate::error::Result;
 use crate::live::event::SecondPass;
+use crate::live::knownnames::KnownNames;
 use crate::live::secondpass::WordList;
 use crate::live::text::Word;
 
@@ -44,9 +45,16 @@ pub struct SecondEar {
     jobs: Sender<Job>,
     shared: Arc<Shared>,
     pub words: Arc<WordList>,
+    /// Listesiz düzeltilecek yabancı adlar; dosyası yoksa boş.
+    pub known: Arc<KnownNames>,
 }
 
 impl SecondEar {
+    pub fn with_known(mut self, known: KnownNames) -> Self {
+        self.known = Arc::new(known);
+        self
+    }
+
     /// `free_memory`: bilgisayarın boş belleği (bayt), bilinmiyorsa `None`.
     pub fn spawn(
         words: WordList,
@@ -114,6 +122,7 @@ impl SecondEar {
             jobs,
             shared,
             words: Arc::new(words),
+            known: Arc::default(),
         }
     }
 

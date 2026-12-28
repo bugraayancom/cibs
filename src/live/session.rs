@@ -921,7 +921,8 @@ impl LiveSession {
     }
 
     fn close_sentence(&mut self, s: &Sentence) {
-        let (src, t_voice) = (self.written(&s.text), self.tracker.voice_end(s.end));
+        let t_voice = self.tracker.voice_end(s.end);
+        let src = self.with_known_names(self.written(&s.text));
         let seg = self.next_seg;
         self.next_seg += 1;
         let lang = self.language().unwrap_or_default();
@@ -983,6 +984,18 @@ impl LiveSession {
         );
         for target in targets {
             self.submit(seg, &src, &lang, &target, MtKind::Final);
+        }
+    }
+
+    /// Duyulduğu gibi yazılmış bilinen adlar, listede olmasalar da düzelir.
+    fn with_known_names(&self, line: String) -> String {
+        match &self.engines.second {
+            Some(ear) if self.language().as_deref() == Some("tr") => {
+                let spellings = self.glossary.spellings("tr");
+                let names = NameList::new(spellings.iter().map(String::as_str));
+                ear.known.restore(&line, &names, &ear.words)
+            }
+            _ => line,
         }
     }
 
@@ -1051,7 +1064,8 @@ impl LiveSession {
         };
         let spellings = self.glossary.spellings(&r.lang);
         let names = NameList::new(spellings.iter().map(String::as_str));
-        r.fixed = self.written(&secondpass::correct(&r.live, &second, &names, &ear.words));
+        let fixed = secondpass::correct(&r.live, &second, &names, &ear.words);
+        r.fixed = self.with_known_names(self.written(&fixed));
         if r.fixed == r.src {
             return;
         }

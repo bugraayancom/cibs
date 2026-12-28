@@ -47,7 +47,7 @@ fn in_list(list: &str, w: &str) -> bool {
     !w.is_empty() && list.split_ascii_whitespace().any(|x| x == w)
 }
 
-fn low(w: &str) -> String {
+pub(super) fn low(w: &str) -> String {
     w.replace('İ', "i")
         .replace('I', "ı")
         .to_lowercase()
@@ -59,7 +59,7 @@ fn is_apostrophe(c: char) -> bool {
 }
 
 /// Noktalamasız sözcük; içindeki kesme imi kalır.
-fn bare(w: &str) -> String {
+pub(super) fn bare(w: &str) -> String {
     let kept: String = w
         .chars()
         .filter(|c| c.is_alphanumeric() || *c == '_' || is_apostrophe(*c))
@@ -81,7 +81,7 @@ fn key(w: &str) -> String {
         .collect()
 }
 
-fn starts_upper(w: &str) -> bool {
+pub(super) fn starts_upper(w: &str) -> bool {
     w.chars().next().is_some_and(char::is_uppercase)
 }
 
@@ -89,7 +89,7 @@ fn len(w: &str) -> usize {
     w.chars().count()
 }
 
-fn is_number(w: &str) -> bool {
+pub(super) fn is_number(w: &str) -> bool {
     let w = key(w);
     if w.chars().any(|c| c.is_numeric())
         || NUMBERS.contains(&w.as_str())
@@ -115,7 +115,7 @@ fn is_number(w: &str) -> bool {
 }
 
 /// Sözcüğün sesine yakın yazımı; `foreign`: yabancı ad gibi okunur.
-fn sound(w: &str, foreign: bool) -> Vec<char> {
+pub(super) fn sound(w: &str, foreign: bool) -> Vec<char> {
     let mut w: String = low(w)
         .chars()
         .map(|c| match c {
@@ -223,14 +223,36 @@ fn sounds(w: &str) -> Sounds {
     [sound(w, false), sound(w, true)]
 }
 
+pub(super) fn alike_sounds(a: &[char], b: &[char]) -> f64 {
+    1.0 - distance(a, b) / a.len().max(b.len()).max(1) as f64
+}
+
 fn alike(a: &Sounds, b: &Sounds) -> f64 {
     let mut best = f64::MIN;
     for x in a {
         for y in b {
-            best = best.max(1.0 - distance(x, y) / x.len().max(y.len()).max(1) as f64);
+            best = best.max(alike_sounds(x, y));
         }
     }
     best
+}
+
+/// Sözcüğün olası ayrılışları: kök (en az `shortest` harf), ek, kesme imi var
+/// mı? İm varsa tek ayrılış odur.
+pub(super) fn splits(word: &str, shortest: usize) -> Vec<(String, String, bool)> {
+    let c: Vec<char> = word.chars().collect();
+    match c.iter().rposition(|c| is_apostrophe(*c)) {
+        Some(i) if i > 0 && i + 1 < c.len() => {
+            vec![(c[..i].iter().collect(), c[i + 1..].iter().collect(), true)]
+        }
+        _ => std::iter::once((word.to_string(), String::new(), false))
+            .chain((1..=5).filter(|k| c.len() >= k + shortest).filter_map(|k| {
+                let (a, b) = c.split_at(c.len() - k);
+                let ending: String = b.iter().collect();
+                in_list(ENDINGS, &low(&ending)).then(|| (a.iter().collect(), ending, false))
+            }))
+            .collect(),
+    }
 }
 
 /// Toplantının adları, sözcük sözcük.
@@ -256,22 +278,8 @@ impl NameList {
 
     /// Sözcüğün en çok benzediği ad.
     fn best(&self, word: &str) -> Option<Match<'_>> {
-        let c: Vec<char> = word.chars().collect();
-        let cut = c.iter().rposition(|c| is_apostrophe(*c));
-        let splits: Vec<(String, String, bool)> = match cut {
-            Some(i) if i > 0 && i + 1 < c.len() => {
-                vec![(c[..i].iter().collect(), c[i + 1..].iter().collect(), true)]
-            }
-            _ => std::iter::once((word.to_string(), String::new(), false))
-                .chain((1..=5).filter(|k| c.len() >= k + 3).filter_map(|k| {
-                    let (a, b) = c.split_at(c.len() - k);
-                    let ending: String = b.iter().collect();
-                    in_list(ENDINGS, &low(&ending)).then(|| (a.iter().collect(), ending, false))
-                }))
-                .collect(),
-        };
         let mut best: Option<Match> = None;
-        for (stem, ending, apostrophe) in splits {
+        for (stem, ending, apostrophe) in splits(word, 3) {
             let heard = sounds(&stem);
             let penalty = if apostrophe || ending.is_empty() {
                 0.0
@@ -301,7 +309,7 @@ impl NameList {
     }
 
     /// Sözcük (ekiyle) listedeki bir ad mı?
-    fn lists(&self, word: &str) -> bool {
+    pub(super) fn lists(&self, word: &str) -> bool {
         let b = bare(word);
         len(&b) > 3 && self.best(&b).is_some_and(|m| low(&m.stem) == low(m.name))
     }
@@ -356,7 +364,7 @@ impl WordList {
         self.0.is_empty()
     }
 
-    fn knows(&self, w: &str) -> bool {
+    pub(super) fn knows(&self, w: &str) -> bool {
         let w = bare(w);
         w.is_empty() || {
             let stem = w.split(is_apostrophe).next().unwrap_or("");
