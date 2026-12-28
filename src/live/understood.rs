@@ -2,7 +2,7 @@
 //! susmaz: ya o dili kendi yazısıyla yazar ya da seçilen dilde anlamsız
 //! sözcükler (ve sayılar) uydurur. Böyle cümle işaretlenir ve çevrilmez.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
 
 use super::text::Word;
@@ -17,6 +17,11 @@ const LEAST_WORDS: usize = 4;
 /// anlamlı olduğu en kısa cümle. Doğru dilde en düşük pay 0,10 çıktı.
 const LEAST_COMMON: f64 = 0.10;
 const LEAST_WORDS_FOR_COMMON: usize = 6;
+/// Art arda cümlelerde bakılan son sözcük sayısı, oradaki en az pay ve tek
+/// başına kuşkusuz sayılan cümlenin payı.
+const WINDOW: usize = 30;
+const LEAST_COMMON_IN_WINDOW: f64 = 0.15;
+const CLEARLY_COMMON: f64 = 0.25;
 
 static COMMON: LazyLock<HashMap<&'static str, HashSet<&'static str>>> = LazyLock::new(|| {
     include_str!("yaygin_sozcukler.txt")
@@ -47,27 +52,84 @@ pub fn understood(words: &[Word], lang: &str) -> bool {
     };
     let own = letters().filter(|c| in_script(*c, lang)).count();
     let all = letters().count();
-    if all >= 8 && own * 2 < all {
+    if (all >= 8 && own * 2 < all) || loops(words) {
         return false;
     }
-    let sure: Vec<f64> = words.iter().filter_map(|w| w.confidence).collect();
-    if sure.len() >= LEAST_WORDS && sure.len() * 2 >= words.len() {
-        return sure.iter().sum::<f64>() / sure.len() as f64 >= LEAST_CONFIDENCE;
+    if let Some(mean) = mean_confidence(words) {
+        return mean >= LEAST_CONFIDENCE;
     }
-    let Some(common) = COMMON.get(lang) else {
-        return true;
+    let known = common(words, lang).unwrap_or_default();
+    known.len() < LEAST_WORDS_FOR_COMMON || share(&known) >= LEAST_COMMON
+}
+
+/// Güven vermeyen modellerde son sözcükleri de hatırlar: tek cümlede belli
+/// olmayan başka dil, birkaç cümlede belli olur.
+#[derive(Default)]
+pub struct Understanding {
+    lang: String,
+    recent: VecDeque<bool>,
+}
+
+impl Understanding {
+    pub fn judge(&mut self, words: &[Word], lang: &str) -> bool {
+        if self.lang != lang {
+            *self = Self {
+                lang: lang.to_string(),
+                ..Self::default()
+            };
+        }
+        let alone = understood(words, lang);
+        if mean_confidence(words).is_some() {
+            return alone;
+        }
+        let Some(known) = common(words, lang) else {
+            return alone;
+        };
+        self.recent.extend(&known);
+        let extra = self.recent.len().saturating_sub(WINDOW.max(known.len()));
+        self.recent.drain(..extra);
+        let window: Vec<bool> = self.recent.iter().copied().collect();
+        let foreign = window.len() >= WINDOW
+            && share(&window) < LEAST_COMMON_IN_WINDOW
+            && share(&known) < CLEARLY_COMMON;
+        alone && !foreign
+    }
+}
+
+/// Sözcük güvenlerinin ortalaması; model vermiyorsa ya da cümle kısaysa yok.
+fn mean_confidence(words: &[Word]) -> Option<f64> {
+    let sure: Vec<f64> = words.iter().filter_map(|w| w.confidence).collect();
+    (sure.len() >= LEAST_WORDS && sure.len() * 2 >= words.len())
+        .then(|| sure.iter().sum::<f64>() / sure.len() as f64)
+}
+
+/// Her sözcük dilin yaygın sözcüklerinden mi? Listesi olmayan dilde yok.
+fn common(words: &[Word], lang: &str) -> Option<Vec<bool>> {
+    let common = COMMON.get(lang)?;
+    let known = |w: &Word| {
+        w.text
+            .to_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| !w.is_empty())
+            .map(|w| common.contains(w))
+            .collect::<Vec<_>>()
     };
-    let text = words
-        .iter()
-        .map(|w| w.text.to_lowercase())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let parts: Vec<&str> = text
-        .split(|c: char| !c.is_alphabetic())
-        .filter(|w| !w.is_empty())
-        .collect();
-    let hits = parts.iter().filter(|w| common.contains(**w)).count();
-    parts.len() < LEAST_WORDS_FOR_COMMON || hits as f64 >= LEAST_COMMON * parts.len() as f64
+    Some(words.iter().flat_map(known).collect())
+}
+
+fn share(known: &[bool]) -> f64 {
+    known.iter().filter(|k| **k).count() as f64 / known.len().max(1) as f64
+}
+
+/// Tanıma modeli takılıp aynı sözü mü yineliyor?
+fn loops(words: &[Word]) -> bool {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for three in words.windows(3) {
+        let key = three.iter().map(|w| w.text.to_lowercase());
+        *seen.entry(key.collect::<Vec<_>>().join(" ")).or_default() += 1;
+    }
+    let most = seen.values().copied().max().unwrap_or(0);
+    most >= 5 && most * 6 > words.len()
 }
 
 #[cfg(test)]
@@ -105,5 +167,28 @@ mod tests {
             "en"
         ));
         assert!(understood(&words("Zug nach Norden.", None), "en"));
+    }
+
+    #[test]
+    fn nonsense_shows_over_several_sentences_and_clear_speech_recovers() {
+        let mut u = Understanding::default();
+        // Her cümlede birkaç İngilizce sözcük var, tek başına belli olmaz.
+        let nonsense = "The orangel birtu sonarak music yapadar injil leyabil a";
+        assert!(understood(&words(nonsense, None), "en"));
+        let odd = "Araba chapter ushkish the anjak hitch zarar gorm";
+        let judged: Vec<bool> = [odd; 5]
+            .iter()
+            .map(|t| u.judge(&words(t, None), "en"))
+            .collect();
+        assert_eq!(judged, [true, true, true, false, false]);
+        assert!(u.judge(&words("We are now back in the main hall.", None), "en"));
+    }
+
+    #[test]
+    fn a_stuck_recogniser_is_not_understood() {
+        let stuck = "how to go there ".repeat(12);
+        assert!(!understood(&words(stuck.trim(), None), "en"));
+        let list = "to the north, to the south, to the east and to the west of it";
+        assert!(understood(&words(list, None), "en"));
     }
 }

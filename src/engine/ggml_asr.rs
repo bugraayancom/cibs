@@ -91,10 +91,9 @@ impl GgmlRecognizer {
     fn run_options(&self, language: Option<&str>, context: &AsrContext) -> Result<RunOptions> {
         let mut o = RunOptions::default();
         o.language = self.language_tag(language)?;
-        o.timestamps = match self.capabilities.max_timestamp_kind {
-            TimestampKind::Word | TimestampKind::Token => TimestampKind::Word,
-            other => other,
-        };
+        // En ince düzey: sözcük güveni parçaların olasılığından okunur ve
+        // parçalar yalnız `Token` istenince gelir.
+        o.timestamps = self.capabilities.max_timestamp_kind;
         if self.vocabulary {
             o.vocabulary = context.terms.clone();
         }

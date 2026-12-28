@@ -16,7 +16,7 @@ use super::numex;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
 use super::secondpass::{self, NameList};
 use super::text::Word;
-use super::understood::understood;
+use super::understood::{understood, Understanding};
 use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
 use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, Hypothesis, MtContext};
@@ -258,6 +258,7 @@ pub struct LiveSession {
     rehearing: Option<Rehearing>,
     /// Canlı tanımanın aldığı süre payı (yumuşatılmış).
     live_share: f64,
+    understanding: Understanding,
     history: VecDeque<(String, BTreeMap<String, String>)>,
     detected: Option<String>,
     stopping: bool,
@@ -307,6 +308,7 @@ impl LiveSession {
             rehearings: VecDeque::new(),
             rehearing: None,
             live_share: 0.0,
+            understanding: Understanding::default(),
             history: VecDeque::new(),
             detected: None,
             stopping: false,
@@ -884,7 +886,9 @@ impl LiveSession {
         let lang = self.language().unwrap_or_default();
         let mut e = self.event(EventKind::Partial, self.next_seg, &self.open_src, &lang);
         e.stable = self.open_stable;
-        e.tr = self.open_tr.clone();
+        if understood(&self.policy.open_words(), &lang) {
+            e.tr = self.open_tr.clone();
+        }
         self.events.push_back(e);
     }
 
@@ -893,7 +897,7 @@ impl LiveSession {
         let seg = self.next_seg;
         self.next_seg += 1;
         let lang = self.language().unwrap_or_default();
-        let unsure = !understood(&s.words, &lang);
+        let unsure = !self.understanding.judge(&s.words, &lang);
         let second_pass = match &self.engines.second {
             Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s)),
             _ => None,
