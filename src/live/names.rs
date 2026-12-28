@@ -5,6 +5,7 @@
 //! ve çeviride o kod yerine asıl karşılık yazılır. Rusça ve Arapça çıktı kod
 //! sözcüğünü kendi harfleriyle yazdığından ünsüz iskeletiyle bulunur.
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -28,6 +29,11 @@ budapeşte bükreş cenevre halep kahire kiev kopenhag kudüs lahey lefkoşa liz
 münih napoli pekin prag roma selanik sofya strazburg şam tahran tiflis trablus üsküp varşova \
 venedik viyana erivan bakü bişkek taşkent aşkabat duşanbe riyad cezayir birleşmiş milletler \
 birliği devletleri akdeniz karadeniz ege kafkasya balkanlar ortadoğu";
+
+fn joined(name: &str) -> String {
+    let words: Vec<String> = name.split_whitespace().map(normalize).collect();
+    words.join(" ")
+}
 
 /// Kurum adı gibi, çevrilmesi gereken bir ad mı?
 pub fn is_institution(name: &str) -> bool {
@@ -79,9 +85,25 @@ pub fn is_institution(name: &str) -> bool {
         .any(|w| WORDS.iter().any(|x| normalize(w).starts_with(x)))
 }
 
+/// Her dilde başka yazılan bir yer ya da halk adı mı ("Japonya", "Japon",
+/// "ABD")? Bunlar listede olsalar da çevrilir.
 pub fn is_exonym(name: &str) -> bool {
     static SET: LazyLock<Vec<String>> =
         LazyLock::new(|| EXONYMS.split_whitespace().map(normalize).collect());
+    static WHOLE: LazyLock<HashSet<String>> = LazyLock::new(|| {
+        include_str!("yer_adlari.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .flat_map(|l| l.split('|'))
+            .map(joined)
+            .collect()
+    });
+    let whole = joined(name);
+    // "Japonlar", "Avustralyalı".
+    let root = re!(r"^(.{3,}?)l(?:[aei]r|i|u|ü)$").replace(&whole, "$1");
+    if WHOLE.contains(&whole) || WHOLE.contains(&*root) {
+        return true;
+    }
     name.split_whitespace()
         .all(|w| SET.iter().any(|x| *x == normalize(w)))
 }
@@ -551,6 +573,52 @@ mod tests {
         assert_eq!(skeleton("Lavrov"), skeleton("Лавров"));
         assert_eq!(skeleton("Lavrov"), skeleton("لافروف"));
         assert_ne!(skeleton("Lavrov"), skeleton("Kallas"));
+    }
+
+    #[test]
+    fn countries_and_peoples_are_translated_even_if_listed() {
+        for n in [
+            "Japon",
+            "Japonya",
+            "Japonlar",
+            "Nijerya",
+            "Avustralya",
+            "Avustralyalı",
+            "Arjantin",
+            "Antarktika",
+            "ABD",
+            "BM",
+            "Güney Kore",
+            "Suudi Arabistan",
+            "Filipin",
+            "Germany",
+            "İngiliz",
+        ] {
+            assert!(is_exonym(n), "{n}");
+        }
+        for n in [
+            "Hakan Fidan",
+            "George Cook",
+            "Velasquez",
+            "Honshu",
+            "TBMM",
+            "Sayıştay",
+            "Ali Alman",
+            "Kemal",
+            "Rusen",
+            "Martin",
+            "Çelik",
+        ] {
+            assert!(!is_exonym(n), "{n}");
+        }
+        let terms = Glossary::default()
+            .with_names("Japon, Honshu")
+            .matches("Japonya'nın en büyük adası Honshu'dur.", "tr");
+        assert!(lost(&terms, "Honshu is the largest island of Japan.", "en").is_empty());
+        assert_eq!(
+            lost(&terms, "It is the largest island of Japan.", "en").len(),
+            1
+        );
     }
 
     #[test]

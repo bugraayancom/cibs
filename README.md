@@ -284,4 +284,5 @@ Parakeet (NVIDIA, CC-BY-4.0), Cohere Transcribe (Apache-2.0),
 Nemotron 3.5 ASR (NVIDIA, OpenMDW-1.1); `ikinci/sozcukler.txt` ve
 `ikinci/bilinen_adlar.txt` wordfreq verisindendir (CC-BY-SA 4.0, değiştirilirse
 aynı lisansla paylaşılır); ikincisi GeoNames kent adlarını da içerir (CC-BY 4.0).
+Ülke ve şehir adlarının çoğu Unicode CLDR verisindendir (Unicode License v3).
 Dağıtırken bu adlar anılmalıdır.
