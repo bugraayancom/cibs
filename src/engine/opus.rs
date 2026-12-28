@@ -13,6 +13,7 @@ use ct2rs::{ComputeType, Config, TranslationOptions, Translator};
 
 use super::{Cancel, MtContext, TextTranslator};
 use crate::error::{Error, Result};
+use crate::live::names::{plain_letters, restore_letters};
 use crate::live::text::join_words;
 
 /// Yalnız Türkçe-İngilizce ayağı; öbür diller Firefox modelleriyle tamamlanır.
@@ -81,7 +82,12 @@ impl OpusTranslator {
             .map(|(t, _)| super::join_byte_pieces(t.replace('▁', " ").trim()))
             .collect();
         // Sözlüğünde olmayan harfi ("€", "ł") "⁇" yazar; öbür model yazabiliyor.
+        // Yabancı aksan ("ñ") ise harfin yalın hâliyle bir kez daha denenir.
         if texts.iter().any(|t| t.contains('⁇')) {
+            if let Some((plain, changed)) = plain_letters(text) {
+                let out = self.step(&plain, source, target)?;
+                return Ok(restore_letters(&out, &changed));
+            }
             return Err(Error::Backend("sözlükte olmayan harf".into()));
         }
         Ok(join_words(texts.iter().map(String::as_str)))

@@ -469,6 +469,77 @@ impl Coded {
     }
 }
 
+/// Türkçede olmayan aksanlı Latin harfinin yalın hâli.
+fn unaccented(c: char) -> Option<&'static str> {
+    Some(match c {
+        'à' | 'á' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
+        'À' | 'Á' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => "A",
+        'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => "e",
+        'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ė' | 'Ę' | 'Ě' => "E",
+        'ì' | 'í' | 'ï' | 'ī' => "i",
+        'Ì' | 'Í' | 'Ï' | 'Ī' => "I",
+        'ò' | 'ó' | 'ô' | 'õ' | 'ø' | 'ō' | 'ő' => "o",
+        'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ø' | 'Ō' | 'Ő' => "O",
+        'ù' | 'ú' | 'ū' | 'ů' | 'ű' => "u",
+        'Ù' | 'Ú' | 'Ū' | 'Ů' | 'Ű' => "U",
+        'ñ' | 'ń' | 'ň' => "n",
+        'Ñ' | 'Ń' | 'Ň' => "N",
+        'ć' | 'č' => "c",
+        'Ć' | 'Č' => "C",
+        'ś' | 'š' => "s",
+        'Ś' | 'Š' => "S",
+        'ź' | 'ż' | 'ž' => "z",
+        'Ź' | 'Ż' | 'Ž' => "Z",
+        'ł' => "l",
+        'Ł' => "L",
+        'ř' => "r",
+        'Ř' => "R",
+        'ý' | 'ÿ' => "y",
+        'Ý' => "Y",
+        'ť' | 'ţ' | 'ț' => "t",
+        'ď' | 'đ' => "d",
+        'Đ' => "D",
+        'æ' => "ae",
+        'Æ' => "Ae",
+        'œ' => "oe",
+        'ß' => "ss",
+        _ => return None,
+    })
+}
+
+/// Aksanları atılmış metin ve değişen adlar (yalın → asıl); aksan yoksa `None`.
+pub fn plain_letters(text: &str) -> Option<(String, Vec<(String, String)>)> {
+    let plain = |w: &str| -> String {
+        w.chars().fold(String::new(), |mut out, c| {
+            match unaccented(c) {
+                Some(p) => out.push_str(p),
+                None => out.push(c),
+            }
+            out
+        })
+    };
+    let changed: Vec<(String, String)> = words(text)
+        .map(|(_, w)| w.split(['\'', '’']).next().unwrap_or(w))
+        .map(|w| (plain(w), w.to_string()))
+        .filter(|(p, w)| p != w)
+        .collect();
+    (!changed.is_empty()).then(|| (plain(text), changed))
+}
+
+/// Çeviride olduğu gibi kalmış yalın adlara aksanlarını geri verir.
+pub fn restore_letters(translation: &str, changed: &[(String, String)]) -> String {
+    let mut out = translation.to_string();
+    for (plain, original) in changed {
+        let at = words(&out)
+            .find(|(_, w)| w.split(['\'', '’']).next() == Some(plain.as_str()))
+            .map(|(i, _)| i);
+        if let Some(i) = at {
+            out.replace_range(i..i + plain.len(), original);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -579,5 +650,16 @@ mod tests {
         let l = lost(&t, "The report of the Turkish audit office in Geneva", "en");
         assert_eq!(l.len(), 1);
         assert!(super::lost(&t, "The Court of Accounts report in Geneva", "en").is_empty());
+    }
+
+    #[test]
+    fn foreign_accents_survive_a_model_that_cannot_spell_them() {
+        let (plain, changed) = plain_letters("Dün Peñarol ile Łódź'da çalıştık").unwrap();
+        assert_eq!(plain, "Dün Penarol ile Lodz'da çalıştık");
+        assert_eq!(
+            restore_letters("Yesterday we worked with Penarol in Lodz.", &changed),
+            "Yesterday we worked with Peñarol in Łódź."
+        );
+        assert!(plain_letters("Çağrı ılık süt içti").is_none());
     }
 }
