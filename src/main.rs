@@ -423,14 +423,21 @@ fn run_mt_jobs(args: JobArgs) -> anyhow::Result<()> {
         let source = language_code(&job.src)?;
         let t0 = Instant::now();
         let mut tr = serde_json::Map::new();
+        let (mut src, mut check) = (String::new(), Vec::new());
         for t in codes(&job.tgt)? {
-            let text = offline::translate_long(&engines, &job.text, source, &t)?;
-            tr.insert(t, text.into());
+            let out = offline::translate_long(&engines, &job.text, source, &t)?;
+            if out.check {
+                check.push(t.clone());
+            }
+            src = out.src;
+            tr.insert(t, out.text.into());
         }
         let proc_s = t0.elapsed().as_secs_f64();
         write_line(
             &mut out,
-            &serde_json::json!({"id": job.id, "tr": tr, "proc_s": proc_s}),
+            &serde_json::json!({
+                "id": job.id, "src": src, "tr": tr, "check": check, "proc_s": proc_s
+            }),
         )?;
     }
     Ok(())

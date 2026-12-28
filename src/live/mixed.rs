@@ -38,7 +38,10 @@ fn scale(word: &str, lang: &str) -> Option<(u64, String)> {
             ("thousand", 1_000),
             ("hundred", 100),
         ],
-        _ => return None,
+        _ => {
+            let v = super::numex::scale_word(word, lang)?;
+            return Some((v as u64, String::new()));
+        }
     };
     let word = super::numex::lower(word, lang);
     table.iter().find_map(|(name, v)| {
@@ -56,17 +59,26 @@ fn small_word(word: &str) -> Option<u64> {
 
 /// `t`nin başındaki tam sayı ve varsa çarpanı.
 fn group(t: &str, lang: &str, first: bool) -> Option<Group> {
-    let number = if lang == "tr" {
-        re!(r"^(\d{1,3}(?:\.\d{3})+|\d+)")
-    } else {
-        re!(r"^(\d{1,3}(?:,\d{3})+|\d+)")
+    let number = match lang {
+        "tr" | "de" => re!(r"^(\d{1,3}(?:\.\d{3})+|\d+)"),
+        "ru" => re!(r"^(\d{1,3}(?:[ \x{a0}\x{202f}]\d{3})+|\d+)"),
+        _ => re!(r"^(\d{1,3}(?:,\d{3})+|\d+)"),
     };
     let word = re!(r"^[^\W\d_]+");
     let (value, mut end) = match number.find(t) {
-        Some(m) => (m.as_str().replace(['.', ','], "").parse().ok()?, m.end()),
+        Some(m) => (
+            m.as_str()
+                .replace(['.', ',', ' ', '\u{a0}', '\u{202f}'], "")
+                .parse()
+                .ok()?,
+            m.end(),
+        ),
         None if lang == "tr" && !first => {
             let m = word.find(t)?;
-            (small_word(m.as_str())?, m.end())
+            // "208 bin bir lira"; ama "5 bin bir araya gelen".
+            let one = re!(r"^bir (?i:lira|tl|euro|avro|dolar|kuruş|kişi)").is_match(t);
+            let value = small_word(m.as_str()).or_else(|| one.then_some(1))?;
+            (value, m.end())
         }
         None => return None,
     };
@@ -116,7 +128,11 @@ pub fn join(text: &str, lang: &str, write: fn(u64) -> String) -> String {
         while below > 1 && ending.is_empty() {
             let rest = &text[end..];
             let skip = match lang {
-                "en" if rest.starts_with(" and ") => 5,
+                "en" if rest.starts_with(" and ") => " and ".len(),
+                "de" if rest.starts_with(" und ") => " und ".len(),
+                "ru" if rest.starts_with(" и ") => " и ".len(),
+                "ar" if rest.starts_with(" و ") => " و ".len(),
+                "ar" if rest.starts_with(" و") => " و".len(),
                 _ if rest.starts_with(' ') => 1,
                 _ => break,
             };
@@ -171,6 +187,8 @@ mod tests {
                 ("4 bin 6 öğrenci", "4006 öğrenci"),
                 ("14 bin beş yüz oy", "14.500 oy"),
                 ("14 bin beş oy", "14.005 oy"),
+                ("208 bin bir TL'ye", "208.001 TL'ye"),
+                ("5 bin bir araya geldi", "5 bin bir araya geldi"),
                 ("3 milyon dört yüz on iki bin", "3.412.000"),
                 ("üç milyon 412 bin", "3.412.000"),
                 ("14 bin kişi", "14 bin kişi"),

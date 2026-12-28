@@ -376,13 +376,13 @@ async fn translate_text(
         }));
     }
     let engines = state.engines.clone();
-    let translation = blocking(move || {
+    let out = blocking(move || {
         Ok(offline::translate_long(
             &engines, &req.text, &source, &target,
         )?)
     })
     .await?;
-    Ok(Json(serde_json::json!({ "translation": translation })).into_response())
+    Ok(Json(serde_json::json!({ "translation": out.text, "check": out.check })).into_response())
 }
 
 // --- canlı oturum ---------------------------------------------------------------

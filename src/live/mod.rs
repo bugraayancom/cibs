@@ -5,6 +5,7 @@
 //! * [`vad`]     — konuşma / sessizlik ayrımı
 //! * [`lanes`]   — tanıma ve çeviri iş parçacıkları
 //! * [`numex`]   — metindeki sayıları okuma, kaynakla çeviriyi karşılaştırma
+//! * [`amounts`] — çevirideki rakamların hedef dilin yazımına ve kaynağa uyması
 //! * [`english`] — İngilizce yazıyla sayılar, yıllar, fiyatlar
 //! * [`turkish`] — yazıyla sayılar ve Türkçe tanıma çıktısının onarımı
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
@@ -16,6 +17,7 @@
 //! * [`clock`]   — gerçek saat ve boş beklemeyi atlayan benzetim saati
 //! * [`session`] — hepsini birleştiren canlı oturum
 
+pub mod amounts;
 pub mod clock;
 pub mod draft;
 pub mod ear;

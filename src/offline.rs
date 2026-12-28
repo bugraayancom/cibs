@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, MtContext};
 use crate::error::{Error, Result};
+use crate::live::numex;
 use crate::live::policy::HypothesisKind;
 use crate::live::session::Engines;
 use crate::live::text::{ends_sentence, join_words, Word};
@@ -160,23 +161,48 @@ pub fn translate_text(
     mt.translate_blocking(text, source, target, context)
 }
 
-/// Uzun metni cümle cümle çevirir; çıktı sınırına takılıp kesilmez.
-pub fn translate_long(engines: &Engines, text: &str, source: &str, target: &str) -> Result<String> {
-    let mut paragraphs = Vec::new();
-    for paragraph in text.lines() {
+/// Yazılı metnin çevirisi.
+#[derive(Debug, Clone, Default)]
+pub struct Translated {
+    /// Çevirmene giden, sayıları rakama çevrilmiş yazım.
+    pub src: String,
+    pub text: String,
+    /// Canlı satırdaki uyarının karşılığı: sayılar kaynağı tutmuyor.
+    pub check: bool,
+}
+
+/// Uzun metni cümle cümle çevirir; çıktı sınırına takılıp kesilmez. Her cümle
+/// canlı satırla aynı yazımdan ve aynı sayı denetiminden geçer.
+pub fn translate_long(
+    engines: &Engines,
+    text: &str,
+    source: &str,
+    target: &str,
+) -> Result<Translated> {
+    let mut out = Translated::default();
+    for (i, paragraph) in text.lines().enumerate() {
         let mut previous: Vec<(String, String)> = Vec::new();
-        let mut out = Vec::new();
+        let (mut srcs, mut texts) = (Vec::new(), Vec::new());
         for sentence in sentences(paragraph) {
+            let sentence = crate::live::session::written(&sentence, source);
+            let sentence = engines.glossary.correct(&sentence, source);
             let t = translate_text(engines, &sentence, source, target, &previous)?;
-            out.push(t.clone());
+            out.check |= source != target && numex::suspicious(&sentence, source, &t, target);
+            srcs.push(sentence.clone());
+            texts.push(t.clone());
             previous.push((sentence, t));
             if previous.len() > 2 {
                 previous.remove(0);
             }
         }
-        paragraphs.push(join_words(out.iter().map(String::as_str)));
+        for (whole, parts) in [(&mut out.src, srcs), (&mut out.text, texts)] {
+            if i > 0 {
+                whole.push('\n');
+            }
+            whole.push_str(&join_words(parts.iter().map(String::as_str)));
+        }
     }
-    Ok(paragraphs.join("\n"))
+    Ok(out)
 }
 
 /// Metni cümlelere böler.

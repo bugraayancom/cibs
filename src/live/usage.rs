@@ -34,9 +34,14 @@ pub fn for_translator<'a>(text: &'a str, source: &str) -> Cow<'a, str> {
     if source != "tr" {
         return Cow::Borrowed(text);
     }
+    // "Kuruştur"u model "kuru" sanır ("631 dry").
+    let text = match re!(r"\bkuruştur\b").replace_all(text, "kuruş") {
+        Cow::Borrowed(_) => Cow::Borrowed(text),
+        Cow::Owned(t) => Cow::Owned(t),
+    };
     // Başka ülkenin lirası ("Suriye lirası") ekini zaten taşır, eşleşmez.
-    re!(r"(\bTürk )?\b(?:(?i:lira)|TL)(?:['’]?([a-zçğıöşü]+))?\b").replace_all(
-        text,
+    let spelled = re!(r"(\bTürk )?\b(?:(?i:lira)|TL)(?:['’]?([a-zçğıöşü]+))?\b").replace_all(
+        &text,
         |c: &Captures| {
             let ending = c.get(2).map_or("", |m| m.as_str());
             match of_turkey(ending) {
@@ -44,7 +49,11 @@ pub fn for_translator<'a>(text: &'a str, source: &str) -> Cow<'a, str> {
                 _ => c[0].to_string(),
             }
         },
-    )
+    );
+    match spelled {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(t) => Cow::Owned(t),
+    }
 }
 
 /// Çevirideki düzenli kusurları giderir; `text` kaynak cümledir.
@@ -86,47 +95,133 @@ pub fn tidy(translation: &str, target: &str, text: &str, source: &str) -> String
     out
 }
 
-/// Hızlı modelin "lira"da yuttuğu harf: "турецких ли.", "Lra".
+/// Hızlı modelin "lira"da bozduğu ek: "турецких ли.", "турецких лий", "Lra".
 pub fn whole_lira(translation: String, target: &str) -> String {
     let fixed = match target {
-        "ru" => re!(r"(турецк\p{L}+ ли)\b").replace_all(&translation, "${1}р"),
-        "de" => re!(r"\bLra\b").replace_all(&translation, "Lira"),
+        // Çoğul tamlayanın ardından yalnız "лир" gelebilir.
+        "ru" => {
+            let t = re!(r"\b(турецких) (?:ли(?:й|ры|я|и)?|литров)\b")
+                .replace_all(&translation, "$1 лир");
+            re!(r"\b(турецк\p{L}+) литр")
+                .replace_all(&t, "$1 лир")
+                .into_owned()
+        }
+        "de" => {
+            let t = re!(r"\bLra\b").replace_all(&translation, "Lira");
+            re!(r"\b([Tt]ürk)(?:in)?(isch\p{L}*) (?:Lora|[Ll]å)")
+                .replace_all(&t, "${1}${2} Lira")
+                .into_owned()
+        }
         _ => return translation,
     };
+    fixed
+}
+
+/// Ara İngilizcede kuruş "cents"tir: ikinci model "kuruş"u bilmez, çekemez.
+/// Hedefte [`own_currency`] geri çevirir.
+pub fn pivot_currency(pivot: String) -> String {
+    re!(r"\bkuru[sş](?:es|lar)?\b")
+        .replace_all(&pivot, "cents")
+        .into_owned()
+}
+
+/// Kuruş sent değildir: kaynak kuruş diyorsa çeviride de kuruş kalır.
+pub fn own_currency(translation: String, target: &str, text: &str, source: &str) -> String {
+    let said = currencies(text, source);
+    if source != "tr" || !said[KURUS] || said[CENT] {
+        return translation;
+    }
+    let ending = |word: &str, pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .find(|(e, _)| *e == word)
+            .map(|(_, k)| (*k).to_string())
+    };
+    let fixed =
+        match target {
+            "en" => re!(r"\b(?:[Cc]ents?|[Pp]enn(?:y|ies)|[Pp]ence)\b")
+                .replace_all(&translation, "kuruş"),
+            "de" => re!(r"\bCents?\b|\bPfennige?n?\b").replace_all(&translation, "Kuruş"),
+            "ru" => re!(r"\bцент(а|у|ом|е|ы|ов|ам|ами|ах)?\b").replace_all(
+                &translation,
+                |c: &Captures| match c.get(1).map_or("", |m| m.as_str()) {
+                    "ы" => "куруши".to_string(),
+                    "ов" => "курушей".to_string(),
+                    "ом" => "курушем".to_string(),
+                    e => format!("куруш{e}"),
+                },
+            ),
+            "ar" => re!(r"(سنتات|سنتًا|سنتاً|سنتا|سنتين|سنت)(\P{L}|$)").replace_all(
+                &translation,
+                |c: &Captures| {
+                    ending(
+                        &c[1],
+                        &[
+                            ("سنتات", "قروش"),
+                            ("سنتًا", "قرشًا"),
+                            ("سنتاً", "قرشاً"),
+                            ("سنتا", "قرشا"),
+                            ("سنتين", "قرشين"),
+                            ("سنت", "قرش"),
+                        ],
+                    )
+                    .unwrap_or_default()
+                        + &c[2]
+                },
+            ),
+            _ => return translation,
+        };
     fixed.into_owned()
 }
 
 const LIRA: usize = 0;
+const KURUS: usize = 4;
+const CENT: usize = 5;
 
-/// Metinde geçen para birimleri: lira, dolar, avro, sterlin.
-fn currencies(text: &str, lang: &str) -> [bool; 4] {
+/// Metinde geçen para birimleri: lira, dolar, avro, sterlin, kuruş, sent.
+fn currencies(text: &str, lang: &str) -> [bool; 6] {
     let words = match lang {
         "tr" => [
             r"\blira|\btl\b|₺",
             r"\bdolar|\$",
             r"\bavro|\beuro|€",
             r"\bsterlin|£",
+            r"\bkuruş",
+            r"\bsent\b|¢",
         ],
         "en" => [
             r"\bliras?\b|\btl\b|\btry\b|₺",
             r"\bdollars?\b|\$",
             r"\beuros?\b|€",
             r"\bpounds?\b|\bsterling\b|£",
+            r"\bkuru[sş]",
+            r"\bcents?\b|¢",
         ],
-        "de" => [r"\blira\b|\btl\b|₺", r"dollar|\$", r"euro|€", r"pfund|£"],
+        "de" => [
+            r"\blira\b|\btl\b|₺",
+            r"dollar|\$",
+            r"euro|€",
+            r"pfund|£",
+            r"\bkuru[sş]",
+            r"\bcents?\b|¢",
+        ],
         "ru" => [
             r"\bлир|\btl\b|₺",
-            r"доллар|\$",
+            r"долл|\$",
             r"евро|€",
             r"фунт|стерлинг|£",
+            r"\bкуруш",
+            r"\bцент(?:а|у|ом|е|ы|ов|ам|ами|ах)?\b|¢",
         ],
         "ar" => [
             r"لير|\btl\b|₺",
             r"دولار|\$",
             r"يورو|€",
             r"جنيه|استرليني|إسترليني|£",
+            r"قرش|قروش",
+            r"\bو?سنت(?:ا|ات|ين)?\b|¢",
         ],
-        _ => ["₺", r"\$", "€", "£"],
+        _ => ["₺", r"\$", "€", "£", r"\bkuruş", "¢"],
     };
     static ALL: LazyLock<std::sync::Mutex<std::collections::HashMap<&'static str, Regex>>> =
         LazyLock::new(Default::default);
@@ -139,7 +234,8 @@ fn currencies(text: &str, lang: &str) -> [bool; 4] {
     })
 }
 
-/// Çevirinin uydurduğu para birimi sayısı: kaynakta lira varken "$".
+/// Çevirinin uydurduğu para birimi sayısı (kaynakta lira varken "$") ve
+/// çeviride adı hiç geçmeyen lira ile kuruş.
 pub fn wrong_currencies(text: &str, source: &str, translation: &str, target: &str) -> usize {
     let known = |l: &str| matches!(l, "tr" | "en" | "de" | "ru" | "ar");
     if !known(source) {
@@ -147,10 +243,13 @@ pub fn wrong_currencies(text: &str, source: &str, translation: &str, target: &st
     }
     let (s, t) = (currencies(text, source), currencies(translation, target));
     // Başka ülkelerin doları, "pound" ağırlık... kaynakta para yoksa sorulmaz.
-    if !s.contains(&true) || (s[LIRA] && t[LIRA] && s == t) {
+    if !s.contains(&true) || s == t {
         return 0;
     }
-    (0..4).filter(|&i| t[i] && !s[i]).count()
+    let lost = |i: usize| known(target) && source == "tr" && s[i] && !t[i];
+    (0..s.len()).filter(|&i| t[i] && !s[i]).count()
+        + usize::from(lost(LIRA))
+        + usize::from(lost(KURUS))
 }
 
 #[cfg(test)]
@@ -187,6 +286,25 @@ mod tests {
         assert_eq!(whole_lira(ru, "ru"), "Билет стоит 20 турецких лир.");
         let ok = "Это 20 турецких лир, не так ли?".to_string();
         assert_eq!(whole_lira(ok.clone(), "ru"), ok);
+        let ru = "Бюджет — 250 миллиардов турецких лий.".to_string();
+        assert_eq!(
+            whole_lira(ru, "ru"),
+            "Бюджет — 250 миллиардов турецких лир."
+        );
+    }
+
+    #[test]
+    fn kurus_is_not_a_cent() {
+        let k = |h: &str, l: &str| own_currency(h.to_string(), l, "Ekmek 50 kuruş.", "tr");
+        assert_eq!(k("Bread is 50 cents.", "en"), "Bread is 50 kuruş.");
+        assert_eq!(k("Brot kostet 50 Cent.", "de"), "Brot kostet 50 Kuruş.");
+        assert_eq!(k("Хлеб стоит 50 центов.", "ru"), "Хлеб стоит 50 курушей.");
+        assert_eq!(k("الخبز 50 سنتا.", "ar"), "الخبز 50 قرشا.");
+        assert_eq!(k("ليرة و50 سنتا", "ar"), "ليرة و50 قرشا");
+        let cents = own_currency("50 cents".into(), "en", "50 sent", "tr");
+        assert_eq!(cents, "50 cents");
+        assert_eq!(wrong_currencies("50 kuruş", "tr", "50 Cent", "de"), 2);
+        assert_eq!(wrong_currencies("50 kuruş", "tr", "50 Kuruş", "de"), 0);
     }
 
     #[test]
@@ -221,7 +339,7 @@ mod tests {
         let bad = |s: &str, h: &str, l: &str| wrong_currencies(s, "tr", h, l);
         assert_eq!(
             bad("Bütçe 7 milyar lira", "The budget is $7 billion", "en"),
-            1
+            2
         );
         assert_eq!(
             bad("Bütçe 7 milyar lira", "The budget is 7 billion lira", "en"),
@@ -231,7 +349,9 @@ mod tests {
             bad("Dolar 40 lirayı geçti", "The dollar passed 40 lira", "en"),
             0
         );
-        assert_eq!(bad("Kira 15 TL", "Арендная плата 15 долларов", "ru"), 1);
+        assert_eq!(bad("Bütçe 303 kuruştur", "The budget is 303.", "en"), 1);
+        assert_eq!(bad("Kira 15 TL", "Die Miete beträgt 15.", "de"), 1);
+        assert_eq!(bad("Kira 15 TL", "Арендная плата 15 долларов", "ru"), 2);
         assert_eq!(bad("Kira 15 avro", "Die Miete beträgt 15 Euro", "de"), 0);
         // Kaynakta para yok: "pound" ağırlıktır.
         assert_eq!(bad("3 libre et", "3 pounds of meat", "en"), 0);

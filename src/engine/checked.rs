@@ -4,7 +4,7 @@
 
 use super::{Cancel, MtContext, PivotCache, TextTranslator};
 use crate::error::Result;
-use crate::live::{names, numex, usage};
+use crate::live::{amounts, names, numex, usage};
 
 /// Güçlü modelin Türkçe-İngilizce ayağı COMET puanını 20 yönün 17'sinde %95
 /// aralığın dışında yükseltti (yön başına 201-213 cümle, FLEURS + NTREX);
@@ -89,6 +89,12 @@ impl CheckedTranslator {
             None => {
                 let p = first.translate(text, source, middle, context, cancel)?;
                 let p = usage::tidy(&p, middle, text, source);
+                let p = if middle == PIVOT && source == "tr" {
+                    usage::pivot_currency(p)
+                } else {
+                    p
+                };
+                let p = amounts::repaired(text, source, &p, middle);
                 if middle == PIVOT {
                     self.pivots.put(text, source, &p);
                 }
@@ -147,13 +153,17 @@ impl TextTranslator for CheckedTranslator {
             }
             r => r?,
         };
-        let judge = |t: String| Candidate {
-            faults: (
-                numex::compare(text, source, &t, target).count()
-                    + usage::wrong_currencies(text, source, &t, target),
-                names::lost(&context.terms, &t, target).len(),
-            ),
-            text: t,
+        let judge = |t: String| {
+            let t = usage::own_currency(t, target, text, source);
+            let t = amounts::repaired(text, source, &t, target);
+            Candidate {
+                faults: (
+                    numex::compare(text, source, &t, target).count()
+                        + usage::wrong_currencies(text, source, &t, target),
+                    names::lost(&context.terms, &t, target).len(),
+                ),
+                text: t,
+            }
         };
         let mut best = judge(first);
         if context.draft || best.faults == (0, 0) {
@@ -183,6 +193,24 @@ impl TextTranslator for CheckedTranslator {
                 if c.faults < best.faults {
                     best = c;
                     (model, spelling) = (m, t.to_string());
+                }
+            }
+        }
+        // Sayıyı hiçbir yazımıyla taşıyamadıysa cümle kısa sayılarla çevrilir,
+        // asılları çeviride yerine konur.
+        if let Some(short) = amounts::stand_ins(text, source).filter(|_| best.faults.0 > 0) {
+            for m in [Some(model), other_ok.then_some(!model)]
+                .into_iter()
+                .flatten()
+            {
+                let restored = run(m, &short.text)
+                    .ok()
+                    .and_then(|t| short.restore(&t, target));
+                if let Some(c) = restored.map(&judge).filter(|c| c.faults < best.faults) {
+                    best = c;
+                    if best.faults.0 == 0 {
+                        break;
+                    }
                 }
             }
         }

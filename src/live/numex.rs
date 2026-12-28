@@ -133,6 +133,17 @@ pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch 
     Mismatch { missing, invented }
 }
 
+/// Çarpan sözcüğünün değeri ("million", "ألف"); "5 m" gibi kısaltmalar sayılmaz.
+pub(super) fn scale_word(word: &str, lang: &str) -> Option<f64> {
+    let word = lower(word, lang);
+    LEXICONS
+        .get(lang)?
+        .scales
+        .get(word.as_str())
+        .copied()
+        .filter(|_| !matches!(word.as_str(), "m" | "k"))
+}
+
 /// Dil kurallarıyla küçük harfe çevirir.
 pub(super) fn lower(text: &str, lang: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -152,8 +163,16 @@ pub(super) fn lower(text: &str, lang: &str) -> String {
     out
 }
 
-/// Bir rakam öbeğinin bütün okunuşları ve en olası değeri.
-fn readings(token: &str) -> (Vec<f64>, Option<f64>) {
+/// Bir rakam öbeğinin bütün okunuşları ve en olası değeri. Ayraçları bilinen
+/// dilde tam üç basamaklı tek öbek belirsiz değildir: "28,075" İngilizcede
+/// 28075, Türkçede 28,075'tir.
+fn readings(token: &str, lang: &str) -> (Vec<f64>, Option<f64>) {
+    let last = token.rsplit(['.', ',']).next().map_or(0, str::len);
+    if last == 3 && token.matches(['.', ',']).count() == 1 {
+        if let Some(v) = super::amounts::strict(token, lang) {
+            return (vec![v], Some(v));
+        }
+    }
     let t: String = token
         .chars()
         .filter(|c| !c.is_whitespace() && *c != '\'')
@@ -204,7 +223,7 @@ fn readings(token: &str) -> (Vec<f64>, Option<f64>) {
 }
 
 /// Metni rakam öbeklerine ve sözcüklere böler (bayt aralıkları).
-fn tokens(t: &str, lang: &str) -> Vec<(usize, usize)> {
+pub(super) fn tokens(t: &str, lang: &str) -> Vec<(usize, usize)> {
     let c: Vec<(usize, char)> = t.char_indices().collect();
     let at = |i: usize| c.get(i).map(|x| x.1);
     let digit = |i: usize| at(i).is_some_and(|c| c.is_ascii_digit());
@@ -532,6 +551,10 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
         })
         .collect();
     raw = re!(r"(\d)،(\d)").replace_all(&raw, "$1,$2").into_owned();
+    if matches!(lang, "de" | "ru" | "ar") {
+        // "5 Millionen und 20 Tausend", "5 ملايين و20 ألف" de öyle.
+        raw = super::mixed::join(&raw, lang, |v| v.to_string());
+    }
     if lang == "zh" {
         raw = re!(r"(\d)\s?(千|万|亿)")
             .replace_all(&raw, |c: &Captures| {
@@ -657,7 +680,7 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
         }
         if w.starts_with(|c: char| c.is_ascii_digit()) {
             run.flush(&mut out);
-            let (all, best) = readings(w);
+            let (all, best) = readings(w, lang);
             all.into_iter().for_each(|v| out.may(v));
             if let Some(best) = best {
                 run.start(best, From::Digits);
