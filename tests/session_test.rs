@@ -83,8 +83,18 @@ fn run_with(
         // Akış parçaları, konuşmadan 0,4 sn önce başlar (kare sınırına yuvarlı).
         stream_starts: vec![0.5, 8.5],
     };
+    run_on(Box::new(recognizer), speech, targets, second, cfg)
+}
+
+fn run_on(
+    recognizer: Box<dyn Recognizer>,
+    speech: Vec<(f64, f64)>,
+    targets: &[&str],
+    second: Option<SecondEar>,
+    cfg: SessionConfig,
+) -> Vec<LiveEvent> {
     let engines = Engines {
-        asr: AsrRouter::single(AsrLane::spawn(Box::new(recognizer))),
+        asr: AsrRouter::single(AsrLane::spawn(recognizer)),
         mt: Some(
             MtLane::spawn(|| {
                 Ok(Box::new(EchoTranslator {
@@ -365,5 +375,63 @@ fn an_unmarked_sentence_end_does_not_hold_the_line_back() {
             .find(|e| e.kind == EventKind::Final && e.seg == lines[0].seg)
             .unwrap();
         assert!(shown.t_audio < 9.0, "{kind:?}: {}", shown.t_audio);
+    }
+}
+
+/// Gerçek modeller gibi, söz olmayan seste de bir şey "duyan" tanıyıcı.
+struct Inventive(ScriptedRecognizer);
+
+impl Recognizer for Inventive {
+    fn name(&self) -> String {
+        self.0.name()
+    }
+
+    fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: Option<&str>,
+        context: &AsrContext,
+    ) -> qwen3_asr::error::Result<Hypothesis> {
+        // Çözüm sürerken duraklama uzar; cümle o sırada kapanır.
+        std::thread::sleep(Duration::from_millis(300));
+        let mut h = self.0.transcribe(samples, language, context)?;
+        if h.words.is_empty() {
+            h.words = ["Thank", "you."]
+                .iter()
+                .enumerate()
+                .map(|(i, w)| Word::new(*w, 0.1 + 0.2 * i as f64, 0.25 + 0.2 * i as f64))
+                .collect();
+        }
+        Ok(h)
+    }
+}
+
+/// Cümle kapandıktan sonraki sessizlik yeniden çözülüp satır uydurulmaz.
+#[test]
+fn noise_after_a_closed_sentence_is_not_decoded() {
+    for step in 1..5 {
+        let end = 5.0 + 0.1 * f64::from(step);
+        let recognizer = Inventive(ScriptedRecognizer {
+            words: script(),
+            kind: HypothesisKind::Window,
+            stream_starts: Vec::new(),
+        });
+        let events = run_on(
+            Box::new(recognizer),
+            vec![(1.0, end), (9.0, 11.0)],
+            &["en"],
+            None,
+            SessionConfig::default(),
+        );
+        let lines: Vec<&str> = finals(&events).iter().map(|e| e.src.as_str()).collect();
+        assert_eq!(
+            lines,
+            [
+                "Sayın Bakan bugün Ankara'ya gitmedi.",
+                "Yarın gidecek.",
+                "Teşekkür ederim."
+            ],
+            "{end}"
+        );
     }
 }

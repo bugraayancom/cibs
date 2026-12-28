@@ -162,6 +162,9 @@ pub enum Msg {
     },
 }
 
+/// Bundan kısa ses (sn) söz sayılmaz.
+const LEAST_VOICE: f64 = 0.1;
+
 /// Süren konuşma parçası (iki uzun sessizlik arası).
 struct Utterance {
     id: u64,
@@ -574,6 +577,18 @@ impl LiveSession {
         let silence = self.tracker.silence_at(self.tracker.time());
         let speech_end = samples((now - silence).max(0.0));
         let settled_at = speech_end + samples(self.cfg.policy.hold_tail + 0.05);
+
+        // Cümle kapandı, ardından ses gelmedi: kalan gürültüyü çözmek "Thank
+        // you very much." gibi hiç söylenmemiş satırlar üretir.
+        let new_voice = self.tracker.voiced(secs(u.decoded_to), now);
+        let new_voice: f64 = new_voice.iter().map(|(a, b)| b - a).sum();
+        if silence > 0.0
+            && u.decoded_to > u.start
+            && !self.policy.is_open()
+            && new_voice < LEAST_VOICE
+        {
+            u.decoded_to = end;
+        }
 
         if self.over() {
             let covered = u.decoded_to >= settled_at.min(end) || end < u.start + samples(0.1);
