@@ -243,8 +243,6 @@ pub struct LiveSession {
 
     owner: u64,
     next_seg: usize,
-    /// Modelin bitirmediği satırın kapatılacağı duraklama (sn).
-    overdue: Option<f64>,
     open_src: String,
     open_stable: usize,
     open_tr: BTreeMap<String, String>,
@@ -301,7 +299,6 @@ impl LiveSession {
             next_utterance: 0,
             owner: OWNER.fetch_add(1, Ordering::Relaxed),
             next_seg: 0,
-            overdue: None,
             open_src: String::new(),
             open_stable: 0,
             open_tr: BTreeMap::new(),
@@ -603,7 +600,7 @@ impl LiveSession {
             self.decode(u, cut, true);
             return true;
         }
-        if let Some(cut) = self.overdue.take().map(samples) {
+        if let Some(cut) = self.overdue(secs(u.start), now).map(samples) {
             // Model duraklamada cümleyi bitirmedi, konuşma sürdü: sesi oraya
             // kadar yeniden çöz ve satırı kapat.
             if cut > u.start + samples(1.0) && cut < u.decoded_to {
@@ -800,22 +797,14 @@ impl LiveSession {
             audio_end,
             silence: self.tracker.silence_around(audio_end),
             looks_finished: self.looks_finished(hyp),
-            verb_final: matches!(self.language().as_deref(), Some("tr" | "fa")),
+            verb_final: self.verb_final(),
             pauses: self
                 .tracker
                 .pauses(start, audio_end, self.cfg.policy.predicate_gap),
-            predicate: match self.language().as_deref() {
-                Some("tr") => super::turkish::is_predicate,
-                Some("fa") => super::persian::is_predicate,
-                _ => |_| false,
-            },
+            predicate: self.predicate(),
             flush,
         };
         let decision = self.policy.observe(&obs);
-        self.overdue = (kind == HypothesisKind::Window)
-            .then(|| self.policy.overdue(&obs))
-            .flatten()
-            .map(|(_, p)| (p.0 + p.1) / 2.0);
         tracing::debug!(
             audio_end,
             silence = self.tracker.silence_at(audio_end),
@@ -850,6 +839,37 @@ impl LiveSession {
         }
         self.update_draft(self.tracker.silence_at(audio_end) >= self.cfg.policy.hold_tail);
         decision.trim_to
+    }
+
+    fn verb_final(&self) -> bool {
+        matches!(self.language().as_deref(), Some("tr" | "fa"))
+    }
+
+    fn predicate(&self) -> fn(&str) -> bool {
+        match self.language().as_deref() {
+            Some("tr") => super::turkish::is_predicate,
+            Some("fa") => super::persian::is_predicate,
+            _ => |_| false,
+        }
+    }
+
+    /// Açık satırın, bitirilmesi gecikmiş duraklaması (sn). Sıradaki çözüm
+    /// beklenmez: yavaş bilgisayarda çözümler seyrektir.
+    fn overdue(&self, start: f64, now: f64) -> Option<f64> {
+        let shortest = self.cfg.policy.predicate_gap;
+        let obs = Observation {
+            kind: HypothesisKind::Window,
+            words: Vec::new(),
+            timed: false,
+            audio_end: now,
+            silence: self.tracker.silence_at(now),
+            pauses: self.tracker.pauses(start, now, shortest),
+            looks_finished: false,
+            predicate: self.predicate(),
+            verb_final: self.verb_final(),
+            flush: false,
+        };
+        self.policy.overdue(&obs).map(|(_, p)| (p.0 + p.1) / 2.0)
     }
 
     /// Türkçede yüklem sonda olduğundan cümlenin bittiği son sözcükten

@@ -81,7 +81,7 @@ impl Default for PolicyConfig {
             max_sentence_words: 45,
             predicate_gap: 0.2,
             predicate_wait: 2.5,
-            pause_wait: 6.0,
+            pause_wait: 4.0,
             verb_final_wait: 10.0,
             overlap: 0.2,
         }
