@@ -5,6 +5,7 @@
 //! * [`vad`]     — konuşma / sessizlik ayrımı
 //! * [`lanes`]   — tanıma ve çeviri iş parçacıkları
 //! * [`numex`]   — metindeki sayıları okuma, kaynakla çeviriyi karşılaştırma
+//! * [`english`] — İngilizce yazıyla sayılar, yıllar, fiyatlar
 //! * [`turkish`] — yazıyla sayılar ve Türkçe tanıma çıktısının onarımı
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
 //! * [`secondpass`] — biten Türkçe cümlenin ikinci dinleyişle düzeltilmesi
@@ -18,6 +19,7 @@
 pub mod clock;
 pub mod draft;
 pub mod ear;
+pub mod english;
 pub mod event;
 pub mod lanes;
 pub mod names;

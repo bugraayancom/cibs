@@ -1218,6 +1218,7 @@ impl LiveSession {
 pub fn written(text: &str, lang: &str) -> String {
     match lang {
         "tr" => super::turkish::written(text),
+        "en" => super::english::digits(text),
         _ => text.to_string(),
     }
 }

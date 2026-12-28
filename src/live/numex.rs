@@ -8,6 +8,7 @@
 //! ([`Numbers::possible`]; "1.400" hem 1400 hem 1,4 olabilir). Kaynağın kesin
 //! değeri, çevirinin olası değerleri arasında yoksa sayı kayıptır.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -507,6 +508,11 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
     let lex = LEXICONS.get(lang).unwrap_or(&NONE);
     let mut out = Numbers::default();
 
+    // "nineteen eighty-four" 19 ile 84 değildir.
+    let text = match lang {
+        "en" => Cow::Owned(super::english::digits(text)),
+        _ => Cow::Borrowed(text),
+    };
     let mut raw: String = text
         .chars()
         .map(|c| match c {
@@ -528,6 +534,12 @@ pub fn numbers(text: &str, lang: &str) -> Numbers {
                 format!("{} {scale} ", &c[1])
             })
             .into_owned();
+    }
+    if lang == "tr" {
+        raw = re!(r"(?i)\byarım (milyon|milyar)")
+            .replace_all(&raw, "0,5 $1")
+            .into_owned();
+        raw = re!(r"(\d) buçuk\b").replace_all(&raw, "$1,5").into_owned();
     }
     // "saat 15.30", "15.30 Uhr": ondalık sayı değil, saat.
     raw = re!(r"(?i)(\bsaat\p{L}*\s\d{1,2})\.([0-5]\d\b)")
@@ -927,6 +939,24 @@ mod tests {
         assert!(!ok("2019 yılında", "tr", "in that year", "en"));
         assert!(!ok("o yıl", "tr", "in 2019", "en"));
         assert!(!ok("1755'te", "tr", "in 1750 five", "en"));
+    }
+
+    #[test]
+    fn reads_english_the_way_it_is_said() {
+        assert!(ok("in nineteen eighty-four", "en", "1984'te", "tr"));
+        assert!(!ok("in nineteen eighty-four", "en", "1994'te", "tr"));
+        assert!(ok(
+            "two to three hundred people",
+            "en",
+            "200 ila 300 kişi",
+            "tr"
+        ));
+        assert!(ok("zero point five percent", "en", "yüzde 0,5", "tr"));
+        assert!(ok("five dollars and fifty cents", "en", "5,50 dolar", "tr"));
+        assert!(ok("1980'lerde", "tr", "in the nineteen eighties", "en"));
+        assert!(ok("the twenty-first century", "en", "21. yüzyıl", "tr"));
+        assert!(ok("half a million", "en", "yarım milyon", "tr"));
+        assert!(ok("two and a half million", "en", "2 buçuk milyon", "tr"));
     }
 
     #[test]
