@@ -131,6 +131,23 @@ pub fn join_split_i(text: &str) -> String {
     out.join(" ")
 }
 
+/// `looks_finished`in emin hali: adlarla karışan ekler sayılmaz ("kadar",
+/// "kadın", "artık", "saati"; geniş zamanın yalın eki "gider").
+pub fn is_predicate(word: &str) -> bool {
+    let w = lower(word, "tr");
+    let w = w.trim_matches(|c: char| !c.is_alphabetic());
+    if matches!(w, "var" | "yok" | "değil") {
+        return true;
+    }
+    w.chars().count() > 3
+        && !matches!(w, "şimdi" | "kendi" | "yedi" | "altı")
+        // Geçmiş zamanda "t" yalnız sert ünsüzden sonra gelir: "arttı", ama "saati".
+        && re!(
+            r"(?:(?:[^fstkçşhpt]d|[fstkçşhp]t)[ıiuü](?:l[ae]r)?|[dt][ıiuü]r(?:l[ae]r)?|yor(?:um|sun|uz|sunuz|lar)?|[ae]c[ae](?:k(?:l[ae]r|s[ıi]n(?:[ıi]z)?)?|ğ[ıi][mz])|m[ıiuü]ş(?:l[ae]r)?|m[ae]l[ıi](?:y[ıi][mz])?)$"
+        )
+        .is_match(w)
+}
+
 /// Sözcük, cümle bitiren bir yükleme benziyor mu ("geldi", "gidecekler",
 /// "önemlidir", "var")? Yanılırsa yalnız kapanış birkaç yüz ms oynar.
 pub fn looks_finished(word: &str) -> bool {
@@ -412,5 +429,25 @@ mod tests {
     fn separate_numbers_do_not_merge() {
         assert_eq!(digits("yirmi otuz kişi"), "20 30 kişi");
         assert_eq!(digits("yirmi beş, otuz iki"), "25, 32");
+    }
+
+    #[test]
+    fn only_sure_predicates_close_an_unmarked_sentence() {
+        for w in [
+            "arttı",
+            "geldi",
+            "yapılıyor",
+            "gidecekler",
+            "önemlidir",
+            "değil",
+            "bitti,",
+        ] {
+            assert!(super::is_predicate(w), "{w}");
+        }
+        for w in [
+            "kadar", "kadın", "artık", "saati", "diğer", "kararlar", "kendi", "adım", "şirketi",
+        ] {
+            assert!(!super::is_predicate(w), "{w}");
+        }
     }
 }

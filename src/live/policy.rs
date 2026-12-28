@@ -13,7 +13,10 @@
 //! 2. Bir cümle, kesinleşmiş bir cümle sonu işaretiyle ya da uzun bir duraklama
 //!    ile **kapanır**. Ancak kapanan cümle kalıcı olarak çevrilir.
 //! 3. Ses yalnız kapanan cümlenin sonunda, küçük bir payla **kırpılır**.
-//! 4. Hiç nokta koymayan bir konuşmacı için üst sınır vardır; o durumda en
+//! 4. Model, duraklanan yerde cümleyi bitirmeden yazmayı sürdürürse satır
+//!    sonsuza dek beklemez: duraklamadan sonra belli bir süre konuşulmuşsa
+//!    cümle orada kapanır (`overdue`).
+//! 5. Hiç nokta koymayan bir konuşmacı için üst sınır vardır; o durumda en
 //!    yakın virgülden ya da en uzun duraklamadan bölünür ve bu işaretlenir.
 
 use super::text::{
@@ -49,6 +52,15 @@ pub struct PolicyConfig {
     pub max_sentence_secs: f64,
     pub max_verb_final_secs: f64,
     pub max_sentence_words: usize,
+    /// Cümle sonu sayılabilecek en kısa duraklama; yalnız yüklemden sonra (sn).
+    pub predicate_gap: f64,
+    /// Bir duraklamadan sonra, model cümleyi bitirmese de en çok bu kadar
+    /// konuşma beklenir (sn): duraklamadan önceki sözcük yüklemse...
+    pub predicate_wait: f64,
+    /// ...değilse...
+    pub pause_wait: f64,
+    /// ...ve değilse, yüklemi sonda olan dillerde.
+    pub verb_final_wait: f64,
     /// Kırpılan sesten geride bırakılan pay (sn).
     pub overlap: f64,
 }
@@ -67,6 +79,10 @@ impl Default for PolicyConfig {
             max_sentence_secs: 14.0,
             max_verb_final_secs: 22.0,
             max_sentence_words: 45,
+            predicate_gap: 0.2,
+            predicate_wait: 2.5,
+            pause_wait: 6.0,
+            verb_final_wait: 10.0,
             overlap: 0.2,
         }
     }
@@ -102,6 +118,8 @@ pub struct Observation {
     /// Son sözcük cümle bitiren bir yükleme benziyor mu? Yalnız kısa
     /// sessizlikte, ardından söz gelmeden kapatırken sorulur.
     pub looks_finished: bool,
+    /// Sözcük cümle bitiren bir yüklem mi? Emin olunmayan sözcüğe "hayır" der.
+    pub predicate: fn(&str) -> bool,
     /// Dilin yüklemi cümle sonunda mı?
     pub verb_final: bool,
     /// Konuşma parçası bitti: kalan her şey kesinleşsin.
@@ -208,6 +226,62 @@ impl CommitPolicy {
         !self.previous_tail.is_empty()
     }
 
+    /// Açık cümleyi bırakır; aynı sesin yeni çözümü onun yerine geçecek.
+    pub fn forget_open(&mut self) {
+        self.open.clear();
+        self.previous_tail.clear();
+        self.breaks.clear();
+    }
+
+    /// Üzerinden yeterince konuşma geçtiği halde modelin bitirmediği cümlenin
+    /// sonu: ondan önceki sözcük sayısı ve duraklama. Önce yüklemden sonraki
+    /// ilk, yoksa en uzun duraklama.
+    pub fn overdue(&self, obs: &Observation) -> Option<(usize, (f64, f64))> {
+        if obs.flush {
+            return None;
+        }
+        let words = self.open_words();
+        let first = words.first()?.start;
+        let wait = if obs.verb_final {
+            self.cfg.verb_final_wait
+        } else {
+            self.cfg.pause_wait
+        };
+        let candidates = || {
+            obs.pauses.iter().filter(|p| p.0 > first).map(|p| {
+                let n = words.iter().take_while(|w| w.mid() < p.0).count();
+                (n, *p, obs.audio_end - p.1)
+            })
+        };
+        let after_predicate = candidates()
+            .filter(|(_, p, waited)| {
+                p.1 - p.0 >= self.cfg.predicate_gap && *waited >= self.cfg.predicate_wait
+            })
+            .find_map(|(n, p, _)| {
+                // Sözcük zamanı duraklamanın bir iki sözcük gerisinde kalabilir
+                // (akan model geç yazar).
+                (n..=n + 2)
+                    .rev()
+                    .filter(|&k| k >= 3 && k < words.len())
+                    .find(|&k| {
+                        let w = &words[k - 1];
+                        (k <= n || w.start < p.1 + self.cfg.hold_tail) && (obs.predicate)(&w.text)
+                    })
+                    .map(|k| (k, p))
+            });
+        after_predicate.or_else(|| {
+            candidates()
+                .filter(|(n, p, waited)| {
+                    p.1 - p.0 >= self.cfg.doubtful_gap
+                        && *waited >= wait
+                        && *n >= self.cfg.pause_words
+                        && *n < words.len()
+                })
+                .max_by(|a, b| (a.1 .1 - a.1 .0).total_cmp(&(b.1 .1 - b.1 .0)))
+                .map(|(n, p, _)| (n, p))
+        })
+    }
+
     pub fn observe(&mut self, obs: &Observation) -> Decision {
         let fresh = self.fresh_words(obs);
         let settled = obs.flush || obs.silence >= self.cfg.hold_tail;
@@ -285,6 +359,7 @@ impl CommitPolicy {
         let mut near = obs
             .pauses
             .iter()
+            .filter(|p| p.1 - p.0 >= self.cfg.doubtful_gap)
             .filter(|p| p.0 - end <= 2.0 * TIME_SLACK && end - p.1 <= 2.0 * TIME_SLACK);
         let pause = near.next()?;
         let close = pause.0 - end <= TIME_SLACK && end - pause.1 <= TIME_SLACK;
@@ -414,6 +489,7 @@ impl CommitPolicy {
                             || obs
                                 .pauses
                                 .iter()
+                                .filter(|p| p.1 - p.0 >= self.cfg.doubtful_gap)
                                 .any(|p| p.0 > word.start && p.1 < n.end + 0.2);
                         obs.timed && paused && may_end_sentence(&word.text, &n.text)
                     }
@@ -443,6 +519,14 @@ impl CommitPolicy {
                 let n = self.open.len();
                 decision.closed.push(self.take(n, CloseReason::Pause));
                 continue;
+            }
+            // Pencereli modelde kesim yerini oturum, sesi duraklamaya kadar
+            // yeniden çözerek bulur; akan modelin metni geri alınamaz.
+            if obs.kind == HypothesisKind::Append {
+                if let Some((n, _)) = self.overdue(obs).filter(|(n, _)| *n <= self.open.len()) {
+                    decision.closed.push(self.take(n, CloseReason::Pause));
+                    continue;
+                }
             }
             if let Some(n) = self.overlong_cut(obs.verb_final) {
                 decision.closed.push(self.take(n, CloseReason::TooLong));

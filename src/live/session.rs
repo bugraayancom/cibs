@@ -186,6 +186,8 @@ struct Utterance {
     /// Açık cümlenin ardından duraklandı; konuşma yeniden başladıysa o an.
     paused: bool,
     resumed: Option<f64>,
+    /// Süren çözüm, bitmeyen satırı duraklamada kapatmak için.
+    cut: bool,
     /// Parça bitti, son sonuç bekleniyor.
     ending: bool,
     last: Hypothesis,
@@ -241,6 +243,8 @@ pub struct LiveSession {
 
     owner: u64,
     next_seg: usize,
+    /// Modelin bitirmediği satırın kapatılacağı duraklama (sn).
+    overdue: Option<f64>,
     open_src: String,
     open_stable: usize,
     open_tr: BTreeMap<String, String>,
@@ -297,6 +301,7 @@ impl LiveSession {
             next_utterance: 0,
             owner: OWNER.fetch_add(1, Ordering::Relaxed),
             next_seg: 0,
+            overdue: None,
             open_src: String::new(),
             open_stable: 0,
             open_tr: BTreeMap::new(),
@@ -530,6 +535,7 @@ impl LiveSession {
             window: 1.0,
             paused: false,
             resumed: None,
+            cut: false,
             ending: false,
             last: Hypothesis::default(),
         });
@@ -596,6 +602,15 @@ impl LiveSession {
             let cut = u.start + quietest_point(&audio, audio.len() * 6 / 10);
             self.decode(u, cut, true);
             return true;
+        }
+        if let Some(cut) = self.overdue.take().map(samples) {
+            // Model duraklamada cümleyi bitirmedi, konuşma sürdü: sesi oraya
+            // kadar yeniden çöz ve satırı kapat.
+            if cut > u.start + samples(1.0) && cut < u.decoded_to {
+                u.cut = true;
+                self.decode(u, cut, true);
+                return true;
+            }
         }
         let fresh = end.saturating_sub(u.decoded_to);
         let quiet = silence > self.cfg.policy.hold_tail;
@@ -701,6 +716,9 @@ impl LiveSession {
                 }
             }
         };
+        if std::mem::take(&mut u.cut) && !hyp.words.is_empty() {
+            self.policy.forget_open();
+        }
         let trim = self.observe(&hyp, start, HypothesisKind::Window, flush);
         if let Some(t) = trim {
             u.start = samples(t).clamp(u.start, u.decoded_to);
@@ -775,7 +793,7 @@ impl LiveSession {
         if !hyp.timed {
             spread_over_speech(&mut words, &self.tracker.voiced(start, audio_end));
         }
-        let decision = self.policy.observe(&Observation {
+        let obs = Observation {
             kind,
             words,
             timed: hyp.timed,
@@ -785,9 +803,19 @@ impl LiveSession {
             verb_final: matches!(self.language().as_deref(), Some("tr" | "fa")),
             pauses: self
                 .tracker
-                .pauses(start, audio_end, self.cfg.policy.doubtful_gap),
+                .pauses(start, audio_end, self.cfg.policy.predicate_gap),
+            predicate: match self.language().as_deref() {
+                Some("tr") => super::turkish::is_predicate,
+                Some("fa") => super::persian::is_predicate,
+                _ => |_| false,
+            },
             flush,
-        });
+        };
+        let decision = self.policy.observe(&obs);
+        self.overdue = (kind == HypothesisKind::Window)
+            .then(|| self.policy.overdue(&obs))
+            .flatten()
+            .map(|(_, p)| (p.0 + p.1) / 2.0);
         tracing::debug!(
             audio_end,
             silence = self.tracker.silence_at(audio_end),

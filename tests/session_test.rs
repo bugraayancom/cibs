@@ -329,3 +329,41 @@ fn speech_that_was_not_understood_is_marked_and_not_translated() {
     assert!(!first.is_empty());
     assert!(first.iter().all(|e| e.unsure && e.tr.is_empty()));
 }
+
+/// Model cümle sonuna nokta koymuyor ve konuşma sürüyor: satır, yüklemden
+/// sonraki kısa duraklamada kapanır, uzunluk sınırını beklemez.
+#[test]
+fn an_unmarked_sentence_end_does_not_hold_the_line_back() {
+    for kind in [HypothesisKind::Window, HypothesisKind::Append] {
+        let place = |text: &str, from: f64, to: f64| -> Vec<Word> {
+            let w: Vec<&str> = text.split(' ').collect();
+            let d = (to - from) / w.len() as f64;
+            w.iter()
+                .enumerate()
+                .map(|(i, w)| Word::new(*w, from + d * i as f64, from + d * (i as f64 + 0.95)))
+                .collect()
+        };
+        let mut words = place(
+            "karşı çıkanların sayısı geçen yıldan bu yana arttı",
+            1.0,
+            5.0,
+        );
+        words.extend(place(
+            "bilim insanları bu hayvanların yerini koklayarak bulduğunu ve geceleri avlandığını düşünüyor",
+            5.4,
+            12.5,
+        ));
+        let speech = vec![(1.0, 5.0), (5.4, 12.5)];
+        let events = run_with(kind, speech, &["en"], words, None, SessionConfig::default());
+        let lines = finals(&events);
+        let texts: Vec<&str> = lines.iter().map(|e| e.src.as_str()).collect();
+        assert_eq!(texts.len(), 2, "{kind:?}: {texts:?}");
+        assert!(texts[0].ends_with("arttı"), "{kind:?}: {texts:?}");
+        assert!(texts[1].starts_with("bilim"), "{kind:?}: {texts:?}");
+        let shown = events
+            .iter()
+            .find(|e| e.kind == EventKind::Final && e.seg == lines[0].seg)
+            .unwrap();
+        assert!(shown.t_audio < 9.0, "{kind:?}: {}", shown.t_audio);
+    }
+}

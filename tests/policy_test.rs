@@ -23,6 +23,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         audio_end,
         silence,
         pauses: Vec::new(),
+        predicate: |_| false,
         looks_finished: true,
         verb_final: true,
         flush: false,
@@ -208,6 +209,7 @@ fn breath_after_a_false_full_stop_does_not_split_the_sentence() {
     // Bazı modeller her çözümün sonuna nokta koyar.
     let mut p = policy();
     let doubtful = |text: &str, end: f64, silence: f64| Observation {
+        predicate: |_| false,
         looks_finished: false,
         ..window(text, 0.0, end, silence)
     };
@@ -309,6 +311,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
     let mut p = policy();
     let obs = |text: &str, end: f64, silence: f64| Observation {
         timed: false,
+        predicate: |_| false,
         looks_finished: false,
         verb_final: false,
         ..window(text, 0.0, end, silence)
@@ -335,6 +338,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
 #[test]
 fn unpunctuated_speech_closes_at_a_clear_pause_unless_the_verb_comes_last() {
     let obs = |verb_final: bool| Observation {
+        predicate: |_| false,
         looks_finished: false,
         verb_final,
         ..window("we met the minister and then left", 0.0, 4.3, 0.85)
@@ -432,4 +436,64 @@ fn nothing_is_written_for_empty_decodes() {
         ..window("", 0.0, 4.0, 4.0)
     });
     assert!(d.closed.is_empty() && d.open_text().is_empty());
+}
+
+#[test]
+fn a_finished_verb_before_a_pause_does_not_wait_for_punctuation() {
+    // Hiç nokta koymayan akan model: cümle yüklemde bitti, konuşma sürdü.
+    let obs = |text: &str, audio_end: f64| Observation {
+        kind: HypothesisKind::Append,
+        predicate: |w| w == "bitti",
+        looks_finished: false,
+        pauses: vec![(2.95, 3.2)],
+        ..window(text, 0.0, audio_end, 0.0)
+    };
+    let mut p = policy();
+    let d = p.observe(&obs("uzun süren çalışma nihayet bugün bitti yarın", 3.9));
+    assert!(d.closed.is_empty(), "devamı duyulmadan kapanmaz");
+    let d = p.observe(&obs(
+        "uzun süren çalışma nihayet bugün bitti yarın yeni bir işe başlıyoruz",
+        5.8,
+    ));
+    assert_eq!(closed(&d), ["uzun süren çalışma nihayet bugün bitti"]);
+}
+
+#[test]
+fn no_line_waits_longer_than_the_limit_after_a_pause() {
+    let cfg = PolicyConfig::default();
+    for (verb_final, wait) in [(false, cfg.pause_wait), (true, cfg.verb_final_wait)] {
+        let mut p = policy();
+        let mut closed_at = None;
+        for step in 8..60 {
+            let end = f64::from(step) * 0.5;
+            let text: Vec<String> = (0..step - 1).map(|i| format!("s{i}")).collect();
+            let d = p.observe(&Observation {
+                kind: HypothesisKind::Append,
+                looks_finished: false,
+                verb_final,
+                pauses: vec![(3.95, 4.35)],
+                ..window(&text.join(" "), 0.0, end, 0.0)
+            });
+            if !d.closed.is_empty() {
+                closed_at = Some(end);
+                break;
+            }
+        }
+        let waited = closed_at.expect("kapanmalı") - 4.35;
+        assert!(waited <= wait + 0.5, "{verb_final}: {waited}");
+    }
+}
+
+#[test]
+fn a_new_decode_up_to_the_pause_replaces_the_open_words() {
+    let mut p = policy();
+    let long = "a b c d e f g h i j k l m n o p r s t u";
+    p.observe(&window(long, 0.0, 10.4, 0.0));
+    p.forget_open();
+    let d = p.observe(&Observation {
+        flush: true,
+        ..window("a b c d e f", 0.0, 3.1, 0.2)
+    });
+    assert_eq!(closed(&d), ["a b c d e f"]);
+    assert_eq!(d.trim_to, Some(3.1));
 }

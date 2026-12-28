@@ -24,6 +24,7 @@ pub mod event;
 pub mod lanes;
 pub mod names;
 pub mod numex;
+pub mod persian;
 pub mod policy;
 pub mod secondpass;
 pub mod session;
