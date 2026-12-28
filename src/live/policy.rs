@@ -59,6 +59,8 @@ pub struct PolicyConfig {
     pub predicate_wait: f64,
     /// ...değilse...
     pub pause_wait: f64,
+    /// ...modelin cümle sonunu sık sık işaretlemediği dilde (Arapça)...
+    pub unmarked_wait: f64,
     /// ...ve değilse, yüklemi sonda olan dillerde.
     pub verb_final_wait: f64,
     /// Kırpılan sesten geride bırakılan pay (sn).
@@ -82,6 +84,7 @@ impl Default for PolicyConfig {
             predicate_gap: 0.2,
             predicate_wait: 2.5,
             pause_wait: 6.0,
+            unmarked_wait: 4.0,
             verb_final_wait: 14.0,
             overlap: 0.2,
         }
@@ -123,6 +126,8 @@ pub struct Observation {
     pub predicate: fn(&str, &str) -> bool,
     /// Dilin yüklemi cümle sonunda mı?
     pub verb_final: bool,
+    /// Model bu dilde cümle sonlarını sık sık noktasız mı bırakıyor?
+    pub unmarked: bool,
     /// Konuşma parçası bitti: kalan her şey kesinleşsin.
     pub flush: bool,
 }
@@ -246,6 +251,8 @@ impl CommitPolicy {
         let first = words.first()?.start;
         let wait = if obs.verb_final {
             self.cfg.verb_final_wait
+        } else if obs.unmarked {
+            self.cfg.unmarked_wait
         } else {
             self.cfg.pause_wait
         };

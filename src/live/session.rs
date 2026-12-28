@@ -798,6 +798,7 @@ impl LiveSession {
             silence: self.tracker.silence_around(audio_end),
             looks_finished: self.looks_finished(hyp),
             verb_final: self.verb_final(),
+            unmarked: self.language().as_deref() == Some("ar"),
             pauses: self
                 .tracker
                 .pauses(start, audio_end, self.cfg.policy.predicate_gap),
@@ -867,6 +868,7 @@ impl LiveSession {
             looks_finished: false,
             predicate: self.predicate(),
             verb_final: self.verb_final(),
+            unmarked: self.language().as_deref() == Some("ar"),
             flush: false,
         };
         self.policy.overdue(&obs).map(|(_, p)| (p.0 + p.1) / 2.0)

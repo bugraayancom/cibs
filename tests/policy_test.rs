@@ -24,6 +24,7 @@ fn window(text: &str, from: f64, audio_end: f64, silence: f64) -> Observation {
         silence,
         pauses: Vec::new(),
         predicate: |_, _| false,
+        unmarked: false,
         looks_finished: true,
         verb_final: true,
         flush: false,
@@ -210,6 +211,7 @@ fn breath_after_a_false_full_stop_does_not_split_the_sentence() {
     let mut p = policy();
     let doubtful = |text: &str, end: f64, silence: f64| Observation {
         predicate: |_, _| false,
+        unmarked: false,
         looks_finished: false,
         ..window(text, 0.0, end, silence)
     };
@@ -312,6 +314,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
     let obs = |text: &str, end: f64, silence: f64| Observation {
         timed: false,
         predicate: |_, _| false,
+        unmarked: false,
         looks_finished: false,
         verb_final: false,
         ..window(text, 0.0, end, silence)
@@ -339,6 +342,7 @@ fn full_stop_taken_back_after_a_pause_still_ends_the_sentence() {
 fn unpunctuated_speech_closes_at_a_clear_pause_unless_the_verb_comes_last() {
     let obs = |verb_final: bool| Observation {
         predicate: |_, _| false,
+        unmarked: false,
         looks_finished: false,
         verb_final,
         ..window("we met the minister and then left", 0.0, 4.3, 0.85)
@@ -480,7 +484,11 @@ fn a_conjunction_after_the_verb_keeps_the_line_open() {
 #[test]
 fn no_line_waits_longer_than_the_limit_after_a_pause() {
     let cfg = PolicyConfig::default();
-    for (verb_final, wait) in [(false, cfg.pause_wait), (true, cfg.verb_final_wait)] {
+    for (verb_final, unmarked, wait) in [
+        (false, false, cfg.pause_wait),
+        (false, true, cfg.unmarked_wait),
+        (true, false, cfg.verb_final_wait),
+    ] {
         let mut p = policy();
         let mut closed_at = None;
         for step in 8..60 {
@@ -490,6 +498,7 @@ fn no_line_waits_longer_than_the_limit_after_a_pause() {
                 kind: HypothesisKind::Append,
                 looks_finished: false,
                 verb_final,
+                unmarked,
                 pauses: vec![(3.95, 4.35)],
                 ..window(&text.join(" "), 0.0, end, 0.0)
             });
