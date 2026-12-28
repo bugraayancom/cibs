@@ -102,8 +102,10 @@ pub fn whole_lira(translation: String, target: &str) -> String {
         "ru" => {
             let t = re!(r"\b(турецких) (?:ли(?:й|ры|я|и)?|литров)\b")
                 .replace_all(&translation, "$1 лир");
-            re!(r"\b(турецк\p{L}+) литр")
-                .replace_all(&t, "$1 лир")
+            let t = re!(r"\b(турецк\p{L}+) литр").replace_all(&t, "$1 лир");
+            let t = re!(r"\bлир(?:ыми|асами)\b").replace_all(&t, "лирами");
+            re!(r"\b(турецкой) ли[ий]\b")
+                .replace_all(&t, "$1 лиры")
                 .into_owned()
         }
         "de" => {
@@ -120,7 +122,7 @@ pub fn whole_lira(translation: String, target: &str) -> String {
 /// Ara İngilizcede kuruş "cents"tir: ikinci model "kuruş"u bilmez, çekemez.
 /// Hedefte [`own_currency`] geri çevirir.
 pub fn pivot_currency(pivot: String) -> String {
-    re!(r"\bkuru[sş](?:es|lar)?\b")
+    re!(r"\b(?:kuru[sş](?:es|lar)?|penn(?:y|ies)|pence)\b")
         .replace_all(&pivot, "cents")
         .into_owned()
 }
@@ -174,7 +176,6 @@ pub fn own_currency(translation: String, target: &str, text: &str, source: &str)
     fixed.into_owned()
 }
 
-const LIRA: usize = 0;
 const KURUS: usize = 4;
 const CENT: usize = 5;
 
@@ -198,7 +199,7 @@ fn currencies(text: &str, lang: &str) -> [bool; 6] {
             r"\bcents?\b|¢",
         ],
         "de" => [
-            r"\blira\b|\btl\b|₺",
+            r"\bliras?\b|\btl\b|₺",
             r"dollar|\$",
             r"euro|€",
             r"pfund|£",
@@ -235,7 +236,7 @@ fn currencies(text: &str, lang: &str) -> [bool; 6] {
 }
 
 /// Çevirinin uydurduğu para birimi sayısı (kaynakta lira varken "$") ve
-/// çeviride adı hiç geçmeyen lira ile kuruş.
+/// kaynakta olup çeviride adı hiç geçmeyenler.
 pub fn wrong_currencies(text: &str, source: &str, translation: &str, target: &str) -> usize {
     let known = |l: &str| matches!(l, "tr" | "en" | "de" | "ru" | "ar");
     if !known(source) {
@@ -247,9 +248,7 @@ pub fn wrong_currencies(text: &str, source: &str, translation: &str, target: &st
         return 0;
     }
     let lost = |i: usize| known(target) && source == "tr" && s[i] && !t[i];
-    (0..s.len()).filter(|&i| t[i] && !s[i]).count()
-        + usize::from(lost(LIRA))
-        + usize::from(lost(KURUS))
+    (0..s.len()).filter(|&i| t[i] && !s[i]).count() + (0..CENT).filter(|&i| lost(i)).count()
 }
 
 #[cfg(test)]
@@ -352,6 +351,10 @@ mod tests {
         assert_eq!(bad("Bütçe 303 kuruştur", "The budget is 303.", "en"), 1);
         assert_eq!(bad("Kira 15 TL", "Die Miete beträgt 15.", "de"), 1);
         assert_eq!(bad("Kira 15 TL", "Арендная плата 15 долларов", "ru"), 2);
+        assert_eq!(
+            bad("Kira 15 TL", "Die Miete beträgt 15 Türkische Liras", "de"),
+            0
+        );
         assert_eq!(bad("Kira 15 avro", "Die Miete beträgt 15 Euro", "de"), 0);
         // Kaynakta para yok: "pound" ağırlıktır.
         assert_eq!(bad("3 libre et", "3 pounds of meat", "en"), 0);

@@ -67,9 +67,14 @@ impl Numbers {
     }
 
     fn holds(&self, v: f64) -> bool {
-        let tolerance = 1e-6 * v.abs().max(1.0);
-        self.possible.iter().any(|x| (x - v).abs() < tolerance)
+        // "45.000.004" ile "45.000.000" aynı sayı değildir.
+        self.possible.iter().any(|x| same(*x, v))
     }
+}
+
+/// İki değer, kayan noktanın payı dışında eşit mi?
+pub(super) fn same(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6 + 1e-12 * a.abs()
 }
 
 /// Karşılaştırmanın sonucu: çeviride olmayan ve kaynakta bulunmayan değerler.

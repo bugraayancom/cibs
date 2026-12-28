@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::numex::{self, re};
+use super::numex::{self, re, same};
 
 /// Dilin binlik ayracı ve ondalık imi; bilinmiyorsa `None`.
 fn signs(lang: &str) -> Option<(char, char)> {
@@ -140,10 +140,6 @@ fn amounts(t: &str, lang: &str) -> Vec<Amount> {
         i += 1;
     }
     out
-}
-
-fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-6 * a.abs().max(1.0)
 }
 
 /// Kurala uymayan yazımın öbür okunuşları: tam ve ondalık basamaklar.
@@ -363,6 +359,12 @@ mod tests {
             ("28.075 lira", "28,75 lira", "en", "28,075 lira"),
             ("28.075 lira", "28055 ليرة", "ar", "28,075 ليرة"),
             ("3040 kişi", "3400 человек", "ru", "3040 человек"),
+            (
+                "45.000.004 ev",
+                "45.000.000 Häuser",
+                "de",
+                "45.000.004 Häuser",
+            ),
             ("12.005 konut", "12,5 Häuser", "de", "12.005 Häuser"),
             ("28.075 lira", "28 thousand liras", "en", "28,075 liras"),
         ] {

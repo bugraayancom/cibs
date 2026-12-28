@@ -75,8 +75,10 @@ fn group(t: &str, lang: &str, first: bool) -> Option<Group> {
         ),
         None if lang == "tr" && !first => {
             let m = word.find(t)?;
-            // "208 bin bir lira"; ama "5 bin bir araya gelen".
-            let one = re!(r"^bir (?i:lira|tl|euro|avro|dolar|kuruş|kişi)").is_match(t);
+            // "208 bin bir oy"; ama "5 bin bir araya gelen".
+            let one = re!(r"^bir \p{L}").is_match(t)
+                && !re!(r"^bir (?:ara|an|daha\b|d[ea]\b|yan|kez|kere|defa|kıs[ım]|bölüm|şey|tek|taraf|süre|çok|kaç|gün|yıl|hafta|saat)")
+                    .is_match(t);
             let value = small_word(m.as_str()).or_else(|| one.then_some(1))?;
             (value, m.end())
         }
@@ -188,6 +190,7 @@ mod tests {
                 ("14 bin beş yüz oy", "14.500 oy"),
                 ("14 bin beş oy", "14.005 oy"),
                 ("208 bin bir TL'ye", "208.001 TL'ye"),
+                ("393 bin bir oy", "393.001 oy"),
                 ("5 bin bir araya geldi", "5 bin bir araya geldi"),
                 ("3 milyon dört yüz on iki bin", "3.412.000"),
                 ("üç milyon 412 bin", "3.412.000"),
