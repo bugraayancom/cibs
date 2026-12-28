@@ -97,6 +97,9 @@ pub fn can_warn(lang: &str) -> bool {
 /// Çeviri, sayıları denetlensin diye işaretlenmeli mi? Sayı sözcükleri
 /// ölçülmemiş dillerde yalnız büyük sayılara bakılır.
 pub fn suspicious(source: &str, sl: &str, translation: &str, tl: &str) -> bool {
+    if super::usage::wrong_currencies(source, sl, translation, tl) > 0 {
+        return true;
+    }
     let m = compare(source, sl, translation, tl);
     let all = can_warn(sl) && can_warn(tl);
     m.missing

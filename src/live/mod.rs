@@ -33,4 +33,5 @@ pub mod session;
 pub mod text;
 pub mod turkish;
 pub mod understood;
+pub mod usage;
 pub mod vad;

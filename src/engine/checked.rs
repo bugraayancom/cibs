@@ -4,7 +4,7 @@
 
 use super::{Cancel, MtContext, PivotCache, TextTranslator};
 use crate::error::Result;
-use crate::live::{names, numex};
+use crate::live::{names, numex, usage};
 
 /// Güçlü modelin Türkçe-İngilizce ayağı COMET puanını 20 yönün 17'sinde %95
 /// aralığın dışında yükseltti (yön başına 201-213 cümle, FLEURS + NTREX);
@@ -73,7 +73,9 @@ impl CheckedTranslator {
         cancel: &Cancel,
     ) -> Result<String> {
         let Some(strong) = self.strong.as_mut().filter(|_| route != Route::Base) else {
-            return self.base.translate(text, source, target, context, cancel);
+            let out = self.base.translate(text, source, target, context, cancel)?;
+            let out = usage::tidy(&out, target, text, source);
+            return Ok(usage::whole_lira(out, target));
         };
         let (first, second) = match route {
             Route::BaseThenStrong => (&mut self.base, strong),
@@ -86,6 +88,7 @@ impl CheckedTranslator {
             Some(p) => p,
             None => {
                 let p = first.translate(text, source, middle, context, cancel)?;
+                let p = usage::tidy(&p, middle, text, source);
                 if middle == PIVOT {
                     self.pivots.put(text, source, &p);
                 }
@@ -98,7 +101,8 @@ impl CheckedTranslator {
         if cancel.is_cancelled() {
             return Err(crate::Error::Cancelled);
         }
-        second.translate(&pivot, PIVOT, target, context, cancel)
+        let out = second.translate(&pivot, PIVOT, target, context, cancel)?;
+        Ok(usage::whole_lira(out, target))
     }
 }
 
@@ -122,6 +126,7 @@ impl TextTranslator for CheckedTranslator {
         context: &MtContext,
         cancel: &Cancel,
     ) -> Result<String> {
+        let text = &*usage::for_translator(text, source);
         let strong_route = self.strong_route(source, target);
         let strong_ok = strong_route.is_some();
         let base_ok = self.base.supports(source, target);
@@ -144,7 +149,8 @@ impl TextTranslator for CheckedTranslator {
         };
         let judge = |t: String| Candidate {
             faults: (
-                numex::compare(text, source, &t, target).count(),
+                numex::compare(text, source, &t, target).count()
+                    + usage::wrong_currencies(text, source, &t, target),
                 names::lost(&context.terms, &t, target).len(),
             ),
             text: t,
