@@ -127,6 +127,8 @@ pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch 
         .map(|v| v.value)
         // Arapça ikil biçim "iki"yi adın ekinde taşır.
         .filter(|&v| !h.holds(v) && !(v == 2.0 && tl == "ar"))
+        // "6,5" → "sechseinhalb", "six and a half".
+        .filter(|&v| !(v.fract() == 0.5 && v < 100.0 && says_half(translation, tl)))
         .collect();
     let invented = h
         .stated
@@ -136,6 +138,19 @@ pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch 
         .filter(|&v| !s.holds(v))
         .collect();
     Mismatch { missing, invented }
+}
+
+fn says_half(text: &str, lang: &str) -> bool {
+    let text = lower(text, lang);
+    let words: &[&str] = match lang {
+        "tr" => &["buçuk", "yarım"],
+        "en" => &["half"],
+        "de" => &["einhalb", "halbe"],
+        "ru" => &["половин", "полтор"],
+        "ar" => &["نصف"],
+        _ => &[],
+    };
+    words.iter().any(|w| text.contains(w))
 }
 
 /// Çarpan sözcüğünün değeri ("million", "ألف"); "5 m" gibi kısaltmalar sayılmaz.
@@ -329,7 +344,26 @@ pub(super) fn turkish_unit(base: &str) -> Option<TurkishUnit> {
 }
 
 /// Başı sayı köküne benzeyen sözcük aileleri: "bir binicinin" 1000 değildir.
-pub(super) const NOT_NUMBERS: &[&str] = &["bina", "binici", "yüzyıl", "yüzey", "yüzme", "yüzücü"];
+/// İlçe adları da öyle: "Beşiktaş", "Kırklareli".
+pub(super) const NOT_NUMBERS: &[&str] = &[
+    "bina",
+    "binici",
+    "yüzyıl",
+    "yüzey",
+    "yüzme",
+    "yüzücü",
+    "kırklareli",
+    "kırkağa",
+    "beşiktaş",
+    "beşikdüzü",
+    "beşiri",
+    "birecik",
+    "yedisu",
+    "dörtdivan",
+    "altıeylül",
+    "onikişubat",
+    "ondokuzmayıs",
+];
 
 /// Sayı kökü gibi başlayıp sayı olmayan yaygın Türkçe sözcükler.
 pub(super) const TURKISH_STOP: &[&str] = &[
@@ -928,6 +962,14 @@ mod tests {
 
     fn ok(s: &str, sl: &str, t: &str, tl: &str) -> bool {
         compare(s, sl, t, tl) == Mismatch::default()
+    }
+
+    #[test]
+    fn a_half_may_be_written_in_words() {
+        let ok = |t: &str, l: &str| !suspicious("Artış 6,5 kilometre oldu.", "tr", t, l);
+        assert!(ok("Der Anstieg betrug sechseinhalb Kilometer.", "de"));
+        assert!(ok("The rise was six and a half kilometres.", "en"));
+        assert!(!ok("The rise was six kilometres.", "en"));
     }
 
     #[test]

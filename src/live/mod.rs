@@ -10,6 +10,7 @@
 //! * [`decimals`] — Türkçede söylenen ondalık sayılar
 //! * [`turkish`] — yazıyla sayılar ve Türkçe tanıma çıktısının onarımı
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
+//! * [`places`]  — hazır yer, kurum ve kısaltma listesi
 //! * [`secondpass`] — biten Türkçe cümlenin ikinci dinleyişle düzeltilmesi
 //! * [`ear`]     — ikinci dinleyişin iş parçacığı, bellek ve yük sınırı
 //! * [`understood`] — metin seçilen dilde mi, yoksa uydurma mı
@@ -27,10 +28,12 @@ pub mod english;
 pub mod event;
 pub mod knownnames;
 pub mod lanes;
+pub mod misheard;
 pub mod mixed;
 pub mod names;
 pub mod numex;
 pub mod persian;
+pub mod places;
 pub mod policy;
 pub mod secondpass;
 pub mod session;

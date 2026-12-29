@@ -1,0 +1,1822 @@
+# Yer adları: Wikidata etiketleri (CC0), Unicode CLDR (Unicode License v3) ve turkey-neighbourhoods (MIT).
+# Kurumlar, coğrafya: Wikidata etiketleri (CC0). Kısaltmaların bir bölümü elle yazılmıştır.
+# tür (il; yer: ilçe), tr, en, de, ru, ar, fa; "=" Türkçesiyle aynı. "*": aynı yazılan sözcük var, "**": sözcük anlamı daha sık.
+# "ad": çok sözcüklü ad, "kisa": kısaltma; "a/b": a yazılır, b de doğru sayılır.
+il	Balıkesir	=	=	Балыкесир	باليكسير	بالیکسیر
+il	Bilecik	=	=	Биледжик	بيلجيك	بیله‌جک
+il	Bingöl	=	=	Бингёль	بينغول	بینگول
+il	Bitlis	=	=	Битлис	بدليس	بتلیس
+il*	Bolu	=	=	Болу	بولو	بولی
+il	Burdur	=	=	Бурдур	بوردور	بوردور
+il	Bursa	=	=	Бурса	بورصة	بورسا
+il	Çanakkale	=	=	Чанаккале	جاناكالي	چاناق‌قلعه
+il	Çankırı	=	=	Чанкыры	جانقري	چانقری
+il	Çorum	=	=	Чорум	شوروم	چوروم
+il	Denizli	=	=	Денизли	دينيزلي	دنیزلی
+il	Diyarbakır	=	=	Диярбакыр	دياربكر	دیاربکر
+il	Edirne	=	=	Эдирне	ادرنة	ادرنه
+il	Elazığ	=	=	Элязыг	إيلازيغ	الازیغ
+il	Erzincan	=	=	Эрзинджан	أرزنجان	ارزنجان
+il	Erzurum	=	=	Эрзурум	أرضروم	ارزروم
+il	Eskişehir	=	=	Эскишехир	إسكيشهر	اسکی‌شهر
+il	Gaziantep	=	=	Газиантеп	عنتاب	غازی‌عینتاب
+il	Giresun	=	=	Гиресун	غيرسون	گره‌سون
+il	Gümüşhane	=	=	Гюмюшхане	غوموشخان	گوموش‌خانه
+il	Hakkari	=	=	Хаккяри	حكاري	حکاری
+il	Hatay	=	=	Хатай	هتاي	ختای
+il	Isparta	=	=	Ыспарта	إسبرطة	اسپارتا
+il*	Mersin	=	=	Мерсин	مرسين	مرسین
+il	İstanbul	=	=	Стамбул	إسطنبول	استانبول
+il	İzmir	=	=	Измир	ازمير	ازمیر
+il	Kars	=	=	Карс	قارص	قارص
+il	Kastamonu	=	=	Кастамону	قسطموني	قسطمونی
+il	Kayseri	=	=	Кайсери	قيصرية	قیصریه
+il	Kırklareli	=	=	Кыркларели	كيركلاريلي	قرقلرایلی
+il	Kırşehir	=	=	Кыршехир	قيرشهر	قرشهر
+il	Kocaeli	=	=	Коджаэли	كوكالي	قوجاایلی
+il	Konya	=	=	Конья	قونية	قونیه
+il	Kütahya	=	=	Кютахья	كوتاهيا	کوتاهیه
+il	Malatya	=	=	Малатья	ملطية	ملطیه
+il	Manisa	=	=	Маниса	مانيسا	مانیسا
+il	Kahramanmaraş	=	=	Кахраманмараш	مرعش	قهرمان مرعش
+il	Mardin	=	=	Мардин	ماردين	ماردین
+il	Muğla	=	=	Мугла	موغلا	موغله
+il*	Muş	=	=	Муш	موش	موش
+il	Nevşehir	=	=	Невшехир	نوشهر	نوشهر
+il	Niğde	=	=	Нигде	نيغدة	نیغده
+il*	Ordu	=	=	Орду	أردو	اردو
+il	Rize	=	=	Ризе	ريزه	ریزه
+il	Sakarya	=	=	Сакарья	ساكاريا	سقاریه
+il	Samsun	=	=	Самсун	سامسون	سامسون
+il	Siirt	=	=	Сиирт	سعرد	سعرد
+il	Sinop	=	=	Синоп	سينوب	سینوپ
+il	Sivas	=	=	Сивас	سيواس	سیواس
+il	Tekirdağ	=	=	Текирдаг	تيكيرداغ	تکیرداغ
+il*	Tokat	=	=	Токат	توقات	توقات
+il	Trabzon	=	=	Трабзон	طرابزون	ترابزون
+il	Tunceli	=	=	Тунджели	تونجيلي	تونج‌ایلی
+il	Şanlıurfa	=	=	Шанлыурфа	أورفة	شانلی‌اورفه
+il*	Uşak	=	=	Ушак	أوشاك	عشاق
+il*	Van	=	=	Ван	وان	وان
+il	Yozgat	=	=	Йозгат	يوزغات	یوزگات
+il	Zonguldak	=	=	Зонгулдак	زانغولداك	زونگولداغ
+il	Aksaray	=	=	Аксарай	آق سراي	آق‌سرای
+il	Bayburt	=	=	Байбурт	بايبورت	بایبورت
+il*	Karaman	=	=	Караман	كارامان	قرامان
+il	Kırıkkale	=	=	Кырыккале	قيريقكالي	قیریق‌قلعه
+il*	Batman	=	=	Батман	بطمان	باتمان
+il	Şırnak	=	=	Ширнак	شرناق	شرناق
+il	Bartın	=	=	Бартын	بارتين	بارتین
+il	Ardahan	=	=	Ардахан	أرداهان	اردهان
+il	Iğdır	=	=	Ыгдыр	اغدير	ایغدیر
+il	Yalova	=	=	Ялова	يالوفا	یالوا
+il	Karabük	=	=	Карабюк	كارابوك	قره‌بوک
+il*	Kilis	=	=	Килис	كلس	کیلیس
+il	Osmaniye	=	=	Османие	عثمانية	عثمانیه
+il	Düzce	=	=	Дюздже	دوزجي	دوزجه
+il	Adana	=	=	Адана	أضنة	آدانا
+il	Adıyaman	=	=	Адыяман	أديامان	آدیامان
+il	Afyonkarahisar	=	=	Афьонкарахисар	أفيون	افیون قره‌حصار
+il*	Ağrı	=	=	Агры	أغري	آغری
+il	Amasya	=	=	Амасья	أماصيا	آماسیه
+il	Ankara	=	=	Анкара	أنقرة	آنکارا
+il	Antalya	=	=	Анталья	أنطاليا	آنتالیا
+il	Artvin	=	=	Артвин	أرتفين	آرتوین
+il*	Aydın	=	=	Айдын	أيدين	آیدین
+yer	Altıeylül	=	=	Алтыэйлюл		
+yer	Ayvalık	=	=	Айвалык	أيفاليك	آیوالیک
+yer	Balya	=	=	Балья	بالية	بالیا
+yer	Bandırma	=	=	Бандырма	بندرمة	باندیرما
+yer	Bigadiç	=	=	Бигадич	بيغاديج	بیگادیچ
+yer	Burhaniye	=	=	Бурхание	برهانية	برهانیه
+yer	Dursunbey	=	=	Дурсунбей	طرسون بك	دورسون‌بی
+yer	Edremit	=	=	Эдремит	إدرميت	ادرمیت
+yer	Erdek	=	=	Эрдек	أردك	اردک
+yer	Gömeç	=	=	Гёмеч	كومج	گومچ
+yer	Gönen	=	=	Гёнен	كونان	گونن
+yer	Havran	=	=	Хавран	حوران	خاوران
+yer	İvrindi	=	=	Ивринди		ایوریندی
+yer	Karesi	=	=	Кареси		کارسی
+yer	Kepsut	=	=	Кепсут	قبسوط	کپسوت
+yer	Manyas	=	=	Маньяс	مانياس	مانیاس
+yer	Savaştepe	=	=	Саваштепе	ساواش تبه	ساواش‌تپه
+yer	Sındırgı	=	=	Сындыргы	صندرغي	سیندیرگی
+yer	Susurluk	=	=	Сусурлук	صوصغيرلق	سوسورلوک
+yer	Bozüyük	=	=	Бозююк		بوزویوک
+yer	Gölpazarı	=	=	Гёлпазары		گلپازاری
+yer	İnhisar	=	=	Инхисар		اینهیسار
+yer**	Osmaneli	=	=	Османели		عثمانلی
+yer	Pazaryeri	=	=	Пазарьери		پازاریری
+yer**	Söğüt	=	=	Сёгют	سكود	سوگوت
+yer**	Yenipazar	=	=	Енипазар	يني بازار	ینیپازار
+yer	Adaklı	=	=	Адаклы	أداقية	اداکلی
+yer**	Genç	=	=	Генч	كنج	گنچ
+yer	Karlıova	=	=	Карлыова	قرلاوة	کارلیووا
+yer	Kiğı	=	=	Кигы	كيغة	کیغی
+yer	Solhan	=	=	Сольхан	صلخان	سولهان
+yer	Yayladere	=	=	Яйладере		یایلادره
+yer	Yedisu	=	=	Едису	يديسو	یدی‌سو
+yer	Adilcevaz	=	=	Адилджеваз	عادل جواز	عادل‌جواز
+yer	Ahlat	=	=	Ахлат	أخلاط	اخلاط
+yer	Güroymak	=	=	Гюроймак		گوراویماق
+yer	Hizan	=	=	Хизан	خيزان	خیزان
+yer	Mutki	=	=	Мутки	موتكي	موتکی
+yer	Tatvan	=	=	Татван	تاتوان	تاتوان
+yer	Dörtdivan	=	=	Дёртдиван		دورت‌دیوان
+yer	Gerede	=	=	Гереде	كردة	گرده
+yer	Göynük	=	=	Гёйнюк	كينوك	گوینوک
+yer	Kıbrıscık	=	=	Кыбрысджык		کیبریسجیک
+yer	Mengen	=	=	Менген	منكن	منگن
+yer	Mudurnu	=	=	Мудурну	مدرنة	مودورنو
+yer	Seben	=	=	Себен	سبن	سبن
+yer**	Yeniçağa	=	=	Еничага		ینیچاغا
+yer	Ağlasun	=	=	Агласун	أغلاسون	سلوسا
+yer	Altınyayla	=	=	Алтынъяйла	ألتن ييلا	التینیایلا
+yer**	Bucak	=	=	Буджак	بوجاق	بوجاق
+yer	Çavdır	=	=	Чавдыр	جودر	چاودیر
+yer	Çeltikçi	=	=	Чельтикчи		چلتیکچی
+yer	Gölhisar	=	=	Гёльхисар	كول حصار	گل‌حصار
+yer	Karamanlı	=	=	Караманлы	القرمانية	کارامانلی
+yer**	Kemer	=	=	Кемер	كمر	کمر
+yer	Tefenni	=	=	Тефенни		تفنی
+yer	Yeşilova	=	=	Ешилова	يشيل أووة	یشیلووا
+yer	Büyükorhan	=	=	Бююкорхан		بویوکورهان
+yer	Gemlik	=	=	Гемлик	كمليك	گملیک
+yer**	Gürsu	=	=	Гюрсу		گورسو
+yer	Harmancık	=	=	Харманджык		هارمانجیک
+yer	İnegöl	=	=	Инегёль	إنغول	اینه‌گول
+yer	İznik	=	=	Изник	إزنيق	ایزنیک
+yer	Karacabey	=	=	Караджабей	قراجة بك	قراجه‌بی
+yer	Keles	=	=	Келес		کلس
+yer**	Kestel	=	=	Кестель	كستل	کستل
+yer	Mudanya	=	=	Муданья	مدانية	مودانیا
+yer	Mustafakemalpaşa	=	=	Мустафакемальпаша	مصطفى كمال باشا	مصطفی کمال پاشا
+yer**	Nilüfer	=	=	Нилюфер	نيلوفر	نیلوفر
+yer	Orhaneli	=	=	Орханели	أورخان إيلي	اورهانلی
+yer**	Orhangazi	=	=	Орхангази	أرخان غازي	اورخان غازی
+yer**	Osmangazi	=	=	Османгази	عثمان غازي	عثمان‌گاضی
+yer**	Yenişehir	=	=	Енишехир	يني شهر	ینی‌شهر
+yer**	Yıldırım	=	=	Йылдырым	يلدرم	ییلدیریم
+yer	Ayvacık	=	=	Айваджык	أيواجق	آیواجیک
+yer	Bayramiç	=	=	Байрамич	بيرامج	بایرامیچ
+yer**	Biga	=	=	Бига	بيغا	بیگا
+yer	Bozcaada	=	=	Бозджаада	بزجاطة	بوزجادا
+yer**	Çan	=	=	Чан	جان	چان
+yer	Eceabat	=	=	Эджеабат	إجه أباد	عجیابات
+yer	Ezine	=	=	Эзине	أزينة	ازینه
+yer	Gelibolu	=	=	Гелиболу	كليبولة	گلیبولو
+yer	Gökçeada	=	=	Гёкчеада	كوكجة آطة	گوکچادا
+yer	Lapseki	=	=	Лапсеки	لابسكي	لاپسکی
+yer**	Yenice	=	=	Енидже	ينيجة	ینیج
+yer	Atkaracalar	=	=	Аткараджалар	أتقراجلر	آتکاراجالار
+yer	Bayramören	=	=	Байрамёрен	بيرمورة	بایرامورن
+yer	Çerkeş	=	=	Черкеш	جركش	چرکش
+yer	Eldivan	=	=	Элдиван	الديوان	الدیوان
+yer	Ilgaz	=	=	Ылгаз	إلغاز	ایلگاز
+yer	Kızılırmak	=	=	Кызылырмак	قزلرماق	کیزیلیرماک
+yer	Korgun	=	=	Коргун	قرغون	کورگون
+yer**	Kurşunlu	=	=	Куршунлу	القرشونية	کورشونلو
+yer**	Orta	=	=	Ортакёй	ورتة	اورتا
+yer	Şabanözü	=	=	Шабанёзю	شعبان أوزة	شابانوزو
+yer**	Yapraklı	=	=	Япраклы	اليبراقية	یاپراکلی
+yer**	Alaca	=	=	Аладжа		آلاجه
+yer**	Bayat	=	=	Баят		بایات
+yer	Boğazkale	=	=	Богазкале	بوغاز كوي	بغازقلعه
+yer	Dodurga	=	=	Додурга	طودرغة	دودورگا
+yer	İskilip	=	=	Искилип	إسكليب	اسکلپ
+yer**	Kargı	=	=	Каргы		کارگی
+yer**	Laçin	=	=	Лачин		لاچین
+yer	Mecitözü	=	=	Меджитёзю		مجیتوزو
+yer**	Oğuzlar	=	=	Огузлар		اوغوزلار
+yer**	Ortaköy	=	=	Ортакёй		اورتاکوی
+yer	Osmancık	=	=	Османчик	عثمانجق	عثمانجیک
+yer	Sungurlu	=	=	Сунгурлу		سونگورلو
+yer	Uğurludağ	=	=	Угурлудаг		وغورلوداغ
+yer	Acıpayam	=	=	Аджипаям	آجي بايام	اجی‌پیام
+yer	Babadağ	=	=	Бабадаг		باباداغ
+yer	Baklan	=	=	Баклан	بقلان	باکلان
+yer	Bekilli	=	=	Бекилли		بکیلی
+yer	Beyağaç	=	=	Беягач		بیاغاچ
+yer**	Bozkurt	=	=	Бозкурт	بوزقورت	بوزکورت
+yer	Buldan	=	=	Булдан	بولدان	بولدان
+yer**	Çal	=	=	Чал		چال
+yer	Çameli	=	=	Чамели		چاملی
+yer**	Çardak	=	=	Чардак		چارداک
+yer	Çivril	=	=	Чивриль	جوريل	چوریل
+yer**	Güney	=	=	Гюней		گونی
+yer	Honaz	=	=	Хоназ		هوناز
+yer**	Kale	=	=	Кале	القلعة	قلعه
+yer**	Merkezefendi	=	=	Меркезефенди		مرکزفندی
+yer	Pamukkale	=	=	Памуккале	قلعة باموق	اکوی
+yer	Sarayköy	=	=	Сарайкёй		سرای‌کوی
+yer	Serinhisar	=	=	Серинхисар	سرين حصار	سرین‌حصار
+yer	Tavas	=	=	Тавас	تافاس	تاواس
+yer**	Bağlar	=	=	Баглар	بغلر	باغلار
+yer	Bismil	=	=	Бисмиль	بسمل	بسمل
+yer	Çermik	=	=	Чермик	جرمق	چرمیک
+yer**	Çınar	=	=	Чинар		چنار
+yer	Çüngüş	=	=	Чюнгюш	جنكش	چونگوش
+yer**	Eğil	=	=	Эгиль	إكيل	اغیل
+yer	Ergani	=	=	Эргани	أرخني	ارگانی
+yer**	Hani	=	=	Хани	هاني	هانی
+yer	Hazro	=	=	Хазро	حضرو	هازرو
+yer	Kayapınar	=	=	Каяпынар		کایاپینار
+yer	Kocaköy	=	=	Коджакёй	كاراز	کوجاکوی
+yer**	Kulp	=	=	Кулп	قلب	کولپ
+yer	Lice	=	=	Лидже	ليجا	لیجه
+yer	Silvan	=	=	Сильван	ميافارقين	سیلوان
+yer**	Sur	=	=	Сур	سور	سور
+yer	Enez	=	=	Энез	إينيس	انز
+yer	Havsa	=	=	Хавса	حوضة	هاوسا
+yer	İpsala	=	=	Ипсала	إبصالة	ایپسالا
+yer	Keşan	=	=	Кешан	كشان	کشان
+yer	Lalapaşa	=	=	Лалапаша	لالا باشا	لاله‌پاشا
+yer**	Meriç	=	=	Мерич	مريج	مریچ
+yer	Süloğlu	=	=	Сюльоглу		سولوغلو
+yer	Uzunköprü	=	=	Узункёпрю	أوزون كبرة	اوزون‌کوپرو
+yer	Ağın	=	=	Агын		آغین
+yer	Alacakaya	=	=	Аладжакая		الاکاکایا
+yer	Arıcak	=	=	Арыджак		آریجاک
+yer	Baskil	=	=	Баскиль	بسكيل	باسکیل
+yer	Karakoçan	=	=	Каракочан	قره قوجان	قراقوچان
+yer	Keban	=	=	Кебан	كيبان	کبان
+yer	Kovancılar	=	=	Кованджылар		کوانجیلار
+yer**	Maden	=	=	Маден	مادن	مادن
+yer	Palu	=	=	Палу	بالو	پالو
+yer	Sivrice	=	=	Сивридже	سوريجة	سیوریجه
+yer	Çayırlı	=	=	Чайырлы	جايرلة	چائیرلی
+yer	İliç	=	=	Илич	إليج	ایلیچ
+yer	Kemah	=	=	Кемах	كماخ	کماه
+yer**	Kemaliye	=	=	Кемалие	كمالية	کمالیه
+yer	Otlukbeli	=	=	Отлукбели		اوتلوق‌بئلی
+yer	Refahiye	=	=	Рефахие	رفاهية	رفاهیه
+yer	Tercan	=	=	Терджан	ترجان	ترجان
+yer**	Üzümlü	=	=	Узюмлю		اوزوملو
+yer	Aşkale	=	=	Ашкале	آش قلعة	عشق‌علی
+yer	Aziziye	=	=	Азизие	العزيزية	عزیزیه
+yer**	Çat	=	=	Чат	جات	چات
+yer	Hınıs	=	=	Хыныс	خنس	خنس
+yer**	Horasan	=	=	Хорасан	خراسان	خراسان
+yer	İspir	=	=	Испир	إسبر	ایسپیر
+yer	Karaçoban	=	=	Карачобан		قره‌چوپان
+yer	Karayazı	=	=	Караязы		کارایازی
+yer	Köprüköy	=	=	Кёпрюкёй	كوبروكوي	کوپروکوی
+yer	Narman	=	=	Нарман	نارمان	نارمان
+yer	Oltu	=	=	Олту	ولتة	اولتو
+yer**	Olur	=	=	Олур		اولور
+yer	Palandöken	=	=	Паландёкен	بالاندوكين	پالاندوکن
+yer	Pasinler	=	=	Пасинлер	باسنلر	ناحیه پاسینلر
+yer	Pazaryolu	=	=	Пазарьёлу	بازار يولة	پازاریولو
+yer	Şenkaya	=	=	Шенкая	شنقيا	شن‌کایا
+yer	Tekman	=	=	Текман	تكمان	تکمان
+yer**	Tortum	=	=	Тортум	تورتوم	تورتوم
+yer	Uzundere	=	=	Узундере	أوزون درة	اوزون‌دره
+yer	Yakutiye	=	=	Якутие	الياقوتية	یاقوتیه
+yer	Alpu	=	=	Алпу		آلپو
+yer	Beylikova	=	=	Бейликова		بیلیکووا
+yer	Çifteler	=	=	Чифтелер	جفتلر	چیفته‌لر
+yer	Günyüzü	=	=	Гюнюзю		گونیوزو
+yer**	Han	=	=	Хан		
+yer**	İnönü	=	=	Инёню		اینونو
+yer	Mahmudiye	=	=	Махмудие		
+yer	Mihalgazi	=	=	Михалгази	ميخال غازي	میهالگازی
+yer	Mihalıççık	=	=	Михалыччык	ميخاليجك	میهالیچیک
+yer	Odunpazarı	=	=	Одунпазары	عودون بازاري	اودونپازاری
+yer	Sarıcakaya	=	=	Сарыджакая		ساریجاکایا
+yer	Seyitgazi	=	=	Сейитгази	سيد غازي	سیدغازی
+yer	Sivrihisar	=	=	Сиврихисар	سوري حصار	سیوری‌حصار
+yer	Tepebaşı	=	=	Тепебашы	تبة باشي	تپه‌باشی، اسکی‌شهر
+yer**	Araban	=	=	Арабан	عربان	آرابان
+yer	İslahiye	=	=	Ислахие	إصلاحية	اصلاحیه
+yer	Karkamış	=	=	Каркамыш	كركاميش	کارکامش
+yer	Nizip	=	=	Низип	نزب	نیزیپ
+yer	Nurdağı	=	=	Нурдагы		نورداغی
+yer	Oğuzeli	=	=	Огузели		اغوزلی
+yer	Şahinbey	=	=	Шахинбей	شاهين بك	شاهین‌بی
+yer	Şehitkamil	=	=	Шехиткамил		
+yer	Yavuzeli	=	=	Явузели	ياووزلي	یاووزلی
+yer	Alucra	=	=	Алуджра		الوکرا
+yer	Bulancak	=	=	Буланджак		بولانجاک
+yer	Çamoluk	=	=	Чамолук		چامولوک
+yer	Çanakçı	=	=	Чанакчы		
+yer**	Dereli	=	=	Дерели		درلی
+yer	Doğankent	=	=	Доганкент		دوغان‌کنت
+yer	Espiye	=	=	Эспие	إسبية	اسپیه
+yer	Eynesil	=	=	Эйнесил	إينيسيل	عینسیل
+yer	Görele	=	=	Гёреле	قورلة	گورلی
+yer**	Güce	=	=	Гюдже	كوجة	گوجه
+yer	Keşap	=	=	Кешап	كشاب	کشاپ
+yer	Piraziz	=	=	Пиразиз		پیرعزیز
+yer	Şebinkarahisar	=	=	Шебинкарахисар	شبين قره حصار	شبین قره‌حصار
+yer	Tirebolu	=	=	Тиреболу	تيريبولو	تیره‌بولو
+yer	Yağlıdere	=	=	Яглыдере		یاغلی‌دره
+yer	Kelkit	=	=	Келькит	كلكيت	کلکیت
+yer**	Köse	=	=	Кёсе	كوسة	کوسه
+yer	Kürtün	=	=	Кюртюн	كرتون	کورتون
+yer	Şiran	=	=	Ширан	شيران	شیران
+yer	Torul	=	=	Торул		
+yer	Çukurca	=	=	Чукурджа	جوقرجة	چوکورجه
+yer**	Derecik	=	=	Дереджик	درهجك	درجیک
+yer	Şemdinli	=	=	Шемдинли	شمدنلة	شمدینان
+yer	Yüksekova	=	=	Юксекова	یكسيكوة	یوک‌سکوا
+yer	Altınözü	=	=	Алтынёзю	القصير	التینازو
+yer	Antakya	=	=	Антакья	أنطاكية	انتاکیه
+yer	Arsuz	=	=	Арсус	أرسوز	آرسوز
+yer**	Belen	=	=	Белен	بلان	بلن
+yer**	Defne	=	=	Дефне	دفنة	
+yer	Dörtyol	=	=	Дёртйол		
+yer	Erzin	=	=	Эрзинь	إرزن	ارزین
+yer	Hassa	=	=	Хасса	خاصة	حصه
+yer	İskenderun	=	=	Искендерун	الإسكندرونة	اسکندرون
+yer	Kırıkhan	=	=	Кырыкхан	قرقخان	قرقخان
+yer**	Kumlu	=	=	Кумлу	كوملو	کوملو
+yer	Payas	=	=	Паяс	بياس	پایاس
+yer	Reyhanlı	=	=	Рейханлы	الريحانية	ریحانلی
+yer	Samandağ	=	=	Самандаг	السويدية	سامانداغ
+yer	Yayladağı	=	=	Яйладагы	ييلاطاغ	یایلاداغی
+yer**	Aksu	=	=	Аксу	أقسو	اکسو، ایسپاراتا
+yer**	Atabey	=	=	Атабей	أتابي	آتابی
+yer	Eğirdir	=	=	Эгирдир	إيغيردير	اغیردیر
+yer	Gelendost	=	=	Гелендост		گلندوست
+yer	Keçiborlu	=	=	Кечиборлу		کچی‌بورلو
+yer	Senirkent	=	=	Сениркент	سنركند	سنیرکنت
+yer	Sütçüler	=	=	Сютчюлер		سوتچولر
+yer	Şarkikaraağaç	=	=	Шаркикараагач	شرقي قرة أغاج	قره‌آغاج شرقی
+yer	Uluborlu	=	=	Улуборлу		اولوبورلو
+yer	Yalvaç	=	=	Ялвач	يلواج	یالواچ
+yer	Yenişarbademli	=	=	Енишарбадемли	يني شار بادملة	ینیشاربادملی
+yer	Anamur	=	=	Анамур	أنامور	آنامور
+yer	Aydıncık	=	=	Айдынджык	دنجق	آیدین‌جیک
+yer	Bozyazı	=	=	Бозязы	بزياز	بوزیازی
+yer	Çamlıyayla	=	=	Чамлыяйла	جملي ييلا	چاملیایلا
+yer	Erdemli	=	=	Эрдемли	الإردمية	اردملی
+yer	Gülnar	=	=	Гюльнар	كلنار	گلنار
+yer	Mezitli	=	=	Мезитли	المزيدية	مزیتلی
+yer**	Mut	=	=	Мут	موط	مات، مرسین
+yer	Silifke	=	=	Силифке	سليقية	سلوکیه
+yer	Tarsus	=	=	Тарсус	طرسوس	طرسوس
+yer**	Toroslar	=	=	Торослар		توروسلار
+yer**	Adalar	=	=	Адалар	جزر الأمراء	جزایر پرنس
+yer	Arnavutköy	=	=	Арнавуткёй	أرناؤوط كوي	آرناووت‌کوی
+yer	Ataşehir	=	=	Аташехир	أتاشهر	آتاشهر
+yer**	Avcılar	=	=	Авджылар	أوجيلر	آوجی‌لار
+yer	Bağcılar	=	=	Багджылар		
+yer	Bahçelievler	=	=	Бахчелиэвлер	باغجةلي أولر	باغچیلی‌اولر
+yer	Bakırköy	=	=	Бакыркёй	باقر كوي	باکیرکوی
+yer	Başakşehir	=	=	Башакшехир	بشاق شهر	باشاک‌شهر
+yer	Bayrampaşa	=	=	Байрампаша	بيرام باشا	بایرام پاشا
+yer	Beşiktaş	=	=	Бешикташ	بشكطاش	بشیکتاش
+yer	Beykoz	=	=	Бейкоз	بيقوز	بیکوز
+yer	Beylikdüzü	=	=	Бейликдюзю	بكلك دوزي	بیلیک دوزو
+yer	Beyoğlu	=	=	Бейоглу	بك أوغلي	بی‌اوغلو
+yer	Büyükçekmece	=	=	Бююкчекмедже	بيوك جكمجة	بویوک‌چکمجه
+yer	Çatalca	=	=	Чаталджа	جتالجة	چاتالجا
+yer	Çekmeköy	=	=	Чекмекёй	جكمة كوي	چکمه‌کوی
+yer**	Esenler	=	=	Эсенлер	إسنلر	اسنلر
+yer	Esenyurt	=	=	Эсеньюрт	اسن يورت	اسن یورت
+yer	Eyüpsultan	=	=	Эюпсултан	أيوب سلطان	ایوب
+yer**	Fatih	=	=	Фатих	الفاتح	فاتح
+yer	Gaziosmanpaşa	=	=	Газиосманпаша	غازي عثمان باشا	قاضی عثمان پاشا
+yer	Güngören	=	=	Гюнгёрен	كنكورة	گون‌گورن
+yer	Kadıköy	=	=	Кадыкёй	قاضي كوي	کادیکوی
+yer	Kağıthane	=	=	Кягытхане	كاغد خانة	کاغیت‌خان
+yer**	Kartal	=	=	Картал	قرتال	کارتال
+yer	Küçükçekmece	=	=	Кючюкчекмедже	كجك جكمجة	کوچوک چکمجه
+yer	Maltepe	=	=	Малтепе	مالتيبا	مال‌تپه
+yer	Pendik	=	=	Пендик	بنديك	پندیک
+yer	Sancaktepe	=	=	Санджактепе	سنجق تبة	سنجاق‌تپه
+yer	Sarıyer	=	=	Сарыер	صاري ير	ساری‌یر
+yer	Silivri	=	=	Силиври	سلورية	سیلیوری
+yer	Sultanbeyli	=	=	Султанбейли	سلطان بكلي	سلطان‌بیلی
+yer	Sultangazi	=	=	Султангази	سلطان غازي	سلطان قاضی
+yer	Şile	=	=	Шиле	شيلة	شیله
+yer	Şişli	=	=	Шишли	الشيشية	شیشلی
+yer**	Tuzla	=	=	Тузла	طوزله	توزلا
+yer	Ümraniye	=	=	Умрание	العمرانية	عمرانیه
+yer	Üsküdar	=	=	Ускюдар	أسكدار	اسکودار
+yer	Zeytinburnu	=	=	Зейтинбурну	رأس الزيتون	زیتین‌بورنو
+yer	Aliağa	=	=	Алиага	علي آغا	علیاگا
+yer	Balçova	=	=	Балчова	بلجوة	بالچووا
+yer	Bayındır	=	=	Байындыр	بايندر	بایندر
+yer**	Bayraklı	=	=	Байраклы	بيرقلي	بایراکلی
+yer	Bergama	=	=	Бергама	برغمة	برگاما
+yer	Beydağ	=	=	Бейдаг		بیداغ
+yer	Bornova	=	=	Борнова	برناوة	بورنووا
+yer	Buca	=	=	Буджа	بوجة	بوجا
+yer**	Çeşme	=	=	Чешме	جشمة	چشمه
+yer	Çiğli	=	=	Чигли	جيلة	چیغلی
+yer	Dikili	=	=	Дикили	دكلة	دیکیلی
+yer	Foça	=	=	Фоча	فوجة	فوچا
+yer	Gaziemir	=	=	Газиэмир	غازي أمير	گازیمیر
+yer	Güzelbahçe	=	=	Гюзелбахче	كوزلباغجة	گوزلباهچه
+yer	Karabağlar	=	=	Карабаглар		کاراباغلار
+yer	Karaburun	=	=	Карабурун	قره برون	کارابورون
+yer	Karşıyaka	=	=	Каршияка	قارشياقة	کارشیاکا
+yer	Kemalpaşa	=	=	Кемальпаша	كمال باشا	کمالپاشا
+yer**	Kınık	=	=	Кынык	قنق	کینیک
+yer**	Kiraz	=	=	Кираз	كيراز	کیراز
+yer**	Konak	=	=	Конак	قوناق	کوناک
+yer**	Menderes	=	=	Мендерес	مندرس	مندرس
+yer**	Menemen	=	=	Менемен	منمن	منمن
+yer	Narlıdere	=	=	Нарлыдере	نارلدرة	نارلیدره
+yer	Ödemiş	=	=	Одемиш	أوده مش	اوده‌میش
+yer	Seferihisar	=	=	Сеферихисар	سفري حصار	سفری‌حصار
+yer**	Selçuk	=	=	Сельчук	سلجوق	سلجوک
+yer**	Tire	=	=	Тире	تيره	تیره
+yer	Torbalı	=	=	Торбалы	طربالة	توربالی
+yer	Urla	=	=	Урла	أورلة	اورلا
+yer	Akyaka	=	=	Акьяка		اکیاکا، کارس
+yer	Arpaçay	=	=	Арпачай		آرپاچای
+yer	Digor	=	=	Дигор	ديغور	دیگور
+yer	Kağızman	=	=	Кагызман	قغزمان	کاقیزمان
+yer	Sarıkamış	=	=	Сарыкамыш		ساری‌قمیش
+yer**	Selim	=	=	Селим	سليم	سلیم
+yer**	Susuz	=	=	Сусуз		سوسوز
+yer	Abana	=	=	Абана		آبانا، کاستامانو
+yer	Ağlı	=	=	Аглы	أغلي	آغلی
+yer**	Araç	=	=	Арач	أراك	آراچ
+yer	Azdavay	=	=	Аздавай		آزداوای
+yer**	Cide	=	=	Джиде		جیده
+yer	Çatalzeytin	=	=	Чаталзейтин	جتال زيتون	چاتالزیتین
+yer	Daday	=	=	Дадай	داداي	دادای
+yer	Devrekani	=	=	Деврекани	ديورخاني	دوره‌کانی
+yer	Doğanyurt	=	=	Доганюрт		دوغانیورت
+yer	Hanönü	=	=	Ханёню		هانونو
+yer	İhsangazi	=	=	Ихсангази		ایهسانگازی
+yer	İnebolu	=	=	Инеболу	أينبول	اینه‌بولو
+yer**	Küre	=	=	Кюре		کوره
+yer**	Pınarbaşı	=	=	Пынарбаши	بيكارباشي	پینارباشی
+yer	Seydiler	=	=	Сейдилер		سیدیلر
+yer	Şenpazar	=	=	Шенпазар		شنپازار
+yer	Taşköprü	=	=	Ташкёпрю	تاسكوبرو	داش‌کوپرو
+yer	Tosya	=	=	Тосья	طوسيه	توسیا
+yer	Akkışla	=	=	Аккышла		اکیشلا
+yer	Bünyan	=	=	Бюньян	بنيان	بونیان
+yer	Develi	=	=	Девели	دولي	دولی
+yer	Felahiye	=	=	Фелахие		فلاحیه
+yer**	Hacılar	=	=	Хаджылар		حاجی‌لار
+yer	İncesu	=	=	Инджесу		اینجسو
+yer	Kocasinan	=	=	Коджасинан		کوجاسینان
+yer	Melikgazi	=	=	Меликгази	ملك غازي	ملک‌غازی
+yer	Özvatan	=	=	Ёзватан		اوزوطن
+yer	Sarıoğlan	=	=	Сарыоглан		ساری‌اوغلان
+yer	Sarız	=	=	Сарыз		ساریز
+yer**	Talas	=	=	Талас	طلاس	تالاس، ترکیه
+yer	Tomarza	=	=	Томарза	طمرزة	تومارزا
+yer**	Yahyalı	=	=	Яхялы		یحیی‌لی
+yer	Yeşilhisar	=	=	Ешилхисар		یاشیل‌حسار
+yer	Babaeski	=	=	Бабаэски	بابا إسكي	بابااسکی
+yer	Demirköy	=	=	Демиркёй	دمير كوي	دمیرکوی
+yer	Kofçaz	=	=	Кофчаз	قفجاز	کوفچاز
+yer	Lüleburgaz	=	=	Люлебургаз	لولة برغوس	لولبورگاز
+yer	Pehlivanköy	=	=	Пехливанкёй	بهلوان كوي	پهلوان‌کوی
+yer	Pınarhisar	=	=	Пынархисар		
+yer**	Vize	=	=	Визе	ويزة	ویزه
+yer	Akçakent	=	=	Акчакент		اکساکنت
+yer**	Akpınar	=	=	Акпынар		اکپینار
+yer**	Boztepe	=	=	Бозтепе		بزتپه
+yer	Çiçekdağı	=	=	Чичекдагы	جيجك طاغ	چیچک‌داغی
+yer**	Kaman	=	=	Каман	قامان	کامان
+yer	Mucur	=	=	Муджур	مجور	موجور
+yer	Başiskele	=	=	Башискеле	باشسكلة	باشیسکله
+yer	Çayırova	=	=	Чайырова	جيروة	چاییرووا
+yer	Darıca	=	=	Дарыджа	دارجة	داریجه
+yer**	Derince	=	=	Дериндже	درنجة	درینجه
+yer	Dilovası	=	=	Диловасы	دلواسة	دیلوواسی
+yer	Gebze	=	=	Гебзе	كبزة	گبزه
+yer	Gölcük	=	=	Гёльджюк	كلجك	گولجوک
+yer	İzmit	=	=	Измит	إزميد	ازمیت
+yer	Kandıra	=	=	Кандыра	كانديرا	کاندیرا
+yer	Karamürsel	=	=	Карамюрсель		قره‌مرسل
+yer	Kartepe	=	=	Картепе	قرتبة	قارتپه
+yer**	Körfez	=	=	Кёрфез	كرفز	کورفز
+yer	Ahırlı	=	=	Ахырлы	آخورلي	اهیرلی
+yer	Akören	=	=	Акёрен	آق ويران	اکورن، کونیا
+yer	Akşehir	=	=	Акшехир	آق شهر	آق‌شهر
+yer	Altınekin	=	=	Алтынекин	آلتون أكين	التینکین
+yer	Beyşehir	=	=	Бейшехир	بيشهر	بی‌شهر
+yer**	Bozkır	=	=	Бозкыр	بزكر	بوزکیر
+yer	Cihanbeyli	=	=	Джиханбейли	جهان بكلو	جهان‌بیگ‌لی
+yer**	Çeltik	=	=	Челтик	جلتك	چلتیک
+yer	Çumra	=	=	Чумра	جمرة	چومرا
+yer**	Derbent	=	=	Дербент	دربند	دربند
+yer	Derebucak	=	=	Деребуджак	دره بوجاق	دربوجاک
+yer	Doğanhisar	=	=	Доганхисар	طوغان حصار	دوغان‌حصار
+yer	Emirgazi	=	=	Эмиргази	أمير غازي	امیرغازی
+yer	Ereğli	=	=	Эрегли	هرقلية	ارغلی
+yer	Güneysınır	=	=	Гюнейсыныр	كوناي سنير	گونیسینیر
+yer	Hadim	=	=	Хадим	خادم	خادم
+yer	Halkapınar	=	=	Халкапынар		حلقه‌پینار
+yer	Hüyük	=	=	Хююк	هيوك	هویوک
+yer	Ilgın	=	=	Ылгын	يلغن	ایلگین
+yer	Kadınhanı	=	=	Кадынханы	قادين خاني	کادین هانی
+yer	Karapınar	=	=	Карапынар		کاراپینار
+yer	Karatay	=	=	Каратай	قره تاي	قره‌تای
+yer**	Kulu	=	=	Кулу		کولو، قونبه
+yer	Meram	=	=	Мерам	مرام	مرام
+yer	Sarayönü	=	=	Сарайёню	سراي أوكي	سارایونو
+yer**	Selçuklu	=	=	Сельчуклу	سلجوقلي	سلجوق‌لو
+yer	Seydişehir	=	=	Сейдишехир		سیدی‌شهر
+yer	Tuzlukçu	=	=	Тузлукчу	توزلوكجو	توزلوکچو
+yer	Yalıhüyük	=	=	Ялыхююк	يالي هيوك	یالی‌هیوق
+yer	Yunak	=	=	Юнак	يوناق	یاناک
+yer	Altıntaş	=	=	Алтынташ	ألتنطاش	التیناتاش
+yer	Aslanapa	=	=	Асланапа		
+yer	Çavdarhisar	=	=	Чавдархисар	جودر حصار	چاودارحصار
+yer	Domaniç	=	=	Доманич	دومانيج	دومانیچ
+yer	Dumlupınar	=	=	Думлупынар		دوملوپینار
+yer**	Emet	=	=	Эмет	أمت	امت
+yer	Gediz	=	=	Гедиз		
+yer**	Hisarcık	=	=	Хисарджык		حصارجیق
+yer**	Pazarlar	=	=	Пазарлар		بازارلار
+yer	Simav	=	=	Симав	سماو	سیماو
+yer	Şaphane	=	=	Шапхане	شبخانة	شبخانه
+yer	Tavşanlı	=	=	Тавшанлы	الطوشانية	تاوشانلو
+yer	Akçadağ	=	=	Акчадаг	آقجة طاغ	آقچه‌داغ
+yer	Arapgir	=	=	Арапгир	عربكر	آراپگیر
+yer	Arguvan	=	=	Аргуван	أرغوان	آرگووان
+yer**	Battalgazi	=	=	Батталгази	بطال غازي	باتال‌قاضی
+yer	Darende	=	=	Даренде	طرندة	درنده
+yer	Doğanşehir	=	=	Доганшехир	زبطرة	ویران‌شهر
+yer	Doğanyol	=	=	Доганьол	دوغانيول	دوغانیول
+yer	Hekimhan	=	=	Хекимхан	حكيم خان	حکیم‌خان
+yer	Kuluncak	=	=	Кулунджак		کولونجاک
+yer	Pütürge	=	=	Пютюрге	بتركة	پوتورگه
+yer	Yazıhan	=	=	Языхан		یازیهان
+yer**	Yeşilyurt	=	=	Ешильюрт		یشیلیورت
+yer	Ahmetli	=	=	Ахметли	أحمد لي	احمدلی
+yer	Akhisar	=	=	Акхисар	آق حصار	آق‌حصار
+yer	Alaşehir	=	=	Алашехир	ألاشهر	آلاشهر
+yer**	Demirci	=	=	Демирджи	دمرجي	دمیرجی
+yer	Gölmarmara	=	=	Гёлмармара	كول مرمرة	گول‌مرمره
+yer	Gördes	=	=	Гёрдес	كوردس	گوردس
+yer	Kırkağaç	=	=	Кыркагач	قرق آغاج	کیرک‌آغاچ
+yer**	Köprübaşı	=	=	Кёпрюбашы		کوپروباشی
+yer**	Kula	=	=	Кула	قولة	
+yer	Salihli	=	=	Салихлы	الصالحية	صالحی
+yer	Sarıgöl	=	=	Сарыгёль	صاري كول	ساری‌گل
+yer	Saruhanlı	=	=	Саруханлы	صاروخانلي	ساروهان‌لی
+yer	Selendi	=	=	Селенди	سلندي	سلندی
+yer**	Soma	=	=	Сома	صومة	سوما
+yer	Şehzadeler	=	=	Шехзаделер		
+yer	Turgutlu	=	=	Тургутлу	الطرغودية	تورقوتلو
+yer**	Yunusemre	=	=	Юнусемре	يونس إمرة	
+yer	Afşin	=	=	Афшин		افشین
+yer	Andırın	=	=	Андырын		آندیرلین
+yer	Çağlayancerit	=	=	Чаглаянджерит		چاغلایان‌جریت
+yer	Dulkadiroğlu	=	=	Дулкадироглу		
+yer	Ekinözü	=	=	Экинёзю		اکینوزو
+yer	Elbistan	=	=	Элбистан		
+yer	Göksun	=	=	Гёксун	ككسون	گکسون
+yer	Nurhak	=	=	Нурхак		نورحق
+yer	Onikişubat	=	=	Оникишубат		
+yer	Pazarcık	=	=	Пазарджык	بازارجق	پازارجیک
+yer**	Türkoğlu	=	=	Тюркоглу	ترك أوغلي	ترک‌اوغلی
+yer	Artuklu	=	=	Артуклу	الأرتقية	آرتوکلو
+yer	Dargeçit	=	=	Даргечит	داركجيد	دارگچیت
+yer**	Derik	=	=	Дерик	دريك	دریک، ترکیه
+yer	Kızıltepe	=	=	Кызылтепе	دنيصر	قزل‌تپه
+yer	Mazıdağı	=	=	Мазыдагы	مازيداغي	مازی‌داغی
+yer	Midyat	=	=	Мидьят	مديات	میدیات
+yer	Nusaybin	=	=	Нусайбин	نصيبين	نصیبین
+yer**	Ömerli	=	=	Омерли	معصرتا	عمرلی
+yer**	Savur	=	=	Савур	صور	ساوور
+yer**	Yeşilli	=	=	Ешилли		
+yer**	Bodrum	=	=	Бодрум	بدروم	هالیکارناس
+yer	Dalaman	=	=	Даламан	طالمان	دالامان
+yer	Datça	=	=	Датча	دادجة	داتچا
+yer	Fethiye	=	=	Фетхие		
+yer	Kavaklıdere	=	=	Каваклыдере		کاواکلیدره
+yer	Köyceğiz	=	=	Кёйджегиз	كوجكز	کویجی‌قیز
+yer	Marmaris	=	=	Мармарис	مرمريس	مارماریس
+yer**	Menteşe	=	=	Ментеше	منتشة	
+yer	Milas	=	=	Миляс	ميلاس	میلاس
+yer**	Ortaca	=	=	Ортаджа	ورتجة	اورتاجه
+yer	Seydikemer	=	=	Сейдикемер		
+yer**	Ula	=	=	Ула	أولة	ولا
+yer	Yatağan	=	=	Ятаган	يتاغان	یاتاغان
+yer**	Bulanık	=	=	Буланык	بولانق	بولانک
+yer**	Hasköy	=	=	Хаскёй	هاسكوي	هاس‌کوی
+yer**	Korkut	=	=	Коркут		
+yer	Malazgirt	=	=	Малазгирт	ملاذكرد	ملازگرد
+yer	Varto	=	=	Варто	وارتو	واراتو
+yer	Acıgöl	=	=	Аджыгёль	أجكول	اسیگل
+yer	Avanos	=	=	Аванос	أوانوس	آوانوس
+yer	Derinkuyu	=	=	Деринкую	ديرنكويو	درین‌کویو
+yer	Gülşehir	=	=	Гюльшехир		گل‌شهر
+yer	Hacıbektaş	=	=	Хаджибекташ	الحاج بكتاش	هاجیبکتاش
+yer	Kozaklı	=	=	Козаклы		کوزاکلی
+yer	Ürgüp	=	=	Ургюп	أركوب	اورگوپ
+yer	Altunhisar	=	=	Алтунхисар	ألتونهيسار	التونهسار
+yer**	Bor	=	=	Бор		بور
+yer	Çamardı	=	=	Чамарды		چاماردی
+yer**	Çiftlik	=	=	Чифтлик		چیفتلیک
+yer	Ulukışla	=	=	Улукышла	أولوكيشلا	اولوکیشلا
+yer	Akkuş	=	=	Аккуш		اکوش
+yer	Altınordu	=	=	Алтынорду		آلتینوردو
+yer	Aybastı	=	=	Айбасты		آی‌باستی
+yer	Çamaş	=	=	Чамаш	جاماش	چاماش
+yer	Çatalpınar	=	=	Чаталпынар	جتال بيكار	چاتال‌پینار
+yer	Çaybaşı	=	=	Чайбашы		چایباشی
+yer	Fatsa	=	=	Фатса	فتسة	فاتسا
+yer	Gölköy	=	=	Гёлкёй		گول‌کوی
+yer	Gülyalı	=	=	Гюлялы	كل يالي	گل‌یالی
+yer	Gürgentepe	=	=	Гюргентепе		گورگن‌تپه
+yer	İkizce	=	=	Икиздже		ایکیزجه
+yer	Kabadüz	=	=	Кабадюз	قبادوز	کابادوز
+yer	Kabataş	=	=	Кабаташ	قباطاش	کاباتاش
+yer	Korgan	=	=	Корган		کورگان
+yer**	Kumru	=	=	Кумру	قومري	کومرو
+yer	Mesudiye	=	=	Месудие		مسودیه
+yer**	Perşembe	=	=	Першембе	برشمبه	پنج‌شنبه
+yer	Ulubey	=	=	Улубей	أولو بك	ولوبی
+yer	Ünye	=	=	Унье		اونیه
+yer	Ardeşen	=	=	Ардешен	أردشين	آردشن
+yer	Çamlıhemşin	=	=	Чамлыхемшин		چاملی همشین
+yer	Çayeli	=	=	Чаели		چایلی
+yer	Derepazarı	=	=	Дерепазары	طرابزون	دره‌پازاری
+yer**	Fındıklı	=	=	Фындыклы	الفندقية	فندق‌لی
+yer	Güneysu	=	=	Гюнейсу		گونی‌سو
+yer	Hemşin	=	=	Хемшин	همشين	همشین
+yer	İkizdere	=	=	Икиздере	إكزدرة	ایکیزدره
+yer	İyidere	=	=	Ийидере	أيدرة	ایی‌دره
+yer	Kalkandere	=	=	Калкандере	قلقندرة	کالکان‌دره
+yer**	Pazar	=	=	Пазар	بازار	پازار
+yer	Adapazarı	=	=	Адапазары	آطة بازاري	آداپازاری
+yer	Akyazı	=	=	Акъязы	أقيازة	اکیازی
+yer	Arifiye	=	=	Арифие	عارفيه	عارفیه
+yer**	Erenler	=	=	Эренлер	أرنلر	ارنلر
+yer	Ferizli	=	=	Феризли		فریزلی
+yer	Geyve	=	=	Гейве	كيوة	گیوه
+yer**	Hendek	=	=	Хендек	خندق	هندک
+yer	Karapürçek	=	=	Карапюрчек	قره بورجك	کاراپورچک
+yer**	Karasu	=	=	Карасу		قره سو تركيه
+yer	Kaynarca	=	=	Кайнарджа	قينرجة	کاینارجا
+yer	Kocaali	=	=	Коджаали	قوجة علي	کوجالی
+yer	Pamukova	=	=	Памукова	باموق أووة	پاموکوا
+yer	Sapanca	=	=	Сапанджа	صبنجة	ساپانجا
+yer	Serdivan	=	=	Сердиван		سردیوان
+yer	Söğütlü	=	=	Сёгютлю		سوغوتلو
+yer	Taraklı	=	=	Тараклы	الطراقية	تاراکلی
+yer	19 Mayıs	=	=	19 Майыс		نوزده مه
+yer	Alaçam	=	=	Алачам	ألاجام	آلاچام
+yer	Asarcık	=	=	Асарджык		آسارجیک
+yer	Atakum	=	=	Атакум	أتاقوم	آتاکوم
+yer	Bafra	=	=	Бафра	بافرة	بافرا
+yer**	Canik	=	=	Джаник	جانك	جانیک
+yer**	Çarşamba	=	=	Чаршамба	جهارشنبة	چهارشنبه
+yer**	Havza	=	=	Хавза	حوضة	حوضه
+yer	İlkadım	=	=	Илкадым	إلكديم	ایلکادیم
+yer**	Kavak	=	=	Кавак	قواق	کاواک
+yer	Ladik	=	=	Ладик	لادق	لادیک
+yer	Salıpazarı	=	=	Салыпазары	صالي بازاري	سالیپازاری
+yer	Tekkeköy	=	=	Теккекёй		تکیه‌کوی
+yer**	Terme	=	=	Терме	ترمة	ترمه
+yer	Vezirköprü	=	=	Везиркёпрю	وزير كوبري	وزیرکوپرو
+yer	Yakakent	=	=	Якакент	يقاكند	یاکاکند
+yer	Baykan	=	=	Байкан	بيقان	بایکان
+yer	Eruh	=	=	Эрух	أروه	اروح
+yer	Kurtalan	=	=	Курталан	كورتالان	کورتالان
+yer	Pervari	=	=	Первари	برواري	پرواری
+yer	Şirvan	=	=	Ширван	شروان	شیروان
+yer	Tillo	=	=	Тилло	تلو	تیلو
+yer	Ayancık	=	=	Аянджык	عيان جق	آیانجیک
+yer	Boyabat	=	=	Боябат	بوي أباد	بویابات
+yer**	Dikmen	=	=	Дикмен	دكمن	دیکمن
+yer**	Durağan	=	=	Дураган	طورغان	دوراغان
+yer	Erfelek	=	=	Эрфелек		
+yer	Gerze	=	=	Герзе		گرزه
+yer	Saraydüzü	=	=	Сарайдюзю		
+yer	Türkeli	=	=	Тюркели		تورکلی
+yer	Akıncılar	=	=	Акынджылар	الأقانجة	اکینسیلار
+yer	Divriği	=	=	Дивриги	ديوريغي	دیوریغی
+yer	Doğanşar	=	=	Доганшар	طوغان شار	دوغانشار
+yer	Gemerek	=	=	Гемерек		گمرک
+yer**	Gölova	=	=	Гёлова		گلووا
+yer	Gürün	=	=	Гюрюн	كورون	گورون
+yer	Hafik	=	=	Хафик	حافيك	حافیک
+yer	İmranlı	=	=	Имранлы	العمرانية	عمران‌لی
+yer**	Kangal	=	=	Кангал	كنغال	کنگل
+yer	Koyulhisar	=	=	Коюльхисар		کویول‌حصار
+yer	Suşehri	=	=	Сушехри		سوشهری
+yer	Şarkışla	=	=	Шаркышла	شاركيشلا	شرکیشلا
+yer**	Ulaş	=	=	Улаш	أولاش	اولاش
+yer	Yıldızeli	=	=	Йилдызели		ییلدیزلی
+yer	Zara	=	=	Зара	زارة	زارا
+yer	Çerkezköy	=	=	Черкезкёй	قرية جركز	چرکزکی
+yer	Çorlu	=	=	Чорлу	جورلي	چورلو
+yer	Ergene	=	=	Эргене		
+yer	Hayrabolu	=	=	Хайраболу	خيره بولي	هایرابولو
+yer	Kapaklı	=	=	Капаклы	القباقية	کاپاکلی
+yer	Malkara	=	=	Малкара	معلقرة	مال‌کارا
+yer	Marmaraereğlisi	=	=	Мармара Эреглиси		مرمره ارغلیسی
+yer	Muratlı	=	=	Муратлы		مرادلی
+yer**	Saray	=	=	Сарай	سراي	سرای، تکیرداغ
+yer	Süleymanpaşa	=	=	Сулейманпаша	سليمان باشا	سلیمان‌پاشا
+yer	Şarköy	=	=	Шаркёй		شارکوی
+yer	Almus	=	=	Алмус	الموص	آلموس
+yer	Artova	=	=	Артова	أرتوفا	آرتووا
+yer	Başçiftlik	=	=	Башчифтлик	باسيفتليك	باشچیفتلیک
+yer	Erbaa	=	=	Эрбаа	أربعة	اربا
+yer	Niksar	=	=	Никсар	نيكسار	نیکسار
+yer**	Reşadiye	=	=	Решадие	رشدية	راشدیه
+yer	Sulusaray	=	=	Сулусарай	سولوساراي	سولوسرای
+yer	Turhal	=	=	Турхал	تورخال	تورهال
+yer**	Zile	=	=	Зиле	زيلة	زلا
+yer	Akçaabat	=	=	Акчаабат	آقجة آباد	آقچه‌آباد
+yer**	Araklı	=	=	Араклы	هرقلية	اراک‌لی
+yer	Arsin	=	=	Арсин	أرسين	آرسین
+yer	Beşikdüzü	=	=	Бешикдюзю	بشكدوزة	بشیک‌دوزو
+yer	Çarşıbaşı	=	=	Чаршыбашы		چارشی‌باشی
+yer	Çaykara	=	=	Чайкара	جيقرة	چای‌کارا
+yer	Dernekpazarı	=	=	Дернекпазары		
+yer	Düzköy	=	=	Дюзкёй	دوزكوي	دوزکوی
+yer**	Hayrat	=	=	Хайрат	خيرات	خیرات
+yer**	Maçka	=	=	Мачка	ماجقة	ماچکا
+yer**	Of	=	=	Оф	أوف	اوف، ترابزون
+yer	Ortahisar	=	=	Ортахисар	أورتة حصار	اورتاحصار
+yer	Sürmene	=	=	Сюрмене	سرمانة	سورمنه
+yer	Şalpazarı	=	=	Шалпазары		شال‌پازاری
+yer	Tonya	=	=	Тоня	طونية	تونیا
+yer	Vakfıkebir	=	=	Вакфыкебир	الوقف الكبير	وقفی‌کبیر
+yer	Yomra	=	=	Йомра	يمرة	یومرا
+yer	Çemişgezek	=	=	Чемишгезек	جمشكزك	چمشگزک
+yer	Hozat	=	=	Хозат	خوزات	خوزات
+yer	Mazgirt	=	=	Мазгирт	مازغيرت	مازگیرت
+yer	Nazımiye	=	=	Назымие	ناظمية	ناظمیه
+yer**	Ovacık	=	=	Оваджык	أواجق	اواجیک
+yer	Pertek	=	=	Пертек		
+yer	Pülümür	=	=	Пюлюмюр	بلومر	پولومور
+yer	Akçakale	=	=	Акчакале	أقجة قلعة	آک‌چاکاله
+yer	Birecik	=	=	Биреджик	البيرة	بیره‌جک
+yer	Bozova	=	=	Бозова	بوزاوة	بوزوا
+yer	Ceylanpınar	=	=	Джейланпынар	رأس العين	جیلان‌پینار
+yer	Eyyübiye	=	=	Эйюбие	الأيوبية	ایوبیی
+yer	Halfeti	=	=	Халфети	حلفتي	خلفتی
+yer	Haliliye	=	=	Халилие	الخليلية	خلیلیه
+yer	Harran	=	=	Харран	حران	حران
+yer	Hilvan	=	=	Хильван	حلوان، تركيا	حلوان
+yer	Karaköprü	=	=	Каракёпрю	قرة كبرة	
+yer	Siverek	=	=	Сиверек		
+yer	Suruç	=	=	Суруч	سروج	سوروچ
+yer	Viranşehir	=	=	Вираншехир	ويران شهر	ویران‌شهر
+yer	Banaz	=	=	Баназ	باناز	باناز
+yer	Eşme	=	=	Эшме		اشمه
+yer	Karahallı	=	=	Карахаллы		کاراهالی
+yer**	Sivaslı	=	=	Сиваслы		سیواسلی
+yer	Bahçesaray	=	=	Бахчесарай	باغجه سراي	باغچه‌سرای
+yer	Başkale	=	=	Башкале	باش قلعة	باش‌قلعه
+yer	Çaldıran	=	=	Чалдыран	جلدران	چالدران، وان
+yer	Çatak	=	=	Чатак	جاتاق	چاتاک
+yer	Erciş	=	=	Эрджиш	إرجيش	ارچیش
+yer	Gevaş	=	=	Геваш	غواش	گواش
+yer	Gürpınar	=	=	Гюрпынар	كور بينار	گورپینار
+yer	İpekyolu	=	=	Ипекйолу	إيبك يولي	ایپک‌یولو
+yer**	Muradiye	=	=	Мурадие	مرادية	مرادیه
+yer	Özalp	=	=	Озалп	أوزآلب	اوزالپ
+yer	Tuşba	=	=	Тушба	توشبا	
+yer	Akdağmadeni	=	=	Акдагмадени		
+yer	Boğazlıyan	=	=	Богазлыян		بوغازلیان
+yer	Çandır	=	=	Чандыр		
+yer	Çayıralan	=	=	Чайыралан		چاییرالان
+yer	Çekerek	=	=	Чекерек	جكرك	چکرک
+yer	Kadışehri	=	=	Кадышехри		قاضی‌شهری
+yer	Saraykent	=	=	Сарайкент		سارای‌کنت
+yer	Sarıkaya	=	=	Сарыкая		ساری‌قایه
+yer	Sorgun	=	=	Соргун	صرغون	سورگون
+yer	Şefaatli	=	=	Шефаатли		شفاعت‌لی
+yer	Yenifakılı	=	=	Енифакылы		ینیفاکیلی
+yer	Yerköy	=	=	Еркёй		یرکوی
+yer	Alaplı	=	=	Алаплы		آلاپلی
+yer	Çaycuma	=	=	Чайджума		چای‌جوما
+yer	Devrek	=	=	Деврек		دورک
+yer	Gökçebey	=	=	Гёкчебей		گوکچه‌بی
+yer	Kilimli	=	=	Килимли		کیلیملی
+yer**	Kozlu	=	=	Козлу		کوزلو
+yer	Ağaçören	=	=	Агачёрен		آغاچ‌اورن
+yer	Eskil	=	=	Эскиль	إسكيل	اسکیل
+yer	Gülağaç	=	=	Гюлагач		گول‌آغاچ
+yer	Güzelyurt	=	=	Гюзельюрт		گوزل‌یورت
+yer	Sarıyahşi	=	=	Сарыяхши		ساری‌یاخچی
+yer	Sultanhanı	=	=	Султанханы		سلطان‌خانی
+yer	Aydıntepe	=	=	Айдынтепе		آیدین‌تپه
+yer	Demirözü	=	=	Демирёзю		دمیراوزو
+yer**	Ayrancı	=	=	Айранджи		آیرانجی
+yer	Başyayla	=	=	Башяйла		باشیایلا
+yer**	Ermenek	=	=	Эрменек	أرمنك	ارمنک
+yer	Kazımkarabekir	=	=	Казымкарабекир		کازیمکارابکیر
+yer	Sarıveliler	=	=	Сарывелилер		ساریولیلر
+yer	Bahşılı	=	=	Бахшылы		باهشیلی
+yer	Balışeyh	=	=	Балышейх		بالیشیه
+yer**	Çelebi	=	=	Челеби	جلبي	چلبی
+yer**	Delice	=	=	Делидже	ديليس	دلیج
+yer	Karakeçili	=	=	Каракечили		کاراکچیلی
+yer**	Keskin	=	=	Кескин		کسکین
+yer	Sulakyurt	=	=	Сулакъюрт		سولاکیورت
+yer	Yahşihan	=	=	Яхшихан		یاخشی‌خان
+yer	Beşiri	=	=	Бешири	البشيرية	بشرلی
+yer	Gercüş	=	=	Герджюш	كرجوش	گرجوش
+yer	Hasankeyf	=	=	Хасанкейф		
+yer	Kozluk	=	=	Козлук	قزلق	کوزلوک
+yer	Sason	=	=	Сасон	ساسون	ساسون
+yer	Beytüşşebap	=	=	Бейтюшшебап	بيت الشباب	بیت‌الشباب
+yer	Cizre	=	=	Джизре	جزيرة ابن عمر	جزیره ابن عمر
+yer	Güçlükonak	=	=	Гючлюконак	كوجليقوناق	گوچلوکوناک
+yer**	İdil	=	=	Идиль	إيدل	ایدیل
+yer	Silopi	=	=	Силопи	سلوبي	سیلوپی
+yer	Uludere	=	=	Улудере		اولودره
+yer	Amasra	=	=	Амасра	أماصرة	اماسرا
+yer	Kurucaşile	=	=	Куруджашиле		قروجه‌شیله
+yer**	Ulus	=	=	Улус	أولوس	اولوس
+yer	Çıldır	=	=	Чилдыр	جلدر	چیلدیر
+yer	Damal	=	=	Дамал	دامال	دامال
+yer	Göle	=	=	Гёле	كوله	گوله
+yer	Hanak	=	=	Ханак	خناق	هاناک
+yer	Posof	=	=	Пософ	بوسخوف	پوسوف
+yer**	Aralık	=	=	Аралык		آرالیک
+yer	Karakoyunlu	=	=	Каракоюнлу		قراقویونلو
+yer	Tuzluca	=	=	Тузлуджа	توزلوجا	توزلوجا
+yer	Altınova	=	=	Алтынова	ألتناوة	آلتینوا
+yer**	Armutlu	=	=	Армутлу	الأرمودية	آرموتلو
+yer	Çınarcık	=	=	Чынарджык	جنرجق	چنارجیک
+yer	Çiftlikköy	=	=	Чифтликкёй	جفلك كوي	چیفتلیک‌کوی
+yer**	Termal	=	=	Термал	ترمال	ترمال
+yer	Eflani	=	=	Эфлани		عفلانی
+yer	Eskipazar	=	=	Эскипазар	إسكي بازار	اسکی‌بازار
+yer	Safranbolu	=	=	Сафранболу	الزعفران	سافران‌بولو
+yer	Elbeyli	=	=	Элбейли		البیلی
+yer	Musabeyli	=	=	Мусабейли		موسی بی‌لی
+yer	Polateli	=	=	Полатели		
+yer**	Bahçe	=	=	Бахче		باهچه
+yer	Düziçi	=	=	Дюзичи		دوزیچی
+yer	Hasanbeyli	=	=	Хасанбейли		حسن‌بیلی
+yer	Kadirli	=	=	Кадирли	قادرلي	کادیرلی
+yer	Sumbas	=	=	Сумбас		سومباس
+yer	Toprakkale	=	=	Топраккале		توپراق‌قلعه
+yer	Akçakoca	=	=	Акчакоджа	أقجقوجة	آقچه‌کوچه
+yer	Cumayeri	=	=	Джумаери	جمعة يري	جمعه‌یری
+yer	Çilimli	=	=	Чилимли		چیلیملی
+yer	Gölyaka	=	=	Гёльяка	كلياقة	گل‌یاکا
+yer	Gümüşova	=	=	Гюмюшова		گوموشووا
+yer	Kaynaşlı	=	=	Кайнашлы		کایناشلی
+yer	Yığılca	=	=	Йыгылджа	يغلجة	ییغیلجا
+yer**	Aladağ	=	=	Аладаг	ألاداغ	الاداگ، ادنا
+yer	Ceyhan	=	=	Джейхан	جيحان	جیحان
+yer	Çukurova	=	=	Чукурова		چوکوروا
+yer	Feke	=	=	Феке		فکه، ترکیه
+yer**	İmamoğlu	=	=	Имамоглу	إمام أوغلي	امام‌اغلو
+yer	Karaisalı	=	=	Караисалы		کارایسالی
+yer**	Karataş	=	=	Караташ	قراطاش	قره‌داش
+yer	Kozan	=	=	Козан	قوزان	قوزان
+yer	Pozantı	=	=	Позанты	البدندون	پوزانتی
+yer	Saimbeyli	=	=	Саимбейли		سایمبیلی
+yer	Sarıçam	=	=	Сарычам	صاري جام	ساری‌چام
+yer	Seyhan	=	=	Сейхан	سيحان	سیحان
+yer	Tufanbeyli	=	=	Туфанбейли	طوفانبكلي	توفانبیلی
+yer**	Yumurtalık	=	=	Юмурталык		یومارتالیک
+yer**	Yüreğir	=	=	Юрегир	يورغير	یورغیر
+yer	Besni	=	=	Бесни	بيسني	بسنی
+yer	Çelikhan	=	=	Челикхан	جليكخان	چلیخان
+yer**	Gerger	=	=	Гергер	جرجر	گرگر
+yer	Gölbaşı	=	=	Гёльбаши	كولباشي	گول‌باشی
+yer	Kahta	=	=	Кахта	كاخته	کاهتا
+yer	Samsat	=	=	Самсат	صمصاد	سامسات
+yer	Sincik	=	=	Синджик	سنجك	سینجیک
+yer**	Tut	=	=	Тут	طوت	توت، ترکیه
+yer	Başmakçı	=	=	Башмакчы		باشماکچی
+yer	Bolvadin	=	=	Болвадин		بولوادین
+yer**	Çay	=	=	Чай		چای
+yer**	Çobanlar	=	=	Чобанлар		چوپانلار
+yer	Dazkırı	=	=	Дазкыры		دازقری
+yer**	Dinar	=	=	Динар		دینار
+yer	Emirdağ	=	=	Эмирдаг	أميرطاغ	امیرداغ
+yer	Evciler	=	=	Эвджилер		اوجیلر
+yer**	Hocalar	=	=	Ходжалар		هوجالار
+yer**	İhsaniye	=	=	Ихсание		احسانیه
+yer	İscehisar	=	=	Исджехисар		ایسجه‌حصار
+yer	Kızılören	=	=	Кызылёрен	قزيل أورهن	قزل‌اورن
+yer	Sandıklı	=	=	Сандыклы		صاندیقلی
+yer	Sinanpaşa	=	=	Синанпаша	سنان باشا	سنان‌پاشا
+yer	Sultandağı	=	=	Султандагы		سلطان‌داغی
+yer	Şuhut	=	=	Шухут		شوهوت
+yer	Diyadin	=	=	Диядин	ديادين	دیادین
+yer	Doğubayazıt	=	=	Догубаязит	شرق بايزيد	دغوبایزید
+yer	Eleşkirt	=	=	Элешкирт	زیدکان	الشکیرت
+yer**	Hamur	=	=	Хамур	خامور	هامور
+yer	Patnos	=	=	Патнос	بطنوس	پاتنوس
+yer	Taşlıçay	=	=	Ташлычай	طشليجاي	تاش‌لی‌چای
+yer	Tutak	=	=	Тутак	طوتاق	توتک، ترکیه
+yer	Göynücek	=	=	Гёйнюджек		گوینوجک
+yer	Gümüşhacıköy	=	=	Гюмюшхаджыкёй	كمشبازار	گوموش‌حاجی‌کوی
+yer	Hamamözü	=	=	Хамамёзю		حمام‌اوزو
+yer	Merzifon	=	=	Мерзифон	مرزيفون	مرزیفون
+yer	Suluova	=	=	Сулуова		سولواووا
+yer	Taşova	=	=	Ташова		تاشوا
+yer	Akyurt	=	=	Акюрт	آقيورد	اکیورت
+yer**	Altındağ	=	=	Алтындаг	ألتنطاغ	التینداگ، انکارا
+yer**	Ayaş	=	=	Аяш	أياش	عایاش، آنکارا
+yer**	Bala	=	=	Бала		
+yer	Beypazarı	=	=	Бейпазары	بك بازاري	بی‌پازاری
+yer	Çamlıdere	=	=	Чамлыдере	جملدرة	چاملی‌دره، آنکارا
+yer	Çankaya	=	=	Чанкая	جنقاية	چانکایا، آنکارا
+yer**	Çubuk	=	=	Чубук	جبوق	چوبوک، آنکارا
+yer	Elmadağ	=	=	Элмадаг	ألماطاغ	ایلماداگ
+yer	Etimesgut	=	=	Этимесгут	أتيمسغوت	اتیمسگوت
+yer**	Evren	=	=	Эврен	أورن	اورن، آنکارا
+yer	Güdül	=	=	Гюдюл	كدل	گودول
+yer	Haymana	=	=	Хаймана	حيمانة	هیمنه
+yer	Kahramankazan	=	=	Кахраманказан		کازان، آنکارا
+yer	Kalecik	=	=	Каледжик	قلعة جك	کاله‌جیک، آنکارا
+yer	Keçiören	=	=	Кечиорен	كجي أورن	کچی‌اورن
+yer	Kızılcahamam	=	=	Кызылджахамам	قزلجة حمام	قزلچه‌حمام
+yer	Mamak	=	=	Мамак	ماماق	ماماک، آنکارا
+yer	Nallıhan	=	=	Наллыхан	نعلية خان	ناللی‌حان
+yer	Polatlı	=	=	Полатлы	بولادلي	پولاتلی
+yer	Pursaklar	=	=	Пурсаклар		پورسکلر، آنکارا
+yer**	Sincan	=	=	Синджан	سنجان	سینجان، آنکارا
+yer	Şereflikoçhisar	=	=	Шерефликочхисар	شرفلي قوج حصار	شرفلی قوچ‌حصار
+yer	Yenimahalle	=	=	Енимахалле	يني محلة	ینی‌محله، آنکارا
+yer	Akseki	=	=	Аксеки	أقسكي	اکسکی
+yer	Alanya	=	=	Аланья	علانية	آلانیا
+yer	Demre	=	=	Демре	دمرة	دمره
+yer	Döşemealtı	=	=	Дёшемеалты		دوشمالتی
+yer**	Elmalı	=	=	Эльмалы	ناحية ألمالي	المالی
+yer	Finike	=	=	Финике	فينيقية	فینیکه
+yer	Gazipaşa	=	=	Газипаша	غازي باشا	غازی‌پاشا
+yer	Gündoğmuş	=	=	Гюндогмуш		گوندوغموش
+yer	İbradı	=	=	Ибрады	أبرادي	ایبرادی
+yer**	Kaş	=	=	Каш	قاش	کاش
+yer**	Kepez	=	=	Кепез		کپز
+yer	Konyaaltı	=	=	Коньяалты	قونية ألتي	ساحل کنیالتی
+yer	Korkuteli	=	=	Коркутели		قورقوتلی
+yer	Kumluca	=	=	Кумлуджа	قومليجة	قوملوجا
+yer	Manavgat	=	=	Манавгат	منوغات	ماناوغات
+yer	Muratpaşa	=	=	Муратпаша	مراد باشا	موراتپاشا
+yer**	Serik	=	=	Серик		سریک
+yer	Ardanuç	=	=	Ардануч	أردنوج	آردانوچ
+yer	Arhavi	=	=	Архави	أرخوة	ارخوه
+yer	Borçka	=	=	Борчка	بورجقة	بورچقه
+yer	Hopa	=	=	Хопа	خوبة	خوپه
+yer	Murgul	=	=	Мургул	مرغول	مورگل
+yer	Şavşat	=	=	Шавшат	شوشت	شاوشات
+yer	Yusufeli	=	=	Юсуфели	يوسفلي	یوسف‌علی
+yer	Bozdoğan	=	=	Боздоган	بزدغان	بزدوقان
+yer	Buharkent	=	=	Бухаркент	بخار كند	بخارکنت
+yer	Çine	=	=	Чине	جينة	چینه
+yer	Didim	=	=	Дидим	ديدم	دیدیم
+yer**	Efeler	=	=	Эфелер	إفلر	افلر
+yer	Germencik	=	=	Герменджик	كرمنجك	گرمنجیک
+yer	İncirliova	=	=	Инджирлиова	إينجرلي أووه	انجیرلیوا
+yer	Karacasu	=	=	Караджасу	قرجهصو	کاراجاسو
+yer	Karpuzlu	=	=	Карпузлу	القربوزية	کارپوزلو
+yer	Koçarlı	=	=	Кочарлы	القوجارية	کوچارلی
+yer**	Köşk	=	=	Кёшк	كشك	کوشک
+yer	Kuşadası	=	=	Кушадасы	قوش أطاسة	کوش‌آداسی
+yer**	Kuyucak	=	=	Куюджак	قيوجق	کویوجاک
+yer	Nazilli	=	=	Назилли	نازلة	نازیلی
+yer	Söke	=	=	Сёке	سوك	سوکه
+yer	Sultanhisar	=	=	Султанхисар	سلطان حصار	سلطان حصار
+ad	Büyük Birlik Partisi	Great Unity Party		Партия великого единства	حزب الاتحاد الكبير	حزب اتحاد بزرگ
+ad	Daimi Hakemlik Mahkemesi	Permanent Court of Arbitration	Ständiger Schiedshof	Постоянная палата третейского суда	محكمة التحكيم الدائمة	دیوان دائمی داوری
+ad	Dünya Hayvan Sağlığı Örgütü	World Organisation for Animal Health	Weltorganisation für Tiergesundheit	Международное Эпизоотическое Бюро	المنظمة العالمية لصحة الحيوان	سازمان جهانی بهداشت دام
+ad	Avrupa Savunma Ajansı	European Defence Agency	Europäische Verteidigungsagentur	Европейское оборонное агентство	وكالة الدفاع الأوروبية	آژانس دفاعی اروپا
+ad	Birleşmiş Milletler Asya ve Pasifik Ekonomik ve Sosyal Komisyonu	United Nations Economic and Social Commission for Asia and the Pacific	Wirtschafts- und Sozialkommission für Asien und den Pazifik	Экономическая и социальная комиссия для Азии и Тихого океана	اللجنة الاقتصادية والاجتماعية لآسيا والمحيط الهادئ	کمیسیون اقتصادی و اجتماعی سازمان ملل متحد برای آسیا و اقیانوسیه
+ad	Birleşmiş Milletler Afrika Ekonomik Kurulu	United Nations Economic Commission for Africa	Wirtschaftskommission für Afrika	Экономическая комиссия для Африки	اللجنة الاقتصادية لإفريقيا	کمیسیون اقتصادی سازمان ملل متحد برای آفریقا
+ad	Amerikalılar Arası Kalkınma Bankası	Inter-American Development Bank	Interamerikanische Entwicklungsbank	Межамериканский банк развития	بنك التنمية للبلدان الأمريكية	بانک توسعه کشورهای آمریکایی
+ad	Uluslararası Bilim Konseyi	International Council for Science	Internationaler Wissenschaftsrat	Международный совет по науке	المجلس الدولي للعلوم	انجمن علمی شورای بین‌المللی علوم
+ad	Avrupa İnsan Hakları Mahkemesi	European Court of Human Rights	Europäischer Gerichtshof für Menschenrechte	Европейский суд по правам человека	المحكمة الأوروبية لحقوق الإنسان	دادگاه حقوق بشر اروپا
+ad	Latin Birliği	Latin Union	Lateinische Union	Латинский Союз	الاتحاد اللاتيني	اتحادیه لاتین
+ad	Amerikan Devletleri Örgütü	Organization of American States	Organisation Amerikanischer Staaten	Организация американских государств	منظمة البلدان الأمريكية	سازمان کشورهای آمریکایی
+ad	Uluslararası Sivil Havacılık Örgütü	International Civil Aviation Organization	Internationale Zivilluftfahrt-Organisation	Международная организация гражданской авиации	منظمة الطيران المدني الدولي	ایکائو
+ad	Millî Savunma Bakanlığı	Ministry of National Defense	Ministerium für Nationale Verteidigung	Министерство национальной обороны Турци	وزارة الدفاع الوطني 	وزارت دفاع ملی
+ad	Avrupa İlaç Ajansı	European Medicines Agency	Europäische Arzneimittel-Agentur	Европейское агентство лекарственных средств	وكالة الأدوية الأوروبية	آژانس دارویی اروپا
+ad	Uluslararası Frankofoni Örgütü	Organisation internationale de la Francophonie	Internationale Organisation der Frankophonie	Франкофония	المنظمة الدولية للناطقين بالفرنسية	فرانسه‌زبانی
+ad	Dünya Barış Konseyi	World Peace Council	Weltfriedensrat	Всемирный совет мира	مجلس السلم العالمي	شورای جهانی صلح
+ad	Avrupa Dış İlişkiler Konseyi	European Council on Foreign Relations	European Council on Foreign Relations	Европейский совет по международным отношениям	المجلس الأوروبي للعلاقات الخارجية	شورای اروپایی روابط خارجی
+ad	Avrupa Birliği Uyuşturucu Ajansı	European Union Drugs Agency	Drogenagentur der Europäischen Union	Европейский центр мониторинга наркотиков и наркозависимости	المركز الأوروبي لرصد المخدرات والإدمان	مرکز اروپایی نظارت بر مواد مخدر و اعتیاد
+ad	Avrupa Birliği Gümrük Birliği	European Union Customs Union	Europäische Zollunion	Таможенный союз Европейского союза	الاتحاد الجمركي للاتحاد الأوروبي	اتحادیه گمرکی اتحادیه اروپا
+ad	Avrupa Araştırma Konseyi	European Research Council	Europäischer Forschungsrat	Европейский исследовательский совет	مجلس البحوث الأوروبي	شورای پژوهش اروپا
+ad	Fazilet Partisi	Virtue Party	Tugendpartei	Партия добродетели	حزب الفضيلة	حزب فضیلت
+ad	Türk Silahlı Kuvvetleri Genelkurmay Başkanlığı	General Staff of the Turkish Armed Forces	Generalstab	Генеральный штаб	هيئة الأركان العامة للقوات المسلحة	ستاد کل نیروهای مسلح
+ad	Halkların Demokratik Partisi	Peoples' Democratic Party	Demokratische Partei der Völker	Демократическая партия народов	حزب الشعوب الديمقراطي	حزب دموکراتیک خلق‌ها
+ad	Dünya İslam Birliği	Muslim World League	Islamische Weltliga	Всемирная исламская лига	رابطة العالم الإسلامي	سازمان همبستگی جهان اسلام
+ad	Uluslararası Telekomünikasyon Uydu Örgütü	International Telecommunications Satellite Organization	International Telecommunications Satellite Organization	Международная организация спутниковой телекоммуникации	المنظمة الدولية للإتصالات الفضائية	سازمان بین‌المللی ارتباطات ماهواره‌ای
+ad	Türk Dil Kurumu	Turkish Language Association		Турецкое лингвистическое общество	مجمع اللغة	انجمن زبان ترکی استانبولی
+ad	Yükseköğretim Kurulu	Council of Higher Education	Hochschulrat	Совет высшего образования	مجلس التعليم العالي	شورای عالی آموزش و پرورش
+ad	Saadet Partisi	Felicity Party		Партия счастья	حزب السعادة	حزب سعادت
+ad	İçişleri Bakanlığı	Ministry of Interior	Ministerium für innere Angelegenheiten	Министерство внутренних дел	وزارة الداخلية	وزارت کشور
+ad	Avrupa Serbest Ticaret Birliği	European Free Trade Association	Europäische Freihandelsassoziation	Европейская ассоциация свободной торговли	رابطة التجارة الحرة الأوروبية	انجمن تجارت آزاد اروپا
+ad	Uluslararası Kadın Birliği	International Alliance of Women	International Alliance of Women	Международный альянс женщин	التحالف الدولي للمرأة	اتحاد بین‌المللی زنان
+ad	Uluslararası Deniz Seyir Yardımcıları ve Fener Otoriteleri Birliği	International Organization for Marine Aids to Navigation	International Association of Lighthouse Authorities	Международная ассоциация маячных служб	المنظمة الدولية للمساعدات الملاحية	انجمن بینالمللی کارشناسان فانوس دریایی
+ad	Millî Güvenlik Kurulu	National Security Council		Совет национальной безопасности	مجلس الأمن القومي التركي	شورای امنیت ملی
+ad	Birleşmiş Milletler Ekonomik ve Sosyal Konseyi	United Nations Economic and Social Council	Wirtschafts- und Sozialrat der Vereinten Nationen	Экономический и Социальный Совет ООН	المجلس الاقتصادي والاجتماعي للأمم المتحدة	شورای اقتصادی و اجتماعی سازمان ملل متحد
+ad	Dünya Meteoroloji Örgütü	World Meteorological Organization	Weltorganisation für Meteorologie	Всемирная метеорологическая организация	المنظمة العالمية للأرصاد الجوية	سازمان جهانی هواشناسی
+ad	Evrensel Posta Birliği	Universal Postal Union	Weltpostverein	Всемирный почтовый союз	الاتحاد البريدي العالمي	اتحادیه جهانی پست
+ad	Asya Altyapı Yatırım Bankası	Asian Infrastructure Investment Bank	Asian Infrastructure Investment Bank	Азиатский банк инфраструктурных инвестиций	البنك الآسيوي للاستثمار في البنية التحتية	بانک سرمایه گذاری زیربنایی آسیا
+ad	İnsan Hakları İzleme Örgütü	Human Rights Watch	Human Rights Watch	Хьюман Райтс Вотч	هيومن رايتس ووتش	دیدبان حقوق بشر
+ad	Adalet ve Kalkınma Partisi	Justice and Development Party		Партия справедливости и развития	حزب العدالة والتنمية	حزب عدالت و توسعه
+ad	Cumhuriyet Halk Partisi	Republican People's Party		Республиканская народная партия	حزب الشعب الجمهوري	حزب جمهوری‌خواه خلق
+ad	Uluslararası İmar ve Kalkınma Bankası	International Bank for Reconstruction and Development	Internationale Bank für Wiederaufbau und Entwicklung	Международный банк реконструкции и развития	البنك الدولي للإنشاء والتعمير	بانک بین‌المللی بازسازی و توسعه
+ad	Avrupa Yatırım Bankası	European Investment Bank	Europäische Investitionsbank	Европейский инвестиционный банк	بنك الاستثمار الأوروبي	بانک سرمایه‌گذاری اروپا
+ad	Uluslararası Elektroteknik Komisyonu	International Electrotechnical Commission	International Electrotechnical Commission	Международная электротехническая комиссия	اللجنة الكهروتقنية الدولية	کمیسیون الکتروتکنیکی بین‌المللی
+ad	Uluslararası Türk Kültürü Teşkilatı	International Organization of Turkic Culture	Türksoy	Международная организация тюркской культуры	المنظمة الدولية للثقافة	سازمان بین‌المللی فرهنگ ترکی
+ad	Birleşmiş Milletler İnsan Hakları Konseyi	United Nations Human Rights Council	UN-Menschenrechtsrat	Совет по правам человека ООН	مجلس حقوق الإنسان التابع للأمم المتحدة	شورای حقوق‌بشر سازمان ملل متحد
+ad	Demokrat Parti	Democratic Party		Демократическая партия	الحزب الديمقراطي	حزب دموکرات
+ad	Avrupa Polis Teşkilatı	Europol	Europol	Европол	يوروبول	یوروپل
+ad	Körfez İşbirliği Konseyi	Cooperation Council for the Arab States of the Persian Gulf	Golf-Kooperationsrat	Совет сотрудничества арабских государств Персидского залива	مجلس التعاون لدول الخليج العربي	شورای همکاری خلیج فارس
+ad	Birleşmiş Milletler Vesayet Konseyi	United Nations Trusteeship Council	Trusteeship Council	Совет по опеке ООН	مجلس الوصاية التابع للأمم المتحدة	شورای قیمومت سازمان ملل متحد
+ad	Ekonomik İşbirliği Örgütü	Economic Cooperation Organization	Organisation für wirtschaftliche Zusammenarbeit	Организация экономического сотрудничества	منظمة التعاون الاقتصادي	سازمان اکو
+ad	Uluslararası Hidrografi Örgütü	International Hydrographic Organization	International Hydrographic Organization	Международная гидрографическая организация	المنظمة الهيدروغرافية الدولية	سازمان آب‌نگاری بین‌المللی
+ad	Serbest Dolaşma Birliği	Compact of Free Association	Compact of Free Association	Договор о свободной ассоциации	ميثاق الارتباط الحر	پیمان اتحادیه آزاد
+ad	Milliyetçi Hareket Partisi	Nationalist Movement Party	Partei der Nationalistischen Bewegung	Партия националистического движения	حزب الحركة القومية	حزب حرکت ملی
+ad	Dışişleri Bakanlığı	Ministry of Foreign Affairs	Ministerium für auswärtige Angelegenheiten	Министерство иностранных дел	وزارة الشؤون الخارجية	وزارت امور خارجه
+ad	Türkiye Büyük Millet Meclisi	Grand National Assembly	Große Nationalversammlung	Bеликое национальное собрание	البرلمان التركي	مجلس ملی کبیر
+ad	Avrupa Havacılık Emniyeti Ajansı	European Union Aviation Safety Agency	Europäische Agentur für Flugsicherheit	Европейское агентство по безопасности полётов	وكالة سلامة الطيران الأوروبية	آژانس ایمنی هوانوردی اروپا
+ad	Uluslararası Temel ve Uygulamalı Fizik Birliği	International Union of Pure and Applied Physics	Internationale Union für Reine und Angewandte Physik	Международный союз теоретической и прикладной физики	الاتحاد الدولي للفيزياء البحتة والتطبيقية	اتحادیه بین‌المللی فیزیک محض و کاربردی
+ad	Türkiye Varlık Fonu	Türkiye Wealth Fund		Фонд благосостояния	صندوق الثروة السيادية التركي	صندوق ثروت
+ad	Uluslararası Ödeme Bankası	Bank for International Settlements	Bank für Internationalen Zahlungsausgleich	Банк международных расчётов	بنك التسويات الدولية	بانک تسویه حساب‌های بین‌المللی
+ad	Kolektif Güvenlik Anlaşması Örgütü	Collective Security Treaty Organization	Organisation des Vertrags über kollektive Sicherheit	Организация Договора о коллективной безопасности	منظمة معاهدة الأمن الجماعي	سازمان پیمان امنیت جمعی
+ad	Uluslararası Temel ve Uygulamalı Kimya Birliği	International Union of Pure and Applied Chemistry	International Union of Pure and Applied Chemistry	Международный союз теоретической и прикладной химии	الاتحاد الدولي للكيمياء البحتة والتطبيقية	آیوپاک
+ad	Dünya Çapında Ağ Birliği	World Wide Web Consortium	World Wide Web Consortium	Консорциум Всемирной паутины	رابطة الشبكة العالمية	کنسرسیوم وب جهان‌شمول
+ad	Birleşmiş Milletler Güvenlik Konseyi	United Nations Security Council	Sicherheitsrat der Vereinten Nationen	Совет Безопасности ООН	مجلس الأمن التابع للأمم المتحدة	شورای امنیت سازمان ملل متحد
+ad	Uluslararası Telekomünikasyon Birliği	International Telecommunication Union	Internationale Fernmeldeunion	Международный союз электросвязи	الاتحاد الدولي للاتصالات	اتحادیه بین‌المللی مخابرات
+ad	Birleşmiş Milletler Sınai Kalkınma Teşkilatı	United Nations Industrial Development Organization	Organisation der Vereinten Nationen für industrielle Entwicklung	ЮНИДО	منظمة الأمم المتحدة للتنمية الصناعية	یونیدو
+ad	Bilimsel Gelişme için Amerikan Birliği	American Association for the Advancement of Science	American Association for the Advancement of Science	Американская ассоциация содействия развитию науки	الجمعية الأمريكية لتقدم العلوم	انجمن پیشبرد علوم آمریکا
+ad	İsrail Yahudi Ajansı	Jewish Agency for Israel	Jewish Agency for Israel	Еврейское агентство	الوكالة العالمية	آژانس یهود
+ad	Avrasya Ekonomik Birliği	Eurasian Economic Union	Eurasische Wirtschaftsunion	Евразийский экономический союз	الاتحاد الاقتصادي الأوروآسيوي	اتحادیه اقتصادی اوراسیا
+ad	Uluslararası Atom Enerjisi Kurumu	International Atomic Energy Agency	Internationale Atomenergie-Organisation	Международное агентство по атомной энергии	الوكالة الدولية للطاقة الذرية	آژانس بین‌المللی انرژی اتمی
+ad	Avrupa Uzay Ajansı	European Space Agency	Europäische Weltraumorganisation	Европейское космическое агентство	وكالة الفضاء الأوروبية	سازمان فضایی اروپا
+ad	Sağlık Bakanlığı	Ministry of Health	Ministerium für Gesundheit	Министерство здравоохранения	وزارة الصحة	وزارت بهداشت
+ad	Avrupa Birliği	European Union	Europäische Union	Европейский союз	الاتحاد الأوروبي	اتحادیه اروپا
+ad	Alman Uluslararası İşbirliği Kurumu	Deutsche Gesellschaft für Internationale Zusammenarbeit	Deutsche Gesellschaft für Internationale Zusammenarbeit	Немецкое общество по международному сотрудничеств	المؤسسة الألمانية للتعاون الدولي	جی‌آی‌زد
+ad	Uluslararası Göç Örgütü	International Organization for Migration	Internationale Organisation für Migration	Международная организация по миграции	منظمة الهجرة الدولية	سازمان بین‌المللی مهاجرت
+ad	Birleşmiş Milletler Genel Kurulu	United Nations General Assembly	Generalversammlung der Vereinten Nationen	Генеральная Ассамблея ООН	الجمعية العامة للأمم المتحدة	مجمع عمومی سازمان ملل متحد
+ad	Uluslararası Ceza Mahkemesi	International Criminal Court	Internationaler Strafgerichtshof	Международный уголовный суд	المحكمة الجنائية الدولية	دیوان بین‌المللی کیفری
+ad	İslam İşbirliği Teşkilatı	Organisation of Islamic Cooperation	Organisation für Islamische Zusammenarbeit	Организация Исламского сотрудничества	منظمة التعاون الإسلامي	سازمان همکاری اسلامی
+ad	Anadolu Ajansı	Anadolu Agency		Информационное агентство Анадолу	وكالة الأناضول	خبرگزاری آناتولی
+ad	Ruanda Uluslararası Ceza Mahkemesi	International Criminal Tribunal for Rwanda	Internationaler Strafgerichtshof für Ruanda	Международный трибунал по Руанде	المحكمة الجنائية الدولية لرواندا	دادگاه بین‌المللی کیفری برای رواندا
+ad	Millî İstihbarat Teşkilatı	National Intelligence Organization		Национальная разведывательная организация	منظمة الاستخبار الوطنية	سازمان اطلاعات ملی
+ad	Dünya Doğa ve Doğal Kaynakları Koruma Birliği	International Union for Conservation of Nature	IUCN	Международный союз охраны природы	الاتحاد الدولي لحفظ الطبيعة	اتحادیه بین‌المللی حفاظت از طبیعت
+ad	Anavatan Partisi	Motherland Party		Партия Отечества	حزب الوطن الأم	حزب مام میهن
+ad	Avrupa İmar ve Kalkınma Bankası	European Bank for Reconstruction and Development	Europäische Bank für Wiederaufbau und Entwicklung	Европейский банк реконструкции и развития	البنك الأوروبي لإعادة البناء والتنمية	بانک اروپایی بازسازی و توسعه
+ad	Avrupa Adalet Divanı	Court of Justice of the European Union	Gerichtshof der Europäischen Union	Суд Европейского союза	محكمة العدل للاتحاد الأوروبي	دیوان دادگستری اروپا
+ad	Uluslararası Çalışma Örgütü	International Labour Organization	Internationale Arbeitsorganisation	Международная организация труда	منظمة العمل الدولية	سازمان بین‌المللی کار
+ad	Uluslararası Kanser Araştırmaları Ajansı	International Agency for Research on Cancer	Internationale Agentur für Krebsforschung	Международное агентство по изучению рака	الوكالة الدولية لبحوث السرطان	مرکز جهانی تحقیقات سرطان
+ad	Türkiye Cumhuriyet Merkez Bankası	Central Bank	Zentralbank	Центральный банк	البنك المركزي التركي	بانک مرکزی جمهوری
+ad	Türk Devletleri Teşkilatı	Organization of Turkic States	Organisation der Turkstaaten	Организация тюркских государств	منظمة الدول	شورای همکاری کشورهای ترک‌زبان
+ad	Türkiye Uzay Ajansı	Turkish Space Agency		Турецкое космическое агентство	وكالة الفضاء	آژانس فضایی
+ad	Milletlerarası Tahkim Divanı	International Court of Arbitration	Internationaler Schiedsgerichtshof	Международный арбитражный суд	محكمة التحكيم الدولية	دیوان بین‌المللی داوری
+ad	Gümrük İşbirliği Konseyi	World Customs Organization	Weltzollorganisation	Всемирная таможенная организация	المنظمة العالمية للجمارك	سازمان جهانی گمرک
+ad	Dünya Turizm Örgütü	UN Tourism	Welttourismusorganisation	Всемирная туристская организация	منظمة السياحة العالمية	سازمان جهانی گردشگری
+ad	Birleşmiş Milletler Nüfus Fonu	United Nations Population Fund	Bevölkerungsfonds der Vereinten Nationen	Фонд ООН в области народонаселения	صندوق الأمم المتحدة للسكان	صندوق جمعیت سازمان ملل متحد
+ad	Avrupa Çevre Ajansı	European Environment Agency	Europäische Umweltagentur	Европейское агентство по окружающей среде	الوكالة الأوروبية للبيئة	آژانس محیط زیست اروپا
+ad	Irkçılığa ve Hoşgörüsüzlüğe Karşı Avrupa Komisyonu	European Commission against Racism and Intolerance	Europäische Kommission gegen Rassismus und Intoleranz	Европейская комиссия по борьбе с расизмом и нетерпимостью	المفوضية الأوروبية لمناهضة العنصرية والتعصب	کمیسیون اروپا علیه نژادپرستی و نابردباری
+ad	Arktik Konseyi	Arctic Council	Arktischer Rat	Арктический совет	المجلس القطبي	شورای شمالگان
+ad	Birleşmiş Milletler Dış Uzayın Barışçıl Amaçlarla Kullanımı Komitesi	United Nations Committee on the Peaceful Uses of Outer Space	Ausschuss für die friedliche Nutzung des Weltraums	Комитет по использованию космического пространства в мирных целях	لجنة اﻷمم المتحدة لاستخدام الفضاء الخارجي في اﻷغراض السلمية	کمیته سازمان ملل در امور استفاده صلح‌آمیز از فضا
+ad	Uluslararası Tarımsal Kalkınma Fonu	International Fund for Agricultural Development	Internationaler Fonds für landwirtschaftliche Entwicklung	Международный фонд сельскохозяйственного развития	الصندوق الدولي للتنمية الزراعية	صندوق بین‌المللی توسعه کشاورزی
+ad	Avrupa Meteoroloji Uyduları İşletme Örgütü	EUMETSAT	EUMETSAT	Европейская организация спутниковой метеорологии	المنظمة الأوربية للأرصاد الجوية	سازمان اروپایی بهره‌برداری از ماهواره‌های هواشناسی
+ad	Ziraat Bankası	Ziraat Bank		Зираат Банк	بنك زراعات	بانک زیارت
+ad	Afrika Birliği	African Union	Afrikanische Union	Африканский союз	الاتحاد الإفريقي	اتحادیه آفریقا
+ad	Dünya Bankası	World Bank	Weltbank	Всемирный банк	البنك الدولي	بانک جهانی
+ad	Halkların Eşitlik ve Demokrasi Partisi	Peoples' Equality and Democracy Party	DEM-Partei	Народная партия равенства и демократии	حزب اليسار الأخضر	حزب چپ سبز
+ad	Uluslararası İnsan Hakları Federasyonu	International Federation for Human Rights	Fédération internationale des ligues des droits de l’Homme	Международная федерация за права человека	الفدرالية الدولية لحقوق الإنسان	فدراسیون جهانی جامعه‌های حقوق بشر
+ad	Dünya İşçi Sendikaları Federasyonu	World Federation of Trade Unions	Weltgewerkschaftsbund	Всемирная федерация профсоюзов	الاتحاد العالمي لنقابات العمال	فدراسیون جهانی اتحادیه های کارگری
+ad	Birleşmiş Milletler İnsan Hakları Komitesi	United Nations Human Rights Committee	UN-Menschenrechtsausschuss	Комитет по правам человека ООН	لجنة الأمم المتحدة لحقوق الإنسان	کمیته حقوق بشر سازمان ملل متحد
+ad	Güneydoğu Asya Uluslar Birliği	ASEAN	Verband Südostasiatischer Nationen	Ассоциация государств Юго-Восточной Азии	أسيان	اتحادیه کشورهای جنوب شرق آسیا
+ad	Uluslararası Adalet Divanı	International Court of Justice	Internationaler Gerichtshof	Международный суд ООН	محكمة العدل الدولية	دیوان بین‌المللی دادگستری
+ad	Uluslararası Para Fonu	International Monetary Fund	Internationaler Währungsfonds	Международный валютный фонд	صندوق النقد الدولي	صندوق بین‌المللی پول
+ad	Dünya Sağlık Örgütü	World Health Organization	Weltgesundheitsorganisation	Всемирная организация здравоохранения	منظمة الصحة العالمية	سازمان بهداشت جهانی
+ad	Gelecek Partisi	Future Party		Партия будущего	حزب المستقبل	حزب آینده
+ad	Dünya Ticaret Örgütü	World Trade Organization	Welthandelsorganisation	Всемирная торговая организация	منظمة التجارة العالمية	سازمان تجارت جهانی
+ad	Baltık Denizi Devletleri Konseyi	Council of the Baltic Sea States	Ostseerat	Совет государств Балтийского моря	مجلس دول بحر البلطيق	شورای کشورهای دریای بالتیک
+ad	Dışişleri ve Uluslararası İşbirliği Bakanlığı	Ministry of Foreign Affairs and International Cooperation	Ministerium für auswärtige Angelegenheiten und internationale Zusammenarbeit	Министерство иностранных дел Италии	وزارة الشؤون الخارجية	وزارت امور خارجه ایتالیا
+ad	Avrupa Güvenlik ve İşbirliği Teşkilatı	Organization for Security and Co-operation in Europe	Organisation für Sicherheit und Zusammenarbeit in Europa	Организация по безопасности и сотрудничеству в Европе	منظمة الأمن والتعاون في أوروبا	سازمان امنیت و همکاری اروپا
+ad	Birleşmiş Milletler Gıda ve Tarım Örgütü	Food and Agriculture Organization of the United Nations	Ernährungs- und Landwirtschaftsorganisation der Vereinten Nationen	Продовольственная и сельскохозяйственная организация ООН	منظمة الأغذية والزراعة	فائو
+ad	Uluslararası Enerji Ajansı	International Energy Agency	Internationale Energieagentur	Международное энергетическое агентство	الوكالة الدولية للطاقة	آژانس بین‌المللی انرژی
+ad	Uluslararası Kalkınma Birliği	International Development Association	Internationale Entwicklungsorganisation	Международная ассоциация развития	مؤسسة التنمية الدولية	انجمن توسعه بین‌الملل
+ad	Kimyasal Silahların Yasaklanması Örgütü	Organisation for the Prohibition of Chemical Weapons	Organisation für das Verbot chemischer Waffen	Организация по запрещению химического оружия	منظمة حظر الأسلحة الكيميائية	سازمان بازدارندگی از به‌کارگیری جنگ‌افزارهای شیمیایی
+ad	Birleşmiş Milletler Yakındoğu Filistin Mültecilerine Yardım Ajansı	United Nations Relief and Works Agency for Palestine Refugees in the Near East	Hilfswerk der Vereinten Nationen für Palästina-Flüchtlinge im Nahen Osten	Ближневосточное агентство ООН для помощи палестинским беженцам и организации работ	وكالة الأمم المتحدة لإغاثة وتشغيل اللاجئين الفلسطينيين	آنروا
+ad	Uluslararası Demokrasi Birliği	International Democracy Union	Internationale Demokratische Union	Международный демократический союз	الاتحاد الديمقراطي الدولي	اتحادیه دموکرات بین‌الملل
+ad	Demokrasi ve Atılım Partisi	Democracy and Progress Party		Партия демократии и прогресса	حزب الديمقراطية والتقدم	حزب دموکراسی و پیشرفت
+ad	Avrupa Komisyonu	European Commission	Europäische Kommission	Европейская комиссия	المفوضية الأوروبية	کمیسیون اروپا
+ad	Avrupa Devlet ve Hükûmet Başkanları Konseyi	European Council	Europäischer Rat	Европейский совет	المجلس الأوروبي	شورای اروپایی
+ad	Avrupa Birliği Bakanlar Konseyi	Council of the European Union	Rat der Europäischen Union	Совет Европейского союза	مجلس الاتحاد الأوروبي	شورای اتحادیه اروپایی
+ad	Avrupa Hesap Mahkemesi	European Court of Auditors	Europäischer Rechnungshof	Европейская счётная палата	محكمة المدققين الأوروبية	دادگاه اروپایی حسابرسان
+ad	Avrupa Merkez Bankası	European Central Bank	Europäische Zentralbank	Европейский центральный банк	البنك المركزي الأوروبي	بانک مرکزی اروپا
+ad	Avrupa Konseyi	Council of Europe	Europarat	Совет Европы	مجلس أوروبا	شورای اروپا
+ad	Türkiye İş Bankası	İşbank		ИшБанк	بنك تركيا للأعمال	ترکیه ایش بانکاسی
+ad	Demokratik Sol Parti	Democratic Left Party		Демократическая левая партия	حزب اليسار الديقراطي	حزب دموکرات چپ
+ad	Emniyet Genel Müdürlüğü	General Directorate of Security	Polizei	Главное управление безопасности	المديرية العامة للأمن التركي	پلیس ملی
+ad	Güvenlik Güçleri ve Adalet Alanında İş Birliği	Police and Judicial Co-operation in Criminal Matters	Polizeiliche und justizielle Zusammenarbeit in Strafsachen	Полицейское и судебное сотрудничество по уголовным делам	التعاون الشرطي والقضائي في المسائل الجنائية	
+ad	Zafer Partisi	Victory Party	Partei des Sieges	Партия Победы	حزب النصر	
+ad	Türkiye Vakıflar Bankası	VakıfBank	VakıfBank		بنك الوقف	واکیف‌بانک
+ad	Diyanet İşleri Başkanlığı	Directorate of Religious Affairs		Диянет	رئاسة الشؤون الدينية	
+ad	Emek Partisi	Labour Party	Arbeitspartei	Трудовая партия	حزب العمال	
+ad	Millî Eğitim Bakanlığı	Ministry of National Education		Министерство образования	وزارة التعليم الوطني	
+ad	Türkiye İstatistik Kurumu	Turkish Statistical Institute	Statistikinstitut	ТуркСтат	المعهد الاحصائي التركي	
+ad	Avrupa Ağ ve Bilgi Güvenliği Ajansı	European Union Agency for Cybersecurity	Europäische Agentur für Netz- und Informationssicherheit	Европейское агентство по сетевой и информационной безопасности	وكالة الاتحاد الأوروبي للأمن السيبراني	
+ad	Dünya Altın Konseyi	World Gold Council	World Gold Council	Всемирный золотой совет	مجلس الذهب العالمي	
+ad	Yahudi Anti-Faşist Komitesi	Jewish Anti-Fascist Committee	Jüdisches Antifaschistisches Komitee	Еврейский антифашистский комитет	اللجنة اليهودية ضد الفاشية	
+ad	Antarktika Araştırmaları Bilimsel Komitesi	Scientific Committee on Antarctic Research	Wissenschaftlicher Ausschuss für Antarktisforschung	Научный комитет по изучению Антарктики	اللجنة العلمية لأبحاث أنتاركتيكا	
+ad	Uluslararası Şeffaflık Örgütü	Transparency International	Transparency International		الشفافية الدولية	شفافیت بین‌الملل
+ad	İklim Eylemi Genel Müdürlüğü	Directorate-General for Climate Action	Generaldirektion Klimapolitik		المديرية العامة للعمل المناخي	اداره کل اقدام اقلیمی
+ad	Vatan Partisi	Patriotic Party		Партия родины	الحزب الوطني	
+ad	Askeri Personel Komitesi	UN Military Staff Committee	Military Staff Committee	Военно-штабной комитет	لجنة الأركان العسكرية للأمم المتحدة	
+ad	İhlas Haber Ajansı	İhlas News Agency		Ихлас		خبرگزاری ایهلاس
+ad	Avrupa Birliği Ekonomik ve Parasal Birliği	Economic and Monetary Union of the European Union	Europäische Wirtschafts- und Währungsunion	Экономический и валютный союз Европейского союза	الاتحاد الاقتصادي والنقدي للاتحاد الأوروبي	
+ad	Avrupa Posta ve Telekomünikasyon İdareleri Birliği	European Conference of Postal and Telecommunications Administrations	Conférence Européenne des Administrations des Postes et des Télécommunications		المؤتمر الأوروبي لإدارات البريد والاتصالات السلكية واللاسلكية	کنفرانس اروپایی مدیریت مخابرات و پست
+ad	Türk İşbirliği ve Koordinasyon Ajansı Başkanlığı	Turkish International Cooperation and Development Agency	Türkisches Präsidium für Internationale Kooperation und Koordination	Турецкое агентство по международному сотрудничеству и развитию	وكالة التعاون والتنسيق	
+ad	Dünya Nükleer Birliği	World Nuclear Association	World Nuclear Association	Всемирная ядерная ассоциация	الجمعية النووية العالمية	
+ad	Fransız Kalkınma Ajansı	French Development Agency	Agence française de développement		الوكالة الفرنسية للتنمية	آژانس توسعه فرانسه
+ad	Kültür ve Turizm Bakanlığı	Ministry of Culture and Tourism	Ministerium für Kultur und Tourismus	Министерство культуры и туризма	وزارة الثقافة والسياحة	
+ad	Latin Amerika Ülkeleri Ekonomik Komisyonu	United Nations Economic Commission for Latin America and the Caribbean	Wirtschaftskommission für Lateinamerika und die Karibik	Экономическая комиссия для Латинской Америки и Карибского бассейна	مفوضية الأمم المتحدة الاقتصادية لأمريكا اللاتينية وجزر الكاريبي	
+ad	Uluslararası Aydınlatma Komisyonu	International Commission on Illumination	Internationale Beleuchtungskommission	Международная комиссия по освещению	هيئة الإضاءة الدولية	
+ad	Avrupa Yüzme Birliği	European Aquatics	Ligue Européenne de Natation	Европейская лига по водным видам спорта	دوري السباحة الأوروبي	
+ad	Avrupa Birliği Enerji Düzenleyicileri İşbirliği Ajansı	European Union Agency for the Cooperation of Energy Regulators	Agentur für die Zusammenarbeit der Energieregulierungsbehörden	Агентство по взаимодействию регуляторов энергетики	وكالة الاتحاد الأوروبي لتعاون منظمي الطاقة	
+ad	Arap Birliği Eğitim Kültür ve Bilim Teşkilatı	Arab League Educational, Cultural and Scientific Organization		Организация Лиги арабских государств по вопросам образования, культуры и науки	المنظمة العربية للتربية والثقافة والعلوم	سازمان آموزش و فرهنگ و علوم عرب
+ad	İber-Amerikan Devletleri Örgütü	Organization of Ibero-American States	Organisation Ibero-Amerikanischer Staaten	Организация иберо-американских государств	منظمة الدول الأيبيرية الأمريكية للتربية والعلم والثقافة	
+ad	Çevre, Şehircilik ve İklim Değişikliği Bakanlığı	Ministry of Environment, Urbanization and Climate	Ministerium für Umwelt und Städtebau	Министерство окружающей среды, градостроительства и изменения климата	وزارة البيئة والتخطيط العمراني والتغير المناخي	
+ad	Tarım ve Orman Bakanlığı	Ministry of Agriculture and Forestry	Ministerium für Landwirtschaft und Forsten	Министерство сельского хозяйства и сельских дел	وزارة الزراعة و الغابات	
+ad	Adalet Bakanlığı	Ministry of Justice	Justizministerium	Министерство юстиции	وزارة العدل	
+ad	Uluslararası Demokratik Kadın Federasyonu	Women's International Democratic Federation	Internationale Demokratische Frauenföderation	Международная демократическая федерация женщин	الاتحاد النسائي الديمقراطي الدولي	
+ad	Atlantik Antlaşması Birliği	Atlantic Treaty Association	Atlantic Treaty Association	Ассоциация Атлантического договора	جمعية حلف الأطلسي	
+ad	Temel Haklar Ajansı	European Union Agency for Fundamental Rights	Agentur der Europäischen Union für Grundrechte		وكالة حقوق الإنسان الأساسية	آژانس حقوق بنیادین
+ad	Avrupa Kimyasallar Ajansı	European Chemicals Agency	Europäische Chemikalienagentur	Европейское агентство по химикатам	الوكالة الأوروبية للمواد الكيميائية	
+ad	Avrupa Birliği Uzay Programı Ajansı	European Union Agency for the Space Programme	Agentur der Europäischen Union für das Weltraumprogramm		وكالة الاتحاد الأوروبي لبرنامج الفضاء	آژانس جی‌ان‌اس‌اس اروپایی
+ad	Türkiye Halk Bankası	Halkbank	Halkbank		بنك خلق	هالک بانک
+ad	Avrupa İş Sağlığı ve Güvenliği Ajansı	European Agency for Safety and Health at Work	Europäische Agentur für Sicherheit und Gesundheitsschutz am Arbeitsplatz	Европейское агентство по безопасности и гигиене труда	الوكالة الأوروبية للسلامة والصحة في العمل	
+ad	Uluslararası Mavi Kalkan Komitesi	Blue Shield International	Blue Shield International		اللجنة الدولية للدرع الأزرق	سپر آبی بین‌المللی
+ad	Türkiye İşçi Partisi	Workers' Party		Рабочая партия	حزب العمال التركي	
+ad	Uluslararası Buluşçular Dernekleri Federasyonu	International Federation of Inventors' Associations		Международная федерация ассоциаций изобретателей	الاتحاد الدولي للمخترعين	فدراسیون بین‌المللی انجمن‌های مخترعان
+ad	Doğru Yol Partisi	True Path Party		Партия верного пути	حزب الطريق القويم	
+ad	Sosyal Güvenlik Kurumu	Social Security Institution	Sozialversicherung in	Институт социального обеспечения	مؤسسة الضمان الاجتماعي	
+ad	Ticaret Bakanlığı	Ministry of Trade		Министерство торговли	وزارة التجارة	وزارت بازرگانی
+ad	Afrika Devletler Birliği	Union of African States	Union afrikanischer Staaten	Союз Африканских Государств	اتحاد الدول الإفريقية	
+ad	Von der Leyen Komisyonu	Von der Leyen Commission I	Kommission von der Leyen I	Комиссия фон дер Ляйен	مفوضية فون دير لاين الأولى	
+ad	Birleşmiş Milletler Avrupa Ekonomik Komisyonu	United Nations Economic Commission for Europe	Wirtschaftskommission der Vereinten Nationen für Europa	Европейская экономическая комиссия ООН	لجنة الأمم المتحدة الاقتصادية لأوروبا	
+ad	Avrupa Hava Seyrüsefer Emniyeti Teşkilatı	Eurocontrol	Europäische Organisation zur Sicherung der Luftfahrt	Евроконтроль	المنظمة الأوروبية لسلامة الملاحة الجوية	
+ad	Demirören Haber Ajansı	Demirören News Agency			وكالة أنباء دوغان	خبرگزاری دمیرورن
+ad	Orta Asya Birliği	Central Asian Union		Центрально-Азиатский Союз	اتحاد آسيا الوسطى	اتحادیه آسیای میانه
+ad	Batı Birliği	Western Union	Westunion	Западный Союз	الاتحاد الغربي	
+ad	Uluslararası Holokost Anma Birliği	International Holocaust Remembrance Alliance	International Holocaust Remembrance Alliance	Международная организация по сотрудничеству в увековечивании и изучении Холокоста	فرقة العمل المعنية بالتعاون الدولي بشأن التثقيف بشأن المحرقة وإحياء ذكراها والبحث فيها	
+ad	Refah Partisi	Welfare Party	Wohlfartspartei	Партия благоденствия	حزب الرفاه	
+ad	Avrupa Deniz Güvenliği Ajansı	European Maritime Safety Agency	Europäische Agentur für die Sicherheit des Seeverkehrs	Европейское агентство морской безопасности	وكالة السلامة البحرية الأوروبية	
+ad	Çalışma ve Sosyal Güvenlik Bakanlığı	Ministry of Labour and Social Security		Министерство труда и социального обеспечения	وزارة العمل والضمان الاجتماعي	
+ad	Hâkimler ve Savcılar Kurulu	Supreme Board of Judges and Prosecutors	Hoher Rat der Richter und Staatsanwälte	Высший совет судей и прокуроров		
+ad	Avrupa Birliği Başkanlığı	Directorate for EU Affairs	Integrationsbüro		مديرية شؤون الاتحاد الأوروبي	
+ad	Millî Birlik Komitesi	National Unity Committee	Komitee der Nationalen Einheit	Комитет национального единства		
+ad	Kamu Emekçileri Sendikaları Konfederasyonu	Confederation of Public Workers' Unions				کنفدراسیون اتحادیه‌های عمومی کارگران
+ad	Sanayi ve Teknoloji Bakanlığı	Ministry of Science, Industry and Technology		Министерство промышленности и технологий	وزارة الصناعة والتقنية	
+ad	Hazine ve Maliye Bakanlığı	Ministry of Treasury and Finance		Министерство казначейства и финансов	وزارة المالية والخزانة	
+ad	Enerji ve Tabii Kaynaklar Bakanlığı	Ministry of Energy and Natural Resources		Министерство энергетики и природных ресурсов	وزارة الطاقة والمصادر الطبيعية	
+ad	Albaraka Türk Katılım Bankası	Albaraka Türk Participation Bank			بنك البركة التركي	الباراکا ترک
+ad	Afet ve Acil Durum Yönetimi Başkanlığı	=			رئاسة إدارة الكوارث والطوارئ	
+ad	Avrupa Birliği-Türkiye Gümrük Birliği	European Union–Turkey Customs Union		Таможенный союз между Европейским союзом и Турцией	الاتحاد الجمركي بين الاتحاد الأوروبي-تركيا	
+ad	Karayolları Genel Müdürlüğü	General Directorate of Highways			المديرية العامة للطرق السريعة	
+ad	Türkiye Enerji, Nükleer ve Maden Araştırma Kurumu	Turkish Energy, Nuclear and Mineral Research Agency			معهد البحوث التركي للطاقة والطاقة النووية والتعدين	
+ad	Toplu Konut İdaresi Başkanlığı	Mass Housing Development Administration			شركة توكي	
+ad	Savunma Sanayii Başkanlığı	Undersecretariat for Defense Industries		Агентство оборонной промышленности	وكالة صناعة الدفاع	
+ad	Avrupa Birliği Bakanlığı	Ministry of European Union Affairs	Europaministerium		وزارة شؤون الاتحاد الأوروبي	
+ad	Yeniden Refah Partisi	New Welfare Party	Neue Wohlfahrtspartei		حزب الرفاه الجديد	
+ad	Dicle Haber Ajansı	Dicle News Agency				خبرگزاری دجله
+ad	Tasarruf Mevduatı Sigorta Fonu	Savings Deposit Insurance Fund			صندوق تأمين الودائع الادخارية	تی‌ام‌اس‌اف
+ad	Nükleer Düzenleme Kurumu	=			هيئة التنظيم النووي	
+ad	Bilgi Teknolojileri ve İletişim Kurumu	Information and Communication Technologies Authority			هيئة تكنولوجيا المعلومات والاتصالات	
+ad	Orman Genel Müdürlüğü	General Directorate of Forestry			المديرية العامة للغابات	
+ad	Türkiye Kömür İşletmeleri Kurumu	General Directorate of Turkish Coal Enterprises			هيئة عمليات الفحم	
+ad	Kıyı Emniyeti Genel Müdürlüğü	Directorate General of Coastal Safety			المديرية العامة للسلامة الساحلية	
+ad	Doğa Koruma ve Millî Parklar Genel Müdürlüğü	General Directorate of Natural Conservation and National Parks			المديرية العامة لحماية الطبيعة والمتنزهات الوطنية	
+ad	İşletmeler Bakanlığı	Ministry of Enterprises			وزارة المؤسسات	
+ad	Sivil Havacılık Genel Müdürlüğü	Directorate General of Civil Aviation			المديرية العامة للطيران المدني	
+ad	Harita Genel Müdürlüğü	General Command of Mapping			المديرية العامة لرسم الخرائط	
+ad	Türkiye İş Kurumu	Turkish Labor Agency			وكالة التوظيف	
+ad	Cumhurbaşkanlığı Milli Saraylar Başkanlığı	Directorate of National Palaces			مديرية القصور الوطنية	
+ad	Adalet Bakanlığı Adli Tıp Kurumu Başkanlığı	Forensic Medicine Institution			معهد الطب الشرعي	
+ad	Vakıflar Genel Müdürlüğü	Directorate General of Foundations			المديرية العامة للمؤسسات	
+ad	Aile ve Sosyal Hizmetler Bakanlığı	Ministry of Family and Social Services			وزارة المرأة والمجتمع	
+ad	Türkiye Kalkınma Bankası	Turkey Development Bank			بنك التنمية التركي	
+ad	Cumhurbaşkanlığı İletişim Başkanlığı	Directorate of Communications			دائرة الاتصال في الرئاسة	
+ad	Türk Ekonomi Bankası	=				ترک اکونومی بانکاسی
+ad	Cumhurbaşkanlığı İdari İşler Başkanlığı	Directorate of Presidential Administrative Affairs			مديرية الشؤون الإدارية الرئاسية	
+ad	Mali Suçları Araştırma Kurulu	Financial Crimes Investigation Board				
+ad	Jandarma İstihbarat Başkanlığı	Gendarmerie Intelligence Directorate				
+ad	Tapu ve Kadastro Genel Müdürlüğü	General Directorate of Land Registry and Cadastre				
+ad	Kamu Denetçiliği Kurumu	Ombudsman Institution				
+ad	Kültür Varlıklarını Koruma Kurulu	Council for the Conservation of Cultural Heritage				
+ad	Türkiye Sınai Kalkınma Bankası	Industrial Development Bank				
+ad	Türkiye İhracatçılar Meclisi	Turkish Exporters Assembly				
+ad	Devlet Personel Başkanlığı	State Personnel Administration				
+ad	Arap Türk Bankası	=				
+ad	Nurol Yatırım Bankası	Nurol Bank				
+ad	TCDD Genel Müdürlüğü	TCDD General Headquarters Building				
+ad	Dış Ekonomik İlişkiler Kurulu	Turkish Board of Foreign Economic Relations				
+ad	Kültür Varlıklarını Koruma Yüksek Kurulu	Committee on Conservation of Cultural Assets				
+ad	Sinyal İstihbaratı Başkanlığı	=				
+ad	Tütün ve Alkol Piyasası Düzenleme Kurumu	Tobacco and Alcohol Market Regulatory Authority				
+ad	Uluslararası Stratejik Araştırmalar Kurumu	International Strategic Research Organization				
+ad	Doğal Afet Sigortaları Kurumu	National Disaster Insurance Institution				
+ad	Türkiye İlaç ve Tıbbî Cihaz Kurumu	Turkish Medicines and Medical Devices Agency				
+ad	Ekonomi Bakanlığı	Ministry of Economy				
+ad	Kişisel Verileri Koruma Kurumu	Personal Data Protection Authority				
+ad	Cumhurbaşkanlığı Strateji ve Bütçe Başkanlığı	Directorate of Presidential Strategy and Budget				
+ad	Özelleştirme İdaresi Başkanlığı	Privatization Board				
+ad	Türkiye Atom Enerjisi Kurumu	Turkish Atomic Energy Authority				
+ad	Meteoroloji Genel Müdürlüğü	Turkish State Meteorological Service				
+ad	Ceza ve Tevkifevleri Genel Müdürlüğü	General Directorate of Prisons and Detention Houses				
+kisa	EPDK	Energy Market Regulatory Authority/EPDK		Управление по регулированию энергетического рынка/EPDK		
+kisa	RTÜK	Radio and Television Supreme Council/RTÜK		Верховный совет по радио и телевидению/RTÜK	المجلس الأعلى للإذاعة والتلفزيون/RTÜK	
+kisa	TÜBİTAK	Scientific and Technological Research Council of Türkiye/TÜBİTAK				
+kisa	KOBİ	SME/small and medium	KMU/kleine und mittlere	МСП/малые и средние	المشاريع الصغيرة والمتوسطة/الصغيرة والمتوسطة	
+kisa	GSYH	GDP/gross domestic product	BIP/Bruttoinlandsprodukt	ВВП/валовой внутренний	الناتج المحلي الإجمالي	تولید ناخالص داخلی
+kisa	GSYİH	GDP/gross domestic product/GSYİH	BIP/Bruttoinlandsprodukt/GSYİH	ВВП/валовой внутренний/GSYİH	الناتج المحلي الإجمالي/GSYİH	تولید ناخالص داخلی/GSYİH
+kisa	TÜFE	CPI/consumer price index	Verbraucherpreisindex/VPI	ИПЦ/индекс потребительских цен	مؤشر أسعار المستهلك	شاخص قیمت مصرف‌کننده
+kisa	ÜFE	PPI/producer price index	Erzeugerpreisindex	индекс цен производителей/ИЦП	مؤشر أسعار المنتجين	
+kisa*	KİT	state-owned enterprise/state economic enterprise/state enterprise/SOE	Staatsunternehmen	госпредприятие/государственное предприятие	المؤسسات الاقتصادية الحكومية/مؤسسة	
+kisa	CİMER	Presidential Communication Center/CİMER				
+kisa	TÜSİAD	TÜSİAD/TÜSİAD	TÜSİAD/TÜSİAD			
+kisa	ÖTV	special consumption tax	Sonderverbrauchssteuer	специальный налог на потребление/акциз	ضريبة الاستهلاك الخاصة	
+kisa	KDV	VAT/value-added tax/value added tax	Mehrwertsteuer/MwSt/Umsatzsteuer	НДС/налог на добавленную стоимость	ضريبة القيمة المضافة	مالیات بر ارزش افزوده
+kisa	STK	NGO/non-governmental organization/civil society organization	NGO/Nichtregierungsorganisation	НПО/неправительственная организация	المنظمات غير الحكومية/منظمة غير حكومية	
+kisa	OHAL	state of emergency	Ausnahmezustand/Notstand	чрезвычайное положение	حالة الطوارئ	وضعیت اضطراری
+kisa	KHK	decree-law/statutory decree	Dekret mit Gesetzeskraft/Notstandsdekret	указ, имеющий силу закона/декрет	مرسوم بقانون/مرسوم	
+kisa	AR-GE	R&D/research and development	Forschung und Entwicklung/F&E	НИОКР/исследования и разработки	البحث والتطوير	
+kisa	ARGE	R&D/research and development/ARGE	Forschung und Entwicklung/F&E/ARGE	НИОКР/исследования и разработки/ARGE	البحث والتطوير/ARGE	
+kisa	MTV	motor vehicle tax	Kraftfahrzeugsteuer/Kfz-Steuer	налог на транспортные средства/транспортный налог	ضريبة المركبات	
+kisa*	OSB	organized industrial zone	organisierte Industriezone/Industriegebiet	организованная промышленная зона/промышленная зона	المنطقة الصناعية المنظمة/المنطقة الصناعية	
+kisa*	AB	EU/European Union	EU/Europäische Union	ЕС/Европейский союз	الاتحاد الأوروبي	اتحادیه اروپا
+kisa*	ABD	USA/US/U.S./United States/America	USA/US/Vereinigte	США	الولايات المتحدة/أمريكا/الأمريكية	ایالات متحده
+kisa*	BM	UN/U.N./United Nations	UN/Vereinte/UNO	ООН	الأمم المتحدة	سازمان ملل
+kisa	IMF	IMF/International Monetary Fund	IWF/IMF	МВФ	صندوق النقد الدولي	صندوق بین‌المللی پول
+kisa	NATO	NATO	NATO	НАТО	الناتو/حلف شمال الأطلسي	ناتو
+kisa	OECD	OECD	OECD	ОЭСР	منظمة التعاون الاقتصادي والتنمية/OECD	
+kisa	DSÖ	WHO/World Health Organization	WHO/Weltgesundheitsorganisation	ВОЗ	منظمة الصحة العالمية	سازمان جهانی بهداشت
+kisa	AİHM	ECHR/European Court of Human Rights	EGMR/Europäischer Gerichtshof	ЕСПЧ/Европейский суд	المحكمة الأوروبية لحقوق الإنسان	
+kisa	AFAD	Disaster and Emergency Management Authority/AFAD	Katastrophenschutzbehörde/AFAD			
+kisa	AYM	Constitutional Court/AYM	Verfassungsgericht/AYM	Конституционный суд/AYM	المحكمة الدستورية/AYM	
+kisa	SGK	Social Security Institution/SGK	Sozialversicherungsanstalt/SGK	Институт социального обеспечения/SGK	مؤسسة الضمان الاجتماعي/SGK	
+kisa	TBMM	Grand National Assembly/Turkish parliament/Assembly/Parliament/TBMM	Große Nationalversammlung/Parlament/TBMM	Великое национальное собрание/парламент/TBMM	البرلمان التركي/مجلس الأمة/البرلمان/TBMM	
+kisa	TÜİK	Turkish Statistical Institute/TurkStat/TÜİK	Türkisches Statistikamt/Statistikinstitut/TÜİK	ТуркСтат/Турецкий статистический институт/TÜİK	معهد الإحصاء التركي/TÜİK	
+kisa	TCMB	Central Bank/TCMB	Zentralbank/TCMB	Центральный банк/TCMB	البنك المركزي/TCMB	بانک مرکزی/TCMB
+kisa	DTÖ	World Trade Organization/DTÖ	Welthandelsorganisation/DTÖ	Всемирная торговая организация/DTÖ	منظمة التجارة العالمية/DTÖ	سازمان تجارت جهانی/DTÖ
+kisa	İİT	Organisation of Islamic Cooperation/İİT	Organisation für Islamische Zusammenarbeit/İİT	Организация Исламского сотрудничества/İİT	منظمة التعاون الإسلامي/İİT	سازمان همکاری اسلامی/İİT
+kisa	ILO	International Labour Organization/ILO	Internationale Arbeitsorganisation/ILO	Международная организация труда/ILO	منظمة العمل الدولية/ILO	سازمان بین‌المللی کار/ILO
+kisa	AGİT	Organization for Security and Co-operation in Europe/AGİT	Organisation für Sicherheit und Zusammenarbeit in Europa/AGİT	Организация по безопасности и сотрудничеству в Европе/AGİT	منظمة الأمن والتعاون في أوروبا/AGİT	سازمان امنیت و همکاری اروپا/AGİT
+kisa	YÖK	Council of Higher Education/YÖK	Hochschulrat/YÖK	Совет высшего образования/YÖK	مجلس التعليم العالي/YÖK	شورای عالی آموزش و پرورش/YÖK
+kisa	TOKİ	Mass Housing Development Administration/TOKİ			شركة توكي/TOKİ	
+kisa	DSİ	State Hydraulic Works/DSİ	Amt für Wasserwirtschaft/DSİ		وكالة الأعمال الهيدروليكية الحكومية/DSİ	
+kisa	TCDD	Turkish State Railways/TCDD		Турецкая железная дорога/TCDD	سكك حديد الجمهورية/TCDD	راه‌آهن/TCDD
+kisa	İŞKUR	Turkish Labor Agency/İŞKUR			وكالة التوظيف/İŞKUR	
+kisa	BTK	Information and Communication Technologies Authority/BTK			هيئة تكنولوجيا المعلومات والاتصالات/BTK	
+kisa	KOSGEB	Small and Medium Industry Development Organization/KOSGEB	KOSGEB/KOSGEB			
+kisa	MASAK	Financial Crimes Investigation Board/MASAK				
+kisa	YSK	Supreme Election Council/YSK				
+kisa	BDDK	Banking Regulation and Supervision Agency/BDDK				
+kisa	SPK	Capital Markets Board/SPK				
+kisa	KVKK	Personal Data Protection Authority/KVKK				
+kisa*	TTK	Turkish Historical Society/TTK		Турецкая историческая организация/TTK	الجمعية التاريخية/TTK	
+kisa*	GAP	Southeastern Anatolia Project/GAP	Südostanatolien-Projekt/GAP	Проект Юго-Восточной Анатолии/GAP	مشروع جنوب شرق الأناضول/GAP	پروژه آناتولی جنوب شرقی/GAP
+kisa*	MİT	National Intelligence Organization/MİT		Национальная разведывательная организация/MİT	منظمة الاستخبار الوطنية/MİT	سازمان اطلاعات ملی/MİT
+kisa	TMMOB	Union of Chambers of Turkish Engineers and Architects/TMMOB	Vereinigung der türkischen Ingenieur- und Architektenkammern/TMMOB			
+kisa	TOBB	Union of Chambers and Commodity Exchanges/TOBB	Union der Kammern und Börsen/TOBB	Союз торговых палат и товарных бирж/TOBB		
+kisa	TÜRK-İŞ	Confederation of Turkish Trade Unions/TÜRK-İŞ	Türk-İş/TÜRK-İŞ		اتحاد النقابات العمالية/TÜRK-İŞ	
+kisa	DİSK	Confederation of Progressive Trade Unions/DİSK	Konföderation der Revolutionären Arbeitergewerkschaften/DİSK	Конфедерация революционных профсоюзов/DİSK		
+kisa	TBB	Turkish Bars Association/TBB	Rechtsanwaltskammer/TBB		نقابة المحامين/TBB	کانون وکلای/TBB
+kisa	TTB	Turkish Medical Association/TTB				
+kisa	BBP	Great Unity Party/BBP	Büyük Birlik Partisi/BBP	Партия великого единства/BBP	حزب الاتحاد الكبير/BBP	حزب اتحاد بزرگ/BBP
+kisa	YMM	certified public accountant/YMM	Certified Public Accountant/YMM	сертифицированный аудитор/YMM	محاسب قانوني معتمد/YMM	حسابدار عمومی گواهی‌شده/YMM
+kisa*	İHAM	European Court of Human Rights/İHAM	Europäischer Gerichtshof für Menschenrechte/İHAM	Европейский суд по правам человека/İHAM	المحكمة الأوروبية لحقوق الإنسان/İHAM	دادگاه حقوق بشر اروپا/İHAM
+kisa	MSB	Ministry of National Defense/MSB	Ministerium für Nationale Verteidigung/MSB	Министерство национальной обороны Турци/MSB	وزارة_الدفاع_الوطني_/MSB	وزارت دفاع ملی/MSB
+kisa	BMMYK	Office of the United Nations High Commissioner for Refugees/BMMYK	Hoher Flüchtlingskommissar der Vereinten Nationen/BMMYK	Управление Верховного комиссара ООН по делам беженцев/BMMYK	المفوضية السامية للأمم المتحدة لشؤون اللاجئين/BMMYK	کمیساریای عالی سازمان ملل برای پناهندگان/BMMYK
+kisa	HDP	Peoples' Democratic Party/HDP	Demokratische Partei der Völker/HDP	Демократическая партия народов/HDP	حزب الشعوب الديمقراطي/HDP	حزب دموکراتیک خلق‌ها/HDP
+kisa	TDK	Turkish Language Association/TDK	Türk Dil Kurumu/TDK	Турецкое лингвистическое общество/TDK	مجمع اللغة/TDK	انجمن زبان ترکی استانبولی/TDK
+kisa	AKÇT	European Coal and Steel Community/AKÇT	Europäische Gemeinschaft für Kohle und Stahl/AKÇT	Европейское объединение угля и стали/AKÇT	المجموعة الأوروبية للفحم والصلب/AKÇT	سازمان زغال سنگ و فولاد اروپا/AKÇT
+kisa	MGK	National Security Council/MGK	Millî Güvenlik Kurulu/MGK	Совет национальной безопасности/MGK	مجلس الأمن القومي التركي/MGK	شورای امنیت ملی/MGK
+kisa	GSMH	gross national product/GSMH	Bruttonationaleinkommen/GSMH	валовой национальный продукт/GSMH	ناتج قومي إجمالي/GSMH	تولید ناخالص ملی/GSMH
+kisa	İHAS	European Convention on Human Rights/İHAS	Europäische Menschenrechtskonvention/İHAS	Европейская конвенция о защите прав человека и основных свобод/İHAS	الاتفاقية الأوروبية لحقوق الإنسان/İHAS	کنوانسیون حقوق بشر اروپا/İHAS
+kisa	AKP	Justice and Development Party/AKP		Партия справедливости и развития/AKP	حزب العدالة والتنمية/AKP	حزب عدالت و توسعه/AKP
+kisa	CHP	Republican People's Party/CHP	Cumhuriyet Halk Partisi/CHP	Республиканская народная партия/CHP	حزب الشعب الجمهوري/CHP	حزب جمهوری‌خواه خلق/CHP
+kisa	EİÖ	Economic Cooperation Organization/EİÖ	Organisation für wirtschaftliche Zusammenarbeit/EİÖ	Организация экономического сотрудничества/EİÖ	منظمة التعاون الاقتصادي/EİÖ	سازمان اکو/EİÖ
+kisa	MHP	Nationalist Movement Party/MHP	Partei der Nationalistischen Bewegung/MHP	Партия националистического движения/MHP	حزب الحركة القومية/MHP	حزب حرکت ملی/MHP
+kisa	TVF	Türkiye Wealth Fund/TVF		Фонд благосостояния/TVF	صندوق الثروة السيادية التركي/TVF	صندوق ثروت/TVF
+kisa	KGAÖ	Collective Security Treaty Organization/KGAÖ	Organisation des Vertrags über kollektive Sicherheit/KGAÖ	Организация Договора о коллективной безопасности/KGAÖ	منظمة معاهدة الأمن الجماعي/KGAÖ	سازمان پیمان امنیت جمعی/KGAÖ
+kisa	FSM	Fatih Sultan Mehmet Bridge/FSM	Fatih-Sultan-Mehmet-Brücke/FSM	Мост султана Мехмеда Фатиха/FSM	جسر السلطان محمد الفاتح/FSM	پل سلطان محمد فاتح/FSM
+kisa	BMGK	United Nations Security Council/BMGK	Sicherheitsrat der Vereinten Nationen/BMGK	Совет Безопасности ООН/BMGK	مجلس الأمن التابع للأمم المتحدة/BMGK	شورای امنیت سازمان ملل متحد/BMGK
+kisa	KEİ	Organization of the Black Sea Economic Cooperation/KEİ	Schwarzmeer-Wirtschaftskooperation/KEİ	Организация черноморского экономического сотрудничества/KEİ	منظمة التعاون الاقتصادي للبحر الأسود/KEİ	سازمان همکاری اقتصادی دریای سیاه/KEİ
+kisa	İGE	Human Development Index/İGE	Index der menschlichen Entwicklung/İGE	Индекс развития человеческого потенциала/İGE	مؤشر التنمية البشرية/İGE	شاخص توسعه انسانی/İGE
+kisa	UAEA	International Atomic Energy Agency/UAEA	Internationale Atomenergie-Organisation/UAEA	Международное агентство по атомной энергии/UAEA	الوكالة الدولية للطاقة الذرية/UAEA	آژانس بین‌المللی انرژی اتمی/UAEA
+kisa	UAEK	International Atomic Energy Agency/UAEK	Internationale Atomenergie-Organisation/UAEK	Международное агентство по атомной энергии/UAEK	الوكالة الدولية للطاقة الذرية/UAEK	آژانس بین‌المللی انرژی اتمی/UAEK
+kisa	UCM	International Criminal Court/UCM	Internationaler Strafgerichtshof/UCM	Международный уголовный суд/UCM	المحكمة الجنائية الدولية/UCM	دیوان بین‌المللی کیفری/UCM
+kisa	ŞİÖ	Shanghai Cooperation Organisation/ŞİÖ	Shanghaier Organisation für Zusammenarbeit/ŞİÖ	Шанхайская организация сотрудничества/ŞİÖ	منظمة شانغهاي للتعاون/ŞİÖ	سازمان همکاری شانگهای/ŞİÖ
+kisa	TSK	Turkish Armed Forces/TSK	Türkische Streitkräfte/TSK	Вооружённые силы/TSK	القوات المسلحة/TSK	نیروهای مسلح/TSK
+kisa	TDT	Organization of Turkic States/TDT	Organisation der Turkstaaten/TDT	Организация тюркских государств/TDT	منظمة الدول/TDT	شورای همکاری کشورهای ترک‌زبان/TDT
+kisa	ADNKS	Address-Based Population Registration System/ADNKS	Adressenbasiertes Bevölkerungsregistrierungssystem/ADNKS	Система адресной регистрации населения/ADNKS	نظام تسجيل السكان على أساس العنوان/ADNKS	سامانه ثبت جمعیت مبتنی بر آدرس/ADNKS
+kisa	JGK	Gendarmerie General Command/JGK	Jandarma/JGK	Турецкая жандармерия/JGK	قوات الدرك/JGK	فرماندهی ژاندارمری/JGK
+kisa	AÇA	European Environment Agency/AÇA	Europäische Umweltagentur/AÇA	Европейское агентство по окружающей среде/AÇA	الوكالة الأوروبية للبيئة/AÇA	آژانس محیط زیست اروپا/AÇA
+kisa	HEDEP	Peoples' Equality and Democracy Party/HEDEP	DEM-Partei/HEDEP	Народная партия равенства и демократии/HEDEP	حزب اليسار الأخضر/HEDEP	حزب چپ سبز/HEDEP
+kisa	YSS	Yavuz Sultan Selim Bridge/YSS	Yavuz-Sultan-Selim-Brücke/YSS	мост султана Селима Грозного/YSS	جسر السلطان سليم الأول/YSS	پل سلطان سلیمان/YSS
+kisa	AGİK	Organization for Security and Co-operation in Europe/AGİK	Organisation für Sicherheit und Zusammenarbeit in Europa/AGİK	Организация по безопасности и сотрудничеству в Европе/AGİK	منظمة الأمن والتعاون في أوروبا/AGİK	سازمان امنیت و همکاری اروپا/AGİK
+kisa	AGIT	Organization for Security and Co-operation in Europe/AGIT	Organisation für Sicherheit und Zusammenarbeit in Europa/AGIT	Организация по безопасности и сотрудничеству в Европе/AGIT	منظمة الأمن والتعاون في أوروبا/AGIT	سازمان امنیت و همکاری اروپا/AGIT
+kisa	AAET	European Atomic Energy Community/AAET	Europäische Atomgemeinschaft/AAET	Европейское сообщество по атомной энергии/AAET	الجماعة الأوروبية للطاقة الذرية/AAET	سازمان اروپایی انرژی اتمی/AAET
+kisa	TÜBA	Turkish Academy of Sciences/TÜBA	Türkiye Bilimler Akademisi/TÜBA	Академия наук/TÜBA	الأكاديمية التركية للعلوم/TÜBA	فرهنگستان علوم/TÜBA
+kisa	DSP	Democratic Left Party/DSP	Demokratik Sol Parti/DSP	Демократическая левая партия/DSP	حزب اليسار الديقراطي/DSP	حزب دموکرات چپ/DSP
+kisa	EGM	General Directorate of Security/EGM	Polizei/EGM	Главное управление безопасности/EGM	المديرية العامة للأمن التركي/EGM	پلیس ملی/EGM
+kisa	DİB	Directorate of Religious Affairs/DİB		Диянет/DİB	رئاسة الشؤون الدينية/DİB	
+kisa	MEB	Ministry of National Education/MEB		Министерство образования/MEB	وزارة التعليم الوطني/MEB	
+kisa	YTL	New Turkish lira/YTL		новая турецкая лира/YTL	إعادة تقييم الليرة/YTL	افزایش ارزش لیر/YTL
+kisa	İHA	İhlas News Agency/İHA		Ихлас/İHA		خبرگزاری ایهلاس/İHA
+kisa	TİKA	Turkish International Cooperation and Development Agency/TİKA	Türkisches Präsidium für Internationale Kooperation und Koordination/TİKA	Турецкое агентство по международному сотрудничеству и развитию/TİKA	وكالة التعاون والتنسيق/TİKA	
+kisa	THY	Turkish Airlines/THY	Turkish Airlines/THY		الخطوط الجوية/THY	هواپیمایی/THY
+kisa	AKM	Atatürk Cultural Center/AKM	Atatürk-Kulturzentrum/AKM	Культурный центр Ататюрка/AKM	مركز أتاتورك الثقافي/AKM	
+kisa	MKE	Mechanical and Chemical Industry Corporation/MKE	Makine ve Kimya Endüstrisi Anonim Şirketi/MKE		شركة الصناعات الميكانيكية والكيميائية/MKE	ام کی‌ئی/MKE
+kisa*	TİP	Workers' Party/TİP		Рабочая партия/TİP	حزب العمال التركي/TİP	
+kisa	İBB	Istanbul Metropolitan Municipality/İBB	Großstadtgemeinde Istanbul/İBB	Муниципалитет Стамбула/İBB	بلدية إسطنبول الكبرى/İBB	
+kisa	DHA	Demirören News Agency/DHA			وكالة أنباء دوغان/DHA	خبرگزاری دمیرورن/DHA
+kisa	HSYK	Supreme Board of Judges and Prosecutors/HSYK	Hoher Rat der Richter und Staatsanwälte/HSYK	Высший совет судей и прокуроров/HSYK		
+kisa	HSK	Supreme Board of Judges and Prosecutors/HSK	Hoher Rat der Richter und Staatsanwälte/HSK	Высший совет судей и прокуроров/HSK		
+kisa	KESK	Confederation of Public Workers' Unions/KESK				کنفدراسیون اتحادیه‌های عمومی کارگران/KESK
+kisa	AOÇ	Atatürk Forest Farm and Zoo/AOÇ		зоопарк анкара/AOÇ		
+kisa	KGM	General Directorate of Highways/KGM			المديرية العامة للطرق السريعة/KGM	
+kisa	SSB	Undersecretariat for Defense Industries/SSB		Агентство оборонной промышленности/SSB	وكالة صناعة الدفاع/SSB	
+kisa	TMSF	Savings Deposit Insurance Fund/TMSF			صندوق تأمين الودائع الادخارية/TMSF	تی‌ام‌اس‌اف/TMSF
+kisa	OGM	General Directorate of Forestry/OGM			المديرية العامة للغابات/OGM	
+kisa	TKİ	General Directorate of Turkish Coal Enterprises/TKİ			هيئة عمليات الفحم/TKİ	
+kisa	TMK	Turkish civil code/TMK	Türkisches Zivilgesetzbuch/TMK			
+kisa	KEGM	Directorate General of Coastal Safety/KEGM			المديرية العامة للسلامة الساحلية/KEGM	
+kisa	TCK	Turkish Penal Code/TCK	Türkisches Strafgesetzbuch/TCK			
+kisa	ÖSYM	Center of Test Evaluation, Program Selection and Placement/ÖSYM				
+kisa	SHGM	Directorate General of Civil Aviation/SHGM			المديرية العامة للطيران المدني/SHGM	
+kisa	VGM	Directorate General of Foundations/VGM			المديرية العامة للمؤسسات/VGM	
+kisa	CMK	Criminal Procedure Code/CMK	Strafprozessordnung/CMK			
+kisa	DHO	Turkish Naval Academy/DHO			المدرسة الحربية البحرية/DHO	
+kisa	TDB	Turkish Dental Association/TDB				
+kisa	TEDES	Traffic Electronic Control System/TEDES				
+kisa	TSKB	Industrial Development Bank/TSKB				
+kisa	TİM	Turkish Exporters Assembly/TİM				
+kisa	ASKİ	Ankara Water and Sewerage Administration/ASKİ				
+kisa	HKMO	Chamber of Surveying and Cadastre Engineers/HKMO				
+kisa	TAPDK	Tobacco and Alcohol Market Regulatory Authority/TAPDK				
+kisa	DASK	National Disaster Insurance Institution/DASK				
+kisa	KPSS	Civil Servant Selection Test/KPSS				
+kisa	TSE	Turkish Standards Institution/TSE				
+kisa	YDS	Foreign Language Proficiency Test/YDS				
+kisa	DGS	Vertical transfer exam/DGS				
+kisa	TAEK	Turkish Atomic Energy Authority/TAEK				
+kisa	MGM	Turkish State Meteorological Service/MGM				
+ad	Gönül Dağı	=	Gönül Dagi		جبل القلب	کوه دل
+ad	Burdur Gölü	Lake Burdur		Бурдур	بحيرة بردور	دریاچه بوردور
+ad	Ilısu Baraj Gölü	Ilısu Reservoir				
+ad	Karakaya Baraj Gölü	Karakaya Reservoir				
+ad	Silvan Baraj Gölü	Silvan Reservoir	Silvan-Stausee			
+ad	Altınkaya Baraj Gölü	Altınkaya Reservoir	Altınkaya-Stausee			
+ad	Aslantaş Baraj Gölü	Aslantaş Reservoir				
+ad	Büyükçekmece Gölü	Lake Büyükçekmece		Бююкчекмедже		
+ad	Koca Çayı	Koca Brook		Коджачай		
+ad	Yeni Kömürhan Köprüsü	New Kömürhan Bridge				
+ad	Güzelhisar Baraj Gölü	Güzelhisar Reservoir	Güzelhisar-Stausee			
+ad	Kozan Baraj Gölü	Kozan Reservoir				
+ad	Kestel Baraj Gölü	Kestel Reservoir				
+ad	Ceyhan Nehri	Ceyhan River	Ceyhan	Джейхан	نهر جيحان	رود سیهان
+ad	Bursa Doğalgaz Kombine Çevrim Santrali	Bursa gas power plant				
+ad	Bandırma Doğalgaz Kombine Çevrim Santrali	Bandırma gas power plant				
+ad	Erzin Doğalgaz Santrali	Erzin gas power plant				
+ad	Namazgah Barajı	Namazgah Dam	Namazgah-Talsperre			
+ad	Aksa Akrilik Kimya Elektrik Santrali	Aksa Acrylic Chemicals power plant				
+ad	Bırma Nehri	Byrma		Бырма		رود بیرما
+ad	Kartal Gölü	=				
+ad	Meke Gölü	=				
+ad	Karkamış Baraj Gölü	Karkamış Reservoir				
+ad	Menekşe Deresi Köprüsü	Menekşe Bridge				
+ad	Kesikköprü Barajı	Kesikköprü Dam	Kesikköprü-Talsperre			سد کسیکوپرو
+ad	Hasanlar Barajı	Hasanlar Dam	Hasanlar-Talsperre			
+ad	Adatepe Barajı	Adatepe Dam	Adatepe-Talsperre			
+ad	Edremit Körfezi	Edremit Gulf	Golf von Edremit	Адрамитский залив	خليج إدرة ميد	
+ad	Kemer Barajı	Kemer Dam	Kemer-Talsperre			
+ad	Demirköprü Barajı	Demirköprü Dam	Demirköprü-Talsperre	Демиркёпрю	سد دمير كوبري	
+ad	Almus Barajı	Almus Dam	Almus-Talsperre			
+ad	Porsuk Barajı	Porsuk Dam	Porsuk-Talsperre		سد برسوك	
+ad	Koçköprü Barajı	Koçköprü Dam				سد کوچ‌کوپرو
+ad	Çatalan Barajı	Çatalan Dam	Çatalan-Talsperre		سد جطلان	سد چاتالان
+ad	Yenice Barajı	Yenice Dam	Yenice-Talsperre			
+ad	Patnos Barajı	Patnos Dam	Patnos-Talsperre			سد پاتنوس
+ad	Çamlıgöze Barajı	Çamlıgöze Dam	Çamlıgöze-Talsperre			
+ad	Bozkır Barajı	Bozkır Dam	Bozkır-Talsperre			
+ad	Karacaören-2 Barajı	Karacaören-2 Dam	Karacaören-2-Talsperre			
+ad	Aslantaş Barajı	Aslantaş Dam	Arslantaş-Talsperre			
+ad	Adıgüzel Barajı	Adıgüzel Dam	Adıgüzel-Talsperre			
+ad	Gönen Barajı	Gönen Dam	Gönen-Talsperre			
+ad	Gölova Barajı	Gölova Dam				
+ad	Geyik Barajı	Geyik Dam	Geyik-Talsperre			
+ad	Berdan Barajı	Berdan Dam	Berdan-Talsperre			
+ad	Mursal Barajı	Mursal Dam	Mursal-Talsperre			
+ad	Kızılcapınar Barajı	Kızılcapınar Dam				
+ad	Bayramiç Barajı	Bayramiç Dam	Bayramiç-Talsperre	Байрамич		
+ad	Tercan Barajı	Tercan Dam	Tercan-Talsperre			
+ad	Kuzgun Barajı	Kuzgun Dam	Kuzgun-Talsperre			
+ad	Ataköy Barajı	Ataköy Dam	Ataköy-Talsperre			
+ad	Papaz Köprüsü	Papaz Bridge				
+ad	Cilo Dağı	Mount Cilo		Джило	جبل جيلو	سیلو دایی
+ad	Yukarı Çamlıca Köprüsü	Yukarı Çamlıca Bridge				
+ad	Tendürek Dağı	Mount Tendürek		Тендюрек	جبل تندوريك	کوه تندورک
+ad	Tekezé Barajı	Tekezé Dam	Tekeze-Talsperre	Плотина Тэкэзэ	سد تكزه	سد تکزه
+ad	Kaz Dağı	Mount Ida	Ida-Gebirge	Каздаг	جبل إيدا	کوه ایدا
+ad	Turku Havalimanı	Turku Airport	Flughafen Turku	Турку		فرودگاه تورکو
+ad	Cornalvo Barajı	Cornalvo Dam	Cornalvo-Talsperre	Корналво		
+ad	Tekirdağ Doğalgaz Kombine Çevrim Santrali	Tekirdağ gas power plant				
+ad	Cudi Dağı	Mount Judi		Аль-Джуди	الجودي	کوه جودی
+ad	Aşkabat Uluslararası Havalimanı	Ashgabat International Airport		Международный Аэропорт Ашхабад	مطار عشق آباد الدولي	فرودگاه عشق‌آباد
+ad	Batman Havalimanı	Batman Airport	Flughafen Batman		مطار بطمان	فرودگاه باتمان
+ad	Tokat Havalimanı	Tokat Airport	Flughafen Tokat		مطار توقاد	فرودگاه توقات
+ad	Balıkesir Havalimanı	Balıkesir Airport			مطار بالي قصر	فرودگاه بالیکسیر
+ad	Trabzon Havalimanı	Trabzon Airport	Flughafen Trabzon		مطار طرابزون الدولي	فرودگاه ترابزون
+ad	Yusufeli Baraj Gölü	Yusufeli Reservoir	Yusufeli-Stausee			
+ad	İltekin Gazi Köprüsü	İltekin Gazi Bridge				
+ad	Aksa Antalya Doğalgaz Santrali	Aksa Antalya power plant				
+ad	Enka Gebze Doğalgaz Santrali	Enka Gebze gas power plant				
+ad	İzmir Doğalgaz Kombine Çevrim Santrali	İzmir natural gas fired CCPP				
+ad	Kentsa Doğalgaz Santrali	Kentsa power plant				
+ad	Deriner Barajı	Deriner Dam	Deriner-Talsperre			
+ad	Musa Dağı	=			موسى داغي	
+ad	Ahır Gölü	Lake Ahır				دریاچه آهیر
+ad	Gökova Körfezi	Gulf of Gökova	Golf von Gökova	Гёкова		
+ad	Van Gölü	Lake Van	Vansee	Ван	بحيرة وان	دریاچه وان
+ad	Isparta Süleyman Demirel Havalimanı	Isparta Süleyman Demirel Airport	Flughafen Isparta-Süleyman Demirel		مطار إسبرطة سليمان ديميرل	فرودگاه اسپارتا سلیمان دمیرل
+ad	Kızılkol Gölü	Kyzylkol		Кызылколь		قزل‌کول
+ad	Erciyes Dağı	Mount Erciyes	Berg Erciyes	Эрджиес	أرجياس	کوه ارکیس
+ad	Biga Çayı	Biga River		Граник		بیگاچای
+ad	Eber Gölü	Lake Eber				دریاچه ابر
+ad	Iğdır Havalimanı	Iğdır Airport			مطار إغدير	فرودگاه ایغدیر
+ad	Sokullu Mehmed Paşa Köprüsü	Sokullu Mehmed Paşa Bridge				
+ad	Umut Köprüsü	Umut Bridge	Brücke der Hoffnung	Мост «Умид»		پل امید
+ad	Kervan Köprüsü	Caravan Bridge		Караванный мост		
+ad	Gülek Boğazı	Cilician Gates	Kilikische Pforte	Киликийские Ворота	بوابات قيليقية	دروازه‌های کیلیکیه
+ad	Tarihi Çalca Köprüsü	Historical Çalca Bridge				
+ad	Çit Deresi Köprüsü	Çit Stream Bridge				
+ad	Köprübaşı Köprüsü	Köprübaşı Bridge				
+ad	Ağa Köprüsü	Ağa Bridge				
+ad	Çağlayan Köyü Köprüsü	Çağlayan Village Bridge				
+ad	Yıldız Köyü Köprüsü	Yıldız Village Bridge				
+ad	Köy İçi Köprüsü	Village Bridge				
+ad	Kazan Köprüsü	Kazan Bridge				
+ad	Kaz Ova Köprüsü	Kaz Ova bridge				
+ad	Kızılcayıkık Tarihi Köprüsü	Kızılcayıkık Historical Bridge				
+ad	Gelin Hanım Köprüsü	Gelin Hanım Bridge				
+ad	Kars Havalimanı	Kars Airport	Flughafen Kars	Аэропорт Карс		فرودگاه قارص
+ad	Sinop Nükleer Güç Santrali	Sinop Nuclear Power Plant		АЭС в провинции Синоп		نیروگاه هسته‌ای سینوپ
+ad	Eğirdir Gölü	Lake Eğirdir		Эгирдир	بحيرة اقيردير	دریاچه اغیردیر
+ad	Gediz Nehri	Gediz River	Gediz	Гедиз	نهر كديز	
+ad	Ermenek Barajı	Ermenek Dam	Ermenek-Talsperre			سد ارمنک
+ad	Omurga Dağı	Mount Omurga			جبل أومورغا	کوه اومورگا
+ad	Erçek Gölü	Lake Erçek		Эрчек		دریاچه ارچک
+ad	Bostanlı Yaya Köprüsü	Bostanlı Footbridge				
+ad	Birecik Barajı	Birecik Dam	Euphrat-Staustufe Birecik	Биреджикская плотина		
+ad	Neslihan Dere Köprüsü	Neslihan Stream Bridge				
+ad	Kanuni Sultan Süleyman Köprüsü	Kanuni Sultan Suleiman bridge	Kanuni-Sultan-Süleyman-Brücke		جسر سليمان القانوني في إسطنبول	
+ad	Mahya Dağı	=			جبل ماهيا	
+ad	Şırnak Şerafettin Elçi Havalimanı	Şırnak Şerafettin Elçi Airport			مطار الشرناق	فرودگاه شرناق
+ad	Adıyaman Havalimanı	Adıyaman Airport			مطار أديامان	فرودگاه آدیامان
+ad	Şakirpaşa Havalimanı	Adana Şakirpaşa Airport	Flughafen Adana		مطار أضنة شاكرباشا	فرودگاه آدانا
+ad	Hatay Havalimanı	Hatay Airport	Flughafen Hatay	Хатай	مطار حطاي	فرودگاه هاتای
+ad	Dalaman Havalimanı	Dalaman Airport	Flughafen Dalaman	Даламан	مطار طالمان	فرودگاه دالامان
+ad	Balıkesir Koca Seyit Havalimanı	Balıkesir Koca Seyit Airport				فرودگاه ادرمیت کورفز
+ad	Erzincan Havalimanı	Erzincan Airport	Flughafen Erzincan		مطار أرزنجان	فرودگاه ارزنجان
+ad	Erzurum Havalimanı	Erzurum Airport	Flughafen Erzurum		مطار أرضروم	فرودگاه ارزروم
+ad	Hasan Polatkan Havalimanı	Hasan Polatkan Airport			مطار حسن بولاتكان	فرودگاه آنادولو
+ad	Van Ferit Melen Havalimanı	Van Ferit Melen Airport	Flughafen Van-Ferit Melen			فرودگاه فرید ملن
+ad	Antalya Gazipaşa-Alanya Havalimanı	Antalya Gazipasa-Alanya Airport		Газипаша	مطار غازي باشا	فرودگاه قاضی پاشا
+ad	Kahramanmaraş Havalimanı	Kahramanmaraş Airport			مطار قهرمان مرعش	فرودگاه قهرمان‌مرعش
+ad	Kastamonu Uzunyazı Havalimanı	Kastamonu Airport	Flughafen Kastamonu		مطار قسطموني	فرودگاه قسطمونی
+ad	Erkilet Havalimanı	Erkilet International Airport	Flughafen Kayseri			فرودگاه بین‌المللی ارکیلت
+ad	Konya Havalimanı	Konya Airport	Flughafen Konya	Аэропорт Конья	مطار قونية	فرودگاه قونیه
+ad	Samsun Çarşamba Havalimanı	Samsun-Çarşamba Airport	Flughafen Samsun			فرودگاه چهارشنبه سامسون
+ad	Sinop Havalimanı	Sinop Airport	Flughafen Sinop	Синоп		فرودگاه سینوپ
+ad	Tekirdağ Çorlu Havalimanı	Tekirdağ Çorlu Airport		Аэропорт Текирдаг-Чорлу		فرودگاه تکیرداغ چورلو
+ad	Çanakkale Havalimanı	Çanakkale Airport	Flughafen Çanakkale		مطار جنق قلعة	فرودگاه ساناککاله
+ad	Süphan Dağı	Mount Süphan		Сюпхан	جبل سيبان	کوه سیپان
+ad	Justinianus Köprüsü	Sangarius Bridge	Sangariusbrücke	Мост Юстиниана		
+ad	Alpaslan-2 Barajı	Alpaslan-2 Dam				
+ad	Seyhan Barajı	Seyhan Dam	Seyhan-Talsperre		سد سيحان	
+ad	Bingöl Havalimanı	Bingöl Airport	Flughafen Bingöl		مطار بينكل	فرودگاه بینگول
+ad	Hakkâri Yüksekova Selahaddin Eyyubi Havalimanı	Hakkari Yüksekova Airport	Flughafen Hakkari-Yüksekova Selahaddin Eyyubi			فرودگاه حکاری-یوکسکوا
+ad	Karakaya Barajı	Karakaya Dam	Karakaya-Talsperre	Плотина Каракая	سد قره قيا	
+ad	Ordu Giresun Havalimanı	Ordu–Giresun Airport	Flughafen Ordu-Giresun	Орду-Гиресун	مطار أردو غيرسون	
+ad	Gövelek Gölü	Gövelek Lake	Gövelek-See			دریاچه گوولک
+ad	Manavgat Nehri	Manavgat River	Manavgat	Манавгат	نهر منوغات	
+ad	Menzelet Barajı	Menzelet Dam	Menzelet-Talsperre			
+ad	Manavgat Barajı	Manavgat Dam	Manavgat-Talsperre			
+ad	Gümüşköy Jeotermal Enerji Santrali	Gümüşköy Geothermal Power Plant				
+ad	Akkuyu Nükleer Güç Santrali	Akkuyu Nuclear Power Plant	Kernkraftwerk Akkuyu	АЭС Аккую	محطة آق قويي النووية	نیروگاه هسته ای آق‌قویو
+ad	Akdoğan Dağları	Akdoğan Mountains	Akdoğan-Gebirge		جبال أكدوغان	
+ad	Muş Ovası	Muş Valley	Muş-Ebene	Мушская долина	سهل موش	
+ad	Kaçkar Dağı	=		Качкар	جبل كاتشكار	کاچکار داغی
+ad	Ilısu Barajı	Ilısu Dam	Ilısu-Staudamm	Илису	سد إليسو	سد ایلیسو
+ad	Tarihi Murat Köprüsü	Murat Bridge	Murat-Brücke	Сулухский мост		
+ad	Işıklar Dağı	Mount Ganos		Ганос	جبل جانوس	
+ad	Silvan Barajı	Silvan Dam	Silvan-Talsperre		سد سيلوان	
+ad	Işıklı Gölü	Lake Işıklı		Ишиклы		دریاچه ایشیک‌لی
+ad	Gazi Mihal Köprüsü	Gazi Mihal Bridge	Gazi-Mihal-Brücke		جسر غازي ميهال	
+ad	Kanuni Köprüsü	Kanuni Bridge	Kanuni Brücke		جسر القانوني	
+ad	Kızıldere Jeotermal Enerji Santrali	Kızıldere Geothermal Power Plant				
+ad	Daşoğuz Havalimanı	Dashoguz Airport		Дашогузсий международный аэропорт		فرودگاه داش‌اغوز
+ad	Karasu Nehri	Karasu River	Karasu	Карасу		
+ad	Keban Barajı	Keban Dam	Keban-Talsperre	Кебанская плотина	سد كبان	سد کبان
+ad	Keşiş Gölü	Lake Turna	Keşiş-See	Кешиш-гёлю		دریاچه تورنا
+ad	Providenciales Uluslararası Havalimanı	Providenciales International Airport	Flughafen Providenciales	Аэропорт Провиденсьялес		فرودگاه بین‌المللی پراویدنشیالز
+ad	Kuyucuk Gölü	Lake Kuyucuk	Kuyucuk-See			دریاچه کویوجوک
+ad	Madran Dağı	Topçambaba Mountain		Мадранбаба	جبل توبجامبابا	
+ad	Baymina Ankara Doğalgaz Santrali	Baymina Ankara gas power station				
+ad	Küçükçekmece Gölü	Lake Küçükçekmece		Кючюкчекмедже	بحيرة كوجك جكمجة	
+ad	Aras Nehri	Aras River	Aras	Аракс	نهر آراس	ارس
+ad	Batı Karadeniz Dağları	Western Pontic Mountains	Westpontisches Gebirge	Западно-Понтийские горы		
+ad	Terme Çayı	Terme River		Терме	ترمة	
+ad	İznik Gölü	Lake İznik		Изник	بحيرة إزنيق	دریاچه ایزنیک
+ad	Karkamış Barajı	Karkamış Dam	Karkamış-Staustufe		سد كركاميش	
+ad	Oymapınar Barajı	Oymapinar Dam	Oymapınar-Talsperre	Оймапинар		
+ad	Gemlik Körfezi	Gulf of Gemlik		Гемликский залив	خليج غيمليك	
+ad	Kırklareli Kombine Çevrim Doğalgaz Santrali	Kirklareli gas power plant				
+ad	Düden Nehri	Düden River				
+ad	Batman Çayı	Batman Brook		Река Батман	نهر بطمان	رود بطمان
+ad	Aras Güney Dağları	Haykakan Par		Агрыдаг		
+ad	Düden Gölü	Lake Düden	Düdensee		بحيرة دودن	دریاچه دودن
+ad	Simenit Gölü	Lake Simenit	Simenit-See			دریاچه سیمنیت
+ad	Aygır Gölü	=		Айгергёль		دریاچه آیگیر
+ad	Çöl Gölü	Lake Çöl				دریاچه چول
+ad	Yay Gölü	Lake Yay		Курбага		دریاچه یای
+ad	Büyük Ağrı Dağı	Greater Ararat	Großer Ararat	Большой Арарат		
+ad	Kotur Çayı	Qotur River		Котур-чай		رود قطور
+ad	Nemrut Dağı	Mount Nemrut		Немрут-Даг	جبل نمرود	کوه نمرود
+ad	Büyük Menderes Nehri	Great Menderes River	Großer Mäander	Большой Мендерес	نهر بيك مندريس	رود بزرگ میندر
+ad	Ağa Limanı	Agha Liman				
+ad	Mustafakemalpaşa Çayı	Mustafakemalpaşa River	Rhyndakos	Мустафакемальпаша		
+ad	Soma Rüzgar Enerji Santrali	Soma Wind Farm				
+ad	Sarıkum Gölü	Sarıkum Lake	Sarıkum-See	Сарыкум		
+ad	Sakarya Nehri	Sakarya River	Sakarya	Сакарья	نهر سكاريا	رود ساکاریا
+ad	Mamasın Barajı	Mamasın Dam	Mamasın-Talsperre		سد ماماراسين	
+ad	Hirfanlı Barajı	Hirfanlı Dam	Hirfanlı-Talsperre			
+ad	Allahuekber Dağları	Allahuekber Mountains		Алла-Икпар	جبال الله أكبر	
+ad	Hazar Gölü	Lake Hazar		Хазар	بحيرة هزار	دریاچه هازار
+ad	Tahtalı Dağı	=		Тахталы	جبل تاهتالي	کوه تاهتالی
+ad	Saros Körfezi	Gulf of Saros	Golf von Saros	Саросский залив		خلیج ساروس
+ad	Nazik Gölü	Lake Nazik	Nazik-See	Назик	بحيرة نازك	دریاچه نازیک
+ad	Karamenderes Nehri	Karamenderes River	Skamandros	Карамендерес	نهر قره منديرس	رود اسکامندر
+ad	Baç Köprüsü	Baç Bridge				
+ad	Iğdır Ovası	Ararat Plain		Араратская равнина	سهل أرارات	دشت آرارات
+ad	Kralkızı Barajı	Kralkızı Dam	Kralkızı-Talsperre		سد كرالكيزي	
+ad	Karkamış Köprüsü	Karkamış Bridge	Euphratbrücke der Bagdadbahn		جسر كاركاميس	
+ad	Rize-Artvin Havalimanı	Rize–Artvin Airport	Flughafen Rize-Artvin	Ризе-Артвин	مطار ريزا-أرتوين	فرودگاه ریزه-آرتوین
+ad	Zamantı Nehri	Zamantı River	Zamantı	Заманты		
+ad	Borçka Barajı	Borçka Dam	Borçka-Talsperre			
+ad	Dicle Barajı	Dicle Dam	Dicle-Talsperre		سد دجلة	
+ad	Köyceğiz Gölü	Lake Köyceğiz		Кёйджегиз		دریاچه کوی‌جغیز
+ad	Ayran Tüneli	Ayran Tunnel				
+ad	Porsuk Çayı	Porsuk River		Порсук	نهر برسوك	
+ad	Yalnızçam Dağları	Yalnızçam Mountains	Arsiani-Gebirge	Арсианский хребет	سلسلة جبال أرسياني	کوه‌های یانلیزچام
+ad	Şahruh Köprüsü	Şahruh Bridge			جسر شاهرخ	پل شاهرخ
+ad	Etrak Nehri	Atrek River	Atrak	Атрек	أترك	اترک
+ad	Kapulukaya Barajı	Kapulukaya Dam	Kapulukaya-Talsperre			
+ad	Kılavuzlu Barajı	Kılavuzlu Dam	Kılavuzlu-Talsperre			
+ad	Manyas Barajı	Manyas Dam	Manyas-Talsperre			
+ad	Çokal Barajı	Çokal Dam	Çokal-Talsperre			
+ad	Adnan Menderes Barajı	Çine Dam	Çine-Adnan-Menderes-Talsperre			سد چینه
+ad	Belen Geçidi	Belen Pass			ممر بيلين	گذرگاه بلن
+ad	JAGS McCartney Uluslararası Havalimanı	JAGS McCartney International Airport	Flughafen Grand Turk	Гранд-Терк		فرودگاه بین‌المللی جگز مکیرتنی
+ad	Sünnet Gölü	Lake Sünnet				پارک طبیعی دریاچه سنت
+ad	Nemrut Gölü	Lake Nemrut		Немрут	بحيرة نمرود	دریاچه نمرود
+ad	Delice Irmağı	Delice River		Делиджеырмак		رودخانه دلیس
+ad	Demirkazık Dağı	Demirkazık Peak		Демирказик	قمة دميركازيك	قله دمیرکازاک
+ad	Sayur Çayı	Sayur Brook	Sādschūr	Саджур	نهر الساجور	
+ad	Abant Gölü	Lake Abant		Абант	بحيرة ابانت	پارک طبیعی دریاچه آبانت
+ad	İstasyon Köprüsü	İstasyon Bridge				پل ایستاسیون
+ad	Tuzla Gölü	Lake Tuzla				دریاچه توزلا
+ad	Akdoğan Gölü	Lake Akdoğan	Akdoğan-See	Акдоган	بحيرة أكدوغان	دریاچه آک‌دوغان
+ad	Harşena Dağı	Mount Harşena			جبل هرشينا	کوه هارشنا
+ad	Uyuz Gölü	Lake Kömüşini			بحيرة كوميشيني	دریاچه کوموشینی
+ad	Tahtalı Dağları	Tahtalı Mountains	Tahtalı-Gebirge		سلسلة جبال تهطالي	
+ad	Karapınar Krater Gölü	Karapinar Crater Lake				
+ad	Aras Dağları	Aras Mountains		Агрыдаг	جبال آراس	
+ad	Salda Gölü	Lake Salda		Озеро Салда	بحيرة صلدة	دریاچه سالدا
+ad	Kopet Dağları	Köpet Dag	Kopet-Dag	Копетдаг	كبه طاغ	کپه‌داغ
+ad	Atabey Barajı	=				
+ad	Batman Baraj Gölü	Batman Reservoir	Batman-Stausee			
+ad	Bayraktar Barajı	=				
+ad	Bağbaşı Barajı	Bağbaşı Dam	Bağbaşı-Talsperre			
+ad	Beylik Barajı	=				
+ad	Birecik Baraj Gölü	Birecik Reservoir				
+ad	Emek Barajı	=				
+ad	Evren Barajı	=				
+ad	Köroğlu Dağları	Köroğlu Mountains		Кёроглу	جبال كوروغلو	
+ad	Panayır Dağı	Panayır Mountain	Panayirdag			
+ad	Çavuş Limanı	=				
+ad	Peri Çayı	Peri Brook				رود پری
+ad	Malabadi Köprüsü	Malabadi Bridge	Malabadi-Brücke	Мост Малабади		پل ملابادی
+ad	Arpaçay Baraj Gölü	Akhurian Reservoir	Achurjan-Stausee	Ахурянское водохранилище		مخزن سد آخوریان
+ad	Balık Gölü	Balık Göl				
+ad	Gördes Baraj Gölü	Gördes Reservoir				
+ad	Karakol Barajı	=				
+ad	Kayser Barajı	=				
+ad	Kılıçkaya Baraj Gölü	Kılıçkaya Reservoir	Kılıçkaya-Stausee			
+ad	Kızık Barajı	Kızik Barajı				
+ad	Korucu Barajı	=				
+ad	Koy Barajı	=				
+ad	Tokat Ovası	=				
+ad	Yeni Şehir Ovası	=				
+ad	Atatürk Baraj Gölü	Atatürk Reservoir	Atatürk-Stausee			
+ad	Hirfanlı Baraj Gölü	Hirfanlı Reservoir	Hirfanlı-Stausee			
+ad	Mecidiye Barajı	=				
+ad	Keban Baraj Gölü	Keban Reservoir	Keban-Stausee			
+ad	Menzelet Baraj Gölü	Menzelet Reservoir	Menzelet-Stausee			
+ad	Seyhan Baraj Gölü	Seyhan Reservoir				
+ad	Tahtalı Baraj Gölü	Tahtalı Reservoir				
+ad	Yaylakavak Baraj Gölü	Yaylakavak Reservoir	Yaylakavak-Stausee			
+ad	Özlüce Baraj Gölü	Özlüce Reservoir	Özlüce-Stausee			
+ad	Takmak Barajı	=				
+ad	Yıldız Barajı	=				
+ad	Yukarı Söğüt Barajı	=				
+ad	Vali Recep Yazıcıoğlu Barajı	=				
+ad	Berdan Çayı	Berdan Brook		Тарсус	نهر بردان	
+ad	Diyarbakır Kuzeybatı Havaalanı	Diyarbakir Northwest				
+ad	Sarnıç Boğazı	=				
+ad	Karpuz Çayı	Karpuz Brook		Карпуз		
+ad	Dicle Nehri	Tigris	Tigris	Тигр	دجلة	دجله
+ad	Orta Caicos Havalimanı	Middle Caicos Airport				فرودگاه میدل کایکوس
+ad	Kaz Gölü	=				دریاچه کاز
+ad	Koca Gölü	=				
+ad	Köpek Gölü	=				
+ad	İstanbul Boğazı	Bosporus Strait	Bosporus	Босфор	البوسفور	تنگه بسفر
+ad	Amik Gölü	Lake Amik		Амик	بحيرة العمق	
+ad	İstanbul Havalimanı	Istanbul Airport	Flughafen Istanbul	Стамбул новый аэропорт	مطار إسطنبول الدولي	فرودگاه جدید استانبول
+ad	Beyşehir Gölü	Lake Beyşehir	Beyşehir-See	Бейшехир	بحيرة بيشهير	دریاچه بی‌شهیر
+ad	Fatih Sultan Mehmet Köprüsü	Fatih Sultan Mehmet Bridge	Fatih-Sultan-Mehmet-Brücke	Мост султана Мехмеда Фатиха	جسر السلطان محمد الفاتح	پل سلطان محمد فاتح
+ad	Limonlu Çayı	=	Limonlu	Ламас	نهر ليمونلو	
+ad	Fil Köprüsü	Fil Bridge				
+ad	Menemen Gediz Köprüsü	Menemen Gediz Bridge				
+ad	Kel Dağı	Hazzi	Keldağ	Джебели-Акра	الجبل الأقرع	کوه عقرا
+ad	Zafer Havalimanı	Zafer Airport	Flughafen Kütahya-Zafer		مطار ظافر	فرودگاه ظفر
+ad	Türkmenbaşı Körfezi	Türkmenbaşy Gulf	Türkmenbaşy-Bucht	Красноводский залив		خلیج ترکمن‌باشی
+ad	Güvercin Köprüsü	Aesepus Bridge	Aiseposbrücke			
+ad	Durusu Gölü	Lake Durusu		Дурусу		دریاچه دوروسو
+ad	İzmit Körfezi	Gulf of İzmit		Измитский залив	خليج إزميت	خلیج ازمیت
+ad	Akköprü Barajı	Akköprü Dam	Akköprü-Talsperre		سد دالامان آق كوبري	
+ad	Aktaş Gölü	Kartsakhi Lake	Karzachi-See	Хозапини	بحيرة كارتساخي	دریاچه کارتساخی
+ad	Küçük Ağrı Dağı	Little Ararat	Kleiner Ararat	Малый Арарат	أرارات الصغيرة	آرارات کوچک
+ad	Esenboğa Uluslararası Havalimanı	Ankara Esenboğa Airport		Международный аэропорт Эсенбога	مطار إيسنبوغا الدولي	فرودگاه بین‌المللی اسن‌بوغا
+ad	Terkos Barajı	Terkos Dam	Terkos-Talsperre	Теркосская дамба		
+ad	Amu Derya Boru Hattı Köprüsü	Amu Daria River Bridge		Трубопроводный висячий мост через Амударью		پل معلق خط لوله آمودریا
+ad	Altınkaya Barajı	Altınkaya Dam	Altınkaya-Talsperre	Алтынкая		
+ad	Şavşeti Dağları	Shavshetis Kedi	Schawschet-Gebirge	Шавшетский хребет		
+ad	Nur Dağları	Nur Mountains		Нур	جبال الأمانوس	رشته‌کوه نور
+ad	Aktaş Dağı	Aktas Dağı		Акташ	جبل اكتاش	آکتاش داگ
+ad	Akyatan Gölü	Akyatan Lagoon		Акьятан	بحيرة أكياتان	
+ad	Aliağa Rüzgâr Enerji Santrali	Aliağa Wind Farm				
+ad	Alkumru Barajı	Alkumru Dam	Alkumru-Talsperre			
+ad	Bahçe Geçidi	Amanian Gate		Аманикские Ворота	البوابة الأمانية	دروازه آمانوس
+ad	Güvercinlik Havalimanı	Ankara Güvercinlik Army Air Base				پایگاه هوایی ارتشی گورسینلیک آنکارا
+ad	Uluabat Gölü	Lake Uluabat		Улубат		دریاچه اولوآباد
+ad	Mogan Gölü	Lake Mogan	Mogan-See	Моган	بحيرة موجان	دریاچه مغان
+ad	Zigana Geçidi	Zigana Pass	Zigana-Pass	Перевал Зигана	ممر زيغانا	
+ad	Atatürk Köprüsü	Atatürk Bridge	Atatürkbrücke	Мост Ататюрка	جسر أتاتورك	پل آتاتورک
+ad	Amik Ovası	Amik Valley	Amuq	Амук	سهل العمق	دره اعماق
+ad	Silahtarağa Elektrik Santrali	Silahtarağa Power Station		Силяхтарага		
+ad	Etimesgut Havalimanı	Etimesgut Air Base	Militärflugplatz Ankara-Etimesgut			پایگاه هوایی اتیمسگوت
+ad	Şaphane Dağı	Şaphane mountain			جبل شفهان	کوه شب‌خانه
+ad	Sultan Dağları	Sultan Mountains		Султан	جبال السلطان	
+ad	Aydın Çıldır Havalimanı	Aydın Airport			مطار أيدين	فرودگاه آیدین
+ad	Mersin Körfezi	Gulf of Mersin	Mersin-Bucht	Мерсин		
+ad	Bahçe Rüzgâr Enerji Santrali	Bahçe Wind Farm				
+ad	Bahçelik Barajı	Bahçelik Dam	Bahçelik-Talsperre			
+ad	Tahir Geçidi	Tahir Pass				
+ad	Dalyan Gölü	Lake Dalyan				
+ad	Pamuklu Gölü	Lake Pamuklu	Pamuklu-See	Памуклугёлю		
+ad	Tuz Gölü	=				
+ad	Süphan Gölü	Lake Süphan	Süphan See	Сюпхан		دریاچه سبحان
+ad	Tatlı Gölü	Lake Tatlı				
+ad	Tortum Gölü	=		Тортум		
+ad	Çatal Gölü	Lake Çatal				
+ad	İris Gölü	Lake İris				
+ad	Bağ Körfezi	Gulf of Bağ				
+ad	Dem Limanı	Dem Port				
+ad	Güreş Limanı	Güreş Port				
+ad	Kemer Körfezi	Gulf of Kemer				
+ad	Kemer Limanı	Kemer Port				
+ad	Kum Limanı	Kum Port				
+ad	Sakız Limanı	Sakız Port				
+ad	Çardak Limanı	Çardak Port				
+ad	Arı Ovası	Plain of Arı				
+ad	Arpa Ovası	Plain of Arpa				
+ad	Bor Ovası	Plain of Bor				
+ad	Göl Ovası	Plain of Göldüzü				
+ad	Gül Ovası	Plain of Gül				
+ad	Kasaba Ovası	Plain of Kasaba				
+ad	Kıyas Ovası	Plain of Kıyas				
+ad	Mürted Ovası	Plain of Mürted				
+ad	Pamuk Ovası	Pamuk plain				
+ad	Sağlık Ovası	Plain of Sağlık				
+ad	Adnan Menderes Havalimanı	İzmir Adnan Menderes Airport	Flughafen Izmir	Аэропорт имени Аднана Мендереса	مطار عدنان مندريس	فرودگاه عدنان مندرس
+ad	Cindere Barajı	Cindere Dam	Cindere-Talsperre			
+ad	Kuzey Anadolu Dağları	Pontic Mountains	Pontisches Gebirge	Понтийские горы	جبال بونتيك	کوه‌های پنتیک
+ad	Diyarbakır Havalimanı	Diyarbakır Airport			مطار ديار بكر	فرودگاه دیاربکر
+ad	Spil Dağı	Mount Sipylus	Sipylos	Маниса	جبل سيبيلوس	کوه سیپیلوس
+ad	Kütahya Askeri Havaalanı	Kütahya Air Base			مطار كوتاهيا	
+ad	Haliç Köprüsü	Haliç Bridge	Haliç-Brücke		جسر هاليتش	
+ad	Posof Çayı	Potskhovistskali	Pozchowiszqali	Поцхови		
+ad	Soma Termik Santrali	Soma power station	Kraftwerk Soma			
+ad	Zonguldak Havalimanı	Zonguldak Airport	Flughafen Zonguldak			فرودگاه زونگولداغ
+ad	Banqiao Barajı	Banqiao Dam	Banqiao-Staudamm	Дамба Баньцяо	سد بانكياو	
+ad	Çaygören Barajı	Çaygören Dam	Çaygören-Talsperre	Чайгёрен		
+ad	Hatip Çayı	Hatip			خطيب	
+ad	Küre Dağları	Küre Mountains			جبال كوري	کوه‌های کوره
+ad	Marmara Gölü	Lake Marmara		Мармара	بحيرة مرمرة	دریاچه مرمره
+ad	Artos Dağı	Mount Artos	Artos	Артос	جبل أرتوس	
+ad	Irgandı Köprüsü	Irgandı Bridge		Ырганды	جسر إيرغاندي	
+ad	Kısır Dağı	=		Кысыр		
+ad	Abdal Köprüsü	Abdal Bridge				
+ad	Haçlı Gölü	Lake Haçlı	Haçlı-See	Хачлыгёлю		دریاچه هاچ‌لی
+ad	Eren Enerji Çatalağzı Termik Santrali	ZETES power stations				
+ad	Gaga Gölü	Lake Gaga				
+ad	Dil Gölü	Lake Dil				دریاچه دیل
+ad	Yamula Barajı	Yamula Dam and Hydroelectric Plant	Yamula-Talsperre			
+ad	Seyfe Gölü	Lake Seyfe				دریاچه سیفه
+ad	Meke Krater Gölü	Lake Meke				دریاچه مکه
+ad	Sera Gölü	Lake Sera				
+ad	Ilbıra Dağları	Ilbir Dağ		Грий	جبل إلبير	
+ad	Ağrı Ovası	Ağrı Plain				
+ad	Palas Tuzla Gölü	Lake Palas Tuzla		Тузла		دریاچه پالاس توزلا
+ad	Çağlayan Köprüsü	Çağlayan bridge				
+ad	Deniz Gölü	=				دریاچه دنیز
+ad	Ahır Dağı	Mount Ahır			جبل آخور	کوه آهیر
+ad	Honaz Dağı	Mount Honaz		Хоназ	جبل هوناز	کوه هوناز
+ad	Emba Hunutlu Termik Elektrik Santrali	Emba Hunutlu power station				
+ad	Kargı Barajı	Kargı Dam	Kargı-Talsperre			
+ad	Kerki Havalimanı	Kerki International Airport		Керки	مطار كيركي	فرودگاه کرکی
+ad	Kirazlıköprü Barajı	Kirazlıköprü Dam	Kirazlıköprü-Talsperre			
+ad	Koruluk Barajı	Koruluk Dam				
+ad	Köprübaşı Barajı	Köprübaşı Dam	Köprübaşı-Talsperre			
+ad	Kürtün Barajı	Kürtün Dam	Kürtün-Talsperre			
+ad	Merv Uluslararası Havalimanı	Mary Airport		Международный Аэропорт Мары		فرودگاه ماری
+ad	Çanakkale Boğazı	Dardanelles	Dardanellen	Дарданеллы	الدردنيل	داردانل
+ad	Ladik Gölü	Ladik Lake	Ladiksee		بحيرة لاديك	
+ad	Kılıçkaya Barajı	Kılıçkaya Dam	Kılıçkaya-Talsperre			
+ad	Gökçekaya Barajı	Gökçekaya Dam	Gökçekaya-Talsperre			
+ad	Habur Çayı	Khabur River	Chabur	Хабур	خابور	خابور
+ad	Davraz Dağı	Mount Davraz		Давраз	جبل دافراز	کوه داوراز
+ad	Nif Dağı	Mount Nif			جبل نيف	کوه نیف
+ad	Sis Dağı	Mount Sis			جبل سيس	کوه سیس
+ad	Müftü Nehri	Müftü River				
+ad	Yukarı Kaleköy Baraj Gölü	Upper Kaleköy Reservoir				
+ad	Ilgaz Dağları	Ilgaz Mountains		Горы Ылгаз	جبال إيلغاز	
+ad	Yedigöller Millî Parkı	Yedigöller National Park	Yedigöller-Nationalpark	Едигёллер		پارک ملی یدی‌گول‌لر
+ad	Kuzey Caicos Havalimanı	North Caicos Airport	North Caicos Airport	Аэропорт Норт-Кайкос		فرودگاه نورث کایکوس
+ad	Obruk Barajı	Obruk Dam	Obruk-Talsperre			
+ad	Supung Barajı	Sup'ung Dam	Supung-Talsperre			سد ساچونگ
+ad	Çoruh Nehri	Çoruh	Çoruh	Чорох	تشوروه	رود چوروه
+ad	Ağrı Dağı	Mount Ararat	Ararat	Арарат	جبل أرارات	کوه آرارات
+ad	Sabiha Gökçen Havalimanı	Istanbul Sabiha Gökçen International Airport	Flughafen Istanbul-Sabiha Gökçen	Аэропорт имени Сабихи Гёкчен	مطار صبيحة كوكجن الدولي	فرودگاه بین‌المللی صبیحه گوکچن
+ad	Tunca Nehri	Tundzha	Tundscha	Тунджа	نهر التونجا	
+ad	Derbent Barajı	Derbent Dam	Derbent-Talsperre			
+ad	Salt Cay Havalimanı	Salt Cay Airport	Salt Cay Airport			فرودگاه سلت کی
+ad	Saraçhane Köprüsü	Saraçhane Bridge	Saraçhane Brücke		جسر سراج خانة	
+ad	Atatürk Barajı	Atatürk Dam	Atatürk-Staudamm	Плотина Ататюрка	سد أتاتورك	سد آتاترک
+ad	Güney Caicos Havalimanı	South Caicos Airport	South Caicos Airport			فرودگاه سوت کایکوز
+ad	Süreyyabey Barajı	Süreyyabey Dam	Süreyyabey-Talsperre			
+ad	Milas-Bodrum Havalimanı	Milas-Bodrum Airport	Flughafen Bodrum-Milas	Миляс-Бодрум	مطار ميلاس بودروم	فرودگاه میلاس-بودروم
+ad	Yavuz Sultan Selim Köprüsü	Yavuz Sultan Selim Bridge	Yavuz-Sultan-Selim-Brücke	мост султана Селима Грозного	جسر السلطان سليم الأول	پل سلطان سلیمان
+ad	Ayrıbaba Dağı	Aýrybaba	Airibaba	Айрибаба	آيريبابا	کوه ایربابا
+ad	Bafa Gölü	Lake Bafa		Бафа		دریاچه بافا
+ad	Yazıcı Barajı	Yazıcı Dam	Yazıcı-Talsperre			
+ad	Çukurova Uluslararası Havalimanı	Çukurova International Airport	Flughafen Çukurova	Аэропорт Чукурова	مطار تشوكوروفا الدولي	
+ad	Çıldır Barajı	Çıldır Dam				
+ad	Batman Barajı	Batman Dam	Batman-Talsperre		سد باتمان	
+ad	Galata Köprüsü	Galata Bridge	Galatabrücke	Галатский мост	جسر غلطة	
+ad	Berke Barajı	Berke Dam	Berke-Talsperre			
+ad	Antalya Uluslararası Havalimanı	Antalya Airport	Flughafen Antalya	Анталья	مطار أنطاليا	فرودگاه آنتالیا
+ad	Hari Nehri	Hari River	Hari Rud	Теджен	نهر هریرود	هری‌رود
+ad	Derecik Hanlar Köprüsü	Derecik Hanlar bridge				
+ad	Hala Köprüsü	Hala Bridge				
+ad	Kırmızı Sırt Köprüsü	Kırmızı Ridge Bridge				
+ad	Levent Köprüsü	Levent bridge				
+ad	Atatürk Havalimanı	Atatürk Airport	Flughafen Istanbul-Atatürk	аэропорт имени Ататюрка	مطار إسطنبول أتاتورك	فرودگاه بین‌المللی آتاترک
+ad	Sapanca Gölü	Lake Sapanca		Сапанджа	بحيرة صبانجة	دریاچه ساپانجا
+ad	Boraboy Gölü	Lake Boraboy			بحيرة بورابوي	دریاچه بورابوی
+ad	Botan Çayı	Botan River		Ботан	نهر بوتان	
+ad	Seyhan Nehri	Seyhan River	Seyhan	Сейхан	نهر سيحان	رود ساروس
+ad	Murat Nehri	Murat River	Murat	Мурат	نهر مراد	رودخانه مورات
+ad	Zernek Barajı	Zernek Dam				
+ad	Sart Çayı	Pactolus	Paktolos	Пактол		
+ad	Penkalas Köprüsü	Penkalas Bridge	Penkalasbrücke		جسر بينكالاس	پل پنکالاس
+ad	Kürt Dağı	Kurd-Dagh	Kurd Dagh	Курдские горы	جبل الأكراد	کورمانج کوه
+ad	Kuşk Nehri	Kushk River	Kuschka	Кушка		رود کوشک
+ad	Kurtboğazı Barajı	Kurtboğazı Dam	Kurtboğazı-Talsperre	плотина Куртбогазы		
+ad	Yamanlar Dağı	Mount Yamanlar		Яманлар	جبل يامانلار	
+ad	Türkmenabat Uluslararası Havalimanı	Turkmenabat Airport	Flughafen Türkmenabat	Туркменабат	تركمانبات	فرودگاه ترکمن‌آباد
+ad	Aralık Köprüsü	Aralık Village Bridge				
+ad	Tabakhane Köprüsü	Tabakhane Bridge				
+ad	Batmış Gölü	Lake Batmış	Batmış-See			دریاچه باتمیش
+ad	Adapazarı Şeker Fabrikası Elektrik Santrali	Ada Seker power station				
+ad	Afyon Şeker Fabrikası Termik Santrali	Afyon Şeker power station				
+ad	Atlas Termik Santrali	Atlas power station				
+ad	Cenal Termik Enerji Santrali	Cenal power station				
+ad	Kütahya Şeker Fabrikası Termik Santrali	Kütahya sugar factory power station				
+ad	Soma Kolin Termik Santrali	Soma Kolin power station				
+ad	Soma A Termik Santrali	Soma A power station				
+ad	Kemer Köprüsü	Bridge near Kemer	Brücke bei Kemer			
+ad	Bodrum Köprüsü	Pergamon Bridge	Brücke von Pergamon			
+ad	Türkistan Uluslararası Havalimanı	Hazrat Sultan International Airport	Flughafen Türkistan-Hazret Sultan	Хазрет Султан	مطار حضرة السلطان الدولي	فرودگاه بین‌المللی حضرت سلطان

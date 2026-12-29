@@ -216,7 +216,12 @@ impl TextTranslator for CheckedTranslator {
         }
         if best.faults.1 > 0 {
             let lost = names::lost(&context.terms, &best.text, target);
-            if let Some(coded) = names::encode(&spelling, &lost, source, target) {
+            // Kısa cümlede kod sözcüğü de bozulabilir ("Zarnik" → "Zernik");
+            // o zaman bir kez de başka kodla denenir.
+            'tries: for attempt in 0..2 {
+                let Some(coded) = names::encode(&spelling, &lost, source, target, attempt) else {
+                    break;
+                };
                 for m in [Some(model), other_ok.then_some(!model)]
                     .into_iter()
                     .flatten()
@@ -224,11 +229,9 @@ impl TextTranslator for CheckedTranslator {
                     let restored = run(m, &coded.text)
                         .ok()
                         .and_then(|t| coded.restore(&t, target));
-                    if let Some(c) = restored.map(&judge) {
-                        if c.faults < best.faults {
-                            best = c;
-                            break;
-                        }
+                    if let Some(c) = restored.map(&judge).filter(|c| c.faults < best.faults) {
+                        best = c;
+                        break 'tries;
                     }
                 }
             }

@@ -145,19 +145,105 @@ pub fn written(t: &str) -> String {
         let glued = t[..toks[i].0].ends_with([',', '.', '-', '/']) && i > 0 && {
             t[toks[i - 1].1..toks[i].0].len() == 1
         };
+        let before = i
+            .checked_sub(1)
+            .map(|k| lower(&t[toks[k].0..toks[k].1], "tr"));
+        let percent = before.as_deref() == Some("yüzde");
+        // "bir buçuk kat", "yüzde iki buçuğa": 1,5 ve 2,5. "Yedi buçukta" saattir.
+        let half = || {
+            let whole = number(t, &toks, i, true).filter(|n| n.ending.is_empty() && n.value > 0)?;
+            let k = whole.next;
+            let &(a, b) = toks.get(k).filter(|_| one(k - 1, k))?;
+            let w = lower(&t[a..b], "tr");
+            let ending = w
+                .strip_prefix("buçu")?
+                .strip_prefix(['k', 'ğ'])?
+                .to_string();
+            let after = toks.get(k + 1).map(|&(a, b)| lower(&t[a..b], "tr"));
+            let clock = before.as_ref().is_some_and(|w| w.starts_with("saat"))
+                || !percent && !ending.is_empty()
+                || after.is_some_and(|w| w == "gibi" || w.starts_with("sular"));
+            (!clock).then_some((whole.value, ending, k + 1))
+        };
+        if let Some((value, ending, next)) = half().filter(|_| !glued) {
+            out.push_str(&t[last..toks[i].0]);
+            out.push_str(&format!("{value},5"));
+            if !ending.is_empty() {
+                out.push_str(&format!("'{ending}"));
+            }
+            i = next;
+            last = toks[i - 1].1;
+            continue;
+        }
+        // "yüzde otuz beş kırk", "üç beş milyon": 35-40, 3-5 milyon.
+        let range = || {
+            let low = number(t, &toks, i, false).filter(|n| n.ending.is_empty())?;
+            let next = toks.get(low.next).filter(|_| one(low.next - 1, low.next))?;
+            let high = number(t, &toks, low.next, false)?;
+            let scaled = high.ending.is_empty()
+                && toks.get(high.next).is_some_and(|&(a, b)| {
+                    let w = lower(&t[a..b], "tr");
+                    let scales = ["bin", "milyon", "milyar", "trilyon"];
+                    scales.iter().any(|s| w.starts_with(s)) && !w.starts_with("bina")
+                });
+            let spoken = !t[next.0..].starts_with(|c: char| c.is_ascii_digit());
+            (spoken && (percent || scaled) && roughly(low.value, high.value)).then_some((low, high))
+        };
+        if let Some((low, high)) = range().filter(|_| !glued) {
+            out.push_str(&t[last..toks[i].0]);
+            out.push_str(&format!("{}-{}", low.value, high.value));
+            if !high.ending.is_empty() {
+                out.push_str(&format!("'{}", high.ending));
+            }
+            i = high.next;
+            last = toks[i - 1].1;
+            continue;
+        }
         let Some((whole, fraction)) = read().filter(|_| !glued) else {
             // Sayının ortasından başlanmaz; zincirin kalanı da atlanır.
             let mut skip = number(t, &toks, i, true).map_or(i + 1, |n| n.next);
             while let Some(n) = toks
                 .get(skip)
-                .filter(|&&(a, b)| is_separator(&t[a..b]))
+                .filter(|&&(a, b)| {
+                    is_separator(&t[a..b])
+                        && one(skip - 1, skip)
+                        && skip + 1 < toks.len()
+                        && one(skip, skip + 1)
+                })
                 .and_then(|_| number(t, &toks, skip + 1, false))
             {
                 skip = n.next;
             }
+            // "yüzde beş nokta yani": ardında sayı yoksa ayraç değil, yanlış
+            // duyuştur.
+            let dangling = toks.get(skip).filter(|&&(a, b)| {
+                percent && !glued && t[a..b].eq_ignore_ascii_case("nokta") && one(skip - 1, skip)
+            });
+            if let Some(&(a, b)) = dangling {
+                out.push_str(t[last..a].trim_end());
+                last = b;
+                skip += 1;
+            }
             i = skip.max(i + 1);
             continue;
         };
+        // "bir trilyon altı yüz altı nokta dört milyar": kesir yalnız son
+        // öbeğindir, trilyon ayrı kalır.
+        let scale = |k: usize| {
+            let w = lower(&t[toks.get(k)?.0..toks[k].1], "tr");
+            ["milyon", "milyar", "trilyon"]
+                .iter()
+                .position(|s| w.starts_with(s))
+        };
+        if let Some(after) = scale(fraction.next) {
+            let split = (i..whole.next)
+                .rev()
+                .find(|&k| scale(k).is_some_and(|s| s > after));
+            if let Some(k) = split.filter(|&k| k + 1 < whole.next) {
+                i = k + 1;
+                continue;
+            }
+        }
         out.push_str(&t[last..toks[i].0]);
         // "Saat on nokta otuzda" ondalık değildir.
         let clock = i > 0
@@ -199,13 +285,72 @@ fn part(w: &Word) -> Option<(TurkishUnit, String)> {
 /// Tanıma modelinin söylenen "nokta"yı düşürmüş olabileceği yerler: ayracın
 /// gireceği sözcük sıraları. "iki dokuz", "sıfır beş", "on iki [..] sekiz".
 pub fn lost_separators(words: &[Word]) -> Vec<usize> {
-    places(words).into_iter().map(|p| p.0).collect()
+    places(words).into_iter().map(|p| p.at).collect()
 }
 
-/// Ayraç yerleri ve iki sayının ayraçsız da okunup okunamayacağı.
-fn places(words: &[Word]) -> Vec<(usize, bool)> {
+/// Ayraçsız okunamayan yerlere ("üç yüz kırk dört bir milyar", "yüzde dört
+/// dokuz") "nokta" konmuş metin; böyle yer yoksa `None`. Satır yine de
+/// kuşkuludur: konan ayraç duyulmadı.
+pub fn restored(words: &[Word]) -> Option<String> {
+    let certain: Vec<usize> = places(words)
+        .into_iter()
+        .filter(|p| p.kind == Kind::Certain)
+        .map(|p| p.at)
+        .collect();
+    if certain.is_empty() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        if certain.contains(&i) {
+            out.push("nokta");
+        }
+        out.push(w.text.as_str());
+    }
+    Some(out.join(" "))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// İki sayı ayraçsız da okunur: "otuz üç".
+    Readable,
+    /// Birleşmez ama iki ayrı sayı olabilir: "iki üç".
+    Separate,
+    /// Ardından "milyar" ya da önünde "yüzde" var; iki ayrı sayı olamaz.
+    Certain,
+}
+
+struct Place {
+    at: usize,
+    kind: Kind,
+}
+
+/// "üç beş milyon", "on on beş milyar", "yüzde otuz beş kırk": yaklaşık söyleyiş.
+fn roughly(a: u64, b: u64) -> bool {
+    let round = |n: u64| (b > a && a > 0) && a % n == 0 && b % n == 0;
+    b == a + 1
+        || (a < 10 && b == a + 2)
+        || (round(5) && a < 100 && b <= 2 * a)
+        || (round(100) && b == a + 100)
+}
+
+/// `i`den başlayan ikinci sayı ve bittiği yer.
+fn second_number(words: &[Word], i: usize) -> (u64, usize) {
+    let (mut group, mut k) = (None, i);
+    while let Some((TurkishUnit::Number(v), ending)) = words.get(k).and_then(part) {
+        let Some(g) = add(group, v as u64) else { break };
+        (group, k) = (Some(g), k + 1);
+        if !ending.is_empty() {
+            break;
+        }
+    }
+    (group.unwrap_or(0), k)
+}
+
+fn places(words: &[Word]) -> Vec<Place> {
     let mut out = Vec::new();
     let mut before: Option<u64> = None;
+    let mut start = 0;
     for i in 1..words.len() {
         let (Some((a, ending)), Some((b, _))) = (part(&words[i - 1]), part(&words[i])) else {
             before = None;
@@ -221,6 +366,9 @@ fn places(words: &[Word]) -> Vec<(usize, bool)> {
         let (a, b) = (a as u64, b as u64);
         let group = before.or(Some(a));
         let joined = add(group, b);
+        if before.is_none() {
+            start = i - 1;
+        }
         before = if closed { None } else { joined };
         if closed {
             continue;
@@ -236,8 +384,32 @@ fn places(words: &[Word]) -> Vec<(usize, bool)> {
         };
         // Ardışık yıllar: "yirmi üç yirmi dört" bir ondalık değildir.
         let years = joined.is_none() && group.is_some_and(|g| g > 20 && g < 100) && b >= 20;
-        if lost && !years {
-            out.push((i, joined.is_some() && a > 0));
+        let certain = joined.is_none() && a > 0 && {
+            let is = |k: Option<usize>, names: &[&str]| {
+                k.and_then(|k| words.get(k)).is_some_and(|w| {
+                    let w = lower(&w.text, "tr");
+                    names.iter().any(|n| w.starts_with(n))
+                })
+            };
+            let (first, (second, end)) = (group.unwrap_or(a), second_number(words, i));
+            // "elli iki elli iki milyon" sözün yinelenmesidir.
+            let repeated = first == second && first > 9;
+            let previous = start.checked_sub(1);
+            // "bir trilyon altı yüz altı dört milyar": çarpanlar küçülüyorsa olur.
+            let smaller = is(previous, &["trilyon"]) && is(Some(end), &["milyar", "milyon"])
+                || is(previous, &["milyar"]) && is(Some(end), &["milyon"]);
+            (is(Some(end), &["milyon", "milyar", "trilyon"]) || is(previous, &["yüzde"]))
+                && (smaller || !is(previous, &["bin", "milyon", "milyar", "trilyon"]))
+                && !repeated
+                && !roughly(first, second)
+        };
+        let kind = match joined {
+            _ if certain => Kind::Certain,
+            Some(_) if a > 0 => Kind::Readable,
+            _ => Kind::Separate,
+        };
+        if certain || lost && !years {
+            out.push(Place { at: i, kind });
         }
     }
     out
@@ -257,7 +429,7 @@ pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
     };
     let heard: Vec<String> = second.iter().map(plain).collect();
     let (mut out, mut doubt) = (live.to_vec(), false);
-    for (i, readable) in places(live).into_iter().rev() {
+    for Place { at: i, kind } in places(live).into_iter().rev() {
         let (a, b) = (plain(&live[i - 1]), plain(&live[i]));
         let found = (0..heard.len()).filter(|&k| heard[k] == a).find_map(|k| {
             // "virgül"ü ikinci model kimi zaman "bir gül", "ve gül" yazar.
@@ -269,24 +441,34 @@ pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
             };
             (*heard.get(next)? == b).then_some(sep)
         });
-        match found {
-            Some(sep) => out.insert(
-                i,
-                Word {
-                    text: sep.to_string(),
-                    ..live[i].clone()
-                },
-            ),
-            None if readable && heard.windows(2).any(|w| w[0] == a && w[1] == b) => {}
-            None => doubt = true,
-        }
+        let sep = match found {
+            Some(sep) => sep,
+            None if kind == Kind::Readable && heard.windows(2).any(|w| w[0] == a && w[1] == b) => {
+                continue;
+            }
+            None => {
+                doubt = true;
+                if kind != Kind::Certain {
+                    continue;
+                }
+                "nokta"
+            }
+        };
+        let text = sep.to_string();
+        out.insert(
+            i,
+            Word {
+                text,
+                ..live[i].clone()
+            },
+        );
     }
     (out, doubt)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{lost_separators, recovered};
+    use super::{lost_separators, recovered, restored};
     use crate::live::text::Word;
     use crate::live::turkish::digits;
 
@@ -325,6 +507,71 @@ mod tests {
         ] {
             assert_eq!(lost_separators(&timed(said)), places, "{said}");
         }
+    }
+
+    #[test]
+    fn a_separator_needs_a_number_on_both_sides() {
+        for (said, want) in [
+            (
+                "Eklemek istediğim iki nokta.",
+                "Eklemek istediğim iki nokta.",
+            ),
+            ("bu noktada iki kişi", "bu noktada iki kişi"),
+            ("yüzde altmış iki nokta, beş ülke", "yüzde 62, beş ülke"),
+            ("yüzde altı nokta.", "yüzde altı."),
+            ("bir buçuk kat arttı", "1,5 kat arttı"),
+            ("yüzde iki buçuğa indi", "yüzde 2,5'a indi"),
+            ("üç yüz kırk buçuk ton", "340,5 ton"),
+            ("saat bir buçukta", "saat bir buçukta"),
+            ("yedi buçukta geldi", "yedi buçukta geldi"),
+            ("yüzde kırk beş elli arttı", "yüzde 45-50 arttı"),
+            ("iki üç milyon lira", "2-3 milyon lira"),
+            ("on on beş bin kişi", "10-15 bin kişi"),
+            ("iki üç gün", "iki üç gün"),
+            ("bin iki yüz bin", "1200 bin"),
+            (
+                "iki trilyon üç yüz beş nokta dört milyar lira",
+                "2 trilyon 305,4 milyar lira",
+            ),
+        ] {
+            assert_eq!(digits(said), want, "{said}");
+        }
+    }
+
+    #[test]
+    fn numbers_that_cannot_stand_side_by_side_are_a_decimal() {
+        let text = |s: &str| restored(&timed(s)).map(|t| digits(&t));
+        for (said, want) in [
+            (
+                "tam iki yüz on üç altı milyar lira",
+                "tam 213,6 milyar lira",
+            ),
+            ("yüzde yedi iki azaldı", "yüzde 7,2 azaldı"),
+            ("altı otuz beş milyon ton", "6,35 milyon ton"),
+            ("altmış bir altmış bir iki milyon", "61 61,2 milyon"),
+            (
+                "iki trilyon üç yüz beş dört milyar",
+                "2 trilyon 305,4 milyar",
+            ),
+        ] {
+            assert_eq!(text(said).as_deref(), Some(want), "{said}");
+        }
+        for said in [
+            "üç beş milyon lira",
+            "yüzde kırk beş elli",
+            "yüzde on on beş arttı",
+            "yüzde kırk elli",
+            "yedi iki kaldı",
+            "yüzde otuz üç",
+            "beş altı milyar",
+            "iki bin yirmi üç iki milyar",
+        ] {
+            assert_eq!(text(said), None, "{said}");
+        }
+        // İkinci dinleyiş duymadıysa yazılır ama kuşku kalır.
+        let (w, doubt) = recovered(&timed("yüzde yedi iki"), &timed("yüzde yedi iki"));
+        assert!(w.len() == 4 && doubt);
+        assert!(!recovered(&timed("yüzde yedi iki"), &timed("yüzde yedi nokta iki")).1);
     }
 
     #[test]

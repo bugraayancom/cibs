@@ -292,8 +292,8 @@ fn second_pass_replaces_a_shown_line_once() {
 #[test]
 fn a_dropped_decimal_separator_is_reheard_or_marked() {
     // Sözcükler arası 0,65 sn: "iki [nokta] dokuz" gibi.
-    let decimal = || -> Vec<Word> {
-        let words = "oran bugün yüzde iki dokuz oldu.".split(' ').enumerate();
+    let decimal = |said: &str| -> Vec<Word> {
+        let words = said.split(' ').enumerate();
         words
             .map(|(i, w)| {
                 let at = 1.0 + 0.65 * i as f64;
@@ -301,29 +301,39 @@ fn a_dropped_decimal_separator_is_reheard_or_marked() {
             })
             .collect()
     };
-    let go = |second| {
+    let go = |said: &str, second| {
         let speech = vec![(1.0, 4.9)];
         let cfg = SessionConfig::default();
         run_with(
             HypothesisKind::Window,
             speech,
             &["en"],
-            decimal(),
+            decimal(said),
             second,
             cfg,
         )
     };
     let last = |events: &[LiveEvent]| (*of_first(events).last().unwrap()).clone();
+    let heard = "Oran bugün artık iki nokta dokuz oldu.";
     // İkinci kulak yok: satır kalır, sayısı işaretlenir.
-    let alone = last(&go(None));
+    let said = "oran bugün artık iki dokuz oldu.";
+    let alone = last(&go(said, None));
     assert!(!alone.corrected && alone.check == ["en"], "{alone:?}");
     // Ayracı duyan ikinci kulak düzeltir, işaret kalkar.
-    let fixed = last(&go(ear("Oran bugün yüzde iki nokta dokuz oldu.", 8)));
+    let fixed = last(&go(said, ear(heard, 8)));
     assert!(fixed.corrected && fixed.check.is_empty(), "{fixed:?}");
-    assert_eq!(fixed.src, "oran bugün yüzde 2,9 oldu.");
+    assert_eq!(fixed.src, "oran bugün artık 2,9 oldu.");
     // O da duymadıysa işaret kalır.
-    let same = last(&go(ear("Oran bugün yüzde iki dokuz oldu.", 8)));
+    let same = last(&go(said, ear("Oran bugün artık iki dokuz oldu.", 8)));
     assert!(!same.corrected && same.check == ["en"], "{same:?}");
+    // "yüzde iki dokuz" iki sayı olamaz: ondalık yazılır, duyulana dek işaretli.
+    let said = "oran bugün yüzde iki dokuz oldu.";
+    let alone = last(&go(said, None));
+    assert_eq!(alone.src, "oran bugün yüzde 2,9 oldu.");
+    assert_eq!(alone.check, ["en"]);
+    let settled = last(&go(said, ear("Oran bugün yüzde iki nokta dokuz oldu.", 8)));
+    assert_eq!(settled.src, alone.src);
+    assert!(settled.check.is_empty(), "{settled:?}");
 }
 
 #[test]

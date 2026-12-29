@@ -20,9 +20,38 @@ use crate::live::names::{correct, find, is_exonym, is_institution};
 pub struct Term {
     forms: BTreeMap<String, String>,
     name: Option<String>,
+    /// Karşılığın yerini tutan başka yazılışlar: "VAT".
+    also: Vec<(String, String)>,
+    /// Kullanıcının değil, hazır listenin terimi.
+    listed: bool,
 }
 
 impl Term {
+    /// Hazır listedeki terim: dillere göre karşılıkları ve doğru sayılan
+    /// öbür yazılışları.
+    pub(crate) fn listed(
+        forms: impl IntoIterator<Item = (String, String)>,
+        also: Vec<(String, String)>,
+    ) -> Self {
+        Self {
+            forms: forms.into_iter().collect(),
+            name: None,
+            also,
+            listed: true,
+        }
+    }
+
+    pub fn is_listed(&self) -> bool {
+        self.listed
+    }
+
+    pub fn also<'a>(&'a self, lang: &'a str) -> impl Iterator<Item = &'a str> {
+        self.also
+            .iter()
+            .filter(move |(l, _)| l == lang)
+            .map(|(_, s)| s.as_str())
+    }
+
     /// Verilen dildeki yazılış; o dil için verilmemişse adın kendisi.
     pub fn get(&self, lang: &str) -> Option<&str> {
         self.forms
@@ -88,7 +117,7 @@ impl Glossary {
                     .filter(|(_, v)| !v.trim().is_empty())
                     .map(|(l, v)| (l.clone(), v.trim().to_string()))
                     .collect(),
-                name: None,
+                ..Term::default()
             })
             .filter(|t: &Term| !t.forms.is_empty())
             .collect();
@@ -133,6 +162,7 @@ impl Glossary {
                 let term = Term {
                     forms,
                     name: Some(name.to_string()),
+                    ..Term::default()
                 };
                 if !out.terms.contains(&term) {
                     out.terms.push(term);

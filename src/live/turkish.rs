@@ -218,6 +218,13 @@ fn year_pairs(t: &str) -> String {
             }
         },
     );
+    // "iki bin yirmi iki bin yirmi bir": 2022 ile 1021 değil, 2020 ile 2021.
+    let t = &*re!(r"\b(20\d2) (10\d\d)\b").replace_all(t, |c: &Captures| {
+        match (c[1].parse::<u32>(), c[2].parse::<u32>()) {
+            (Ok(a), Ok(b)) if b + 1000 == a - 2 + 1 => format!("{} {}", a - 2, b + 1000),
+            _ => c[0].to_string(),
+        }
+    });
     let pair = re!(r"\b((?:19|20)\d\d|\d\d) ((?:19|20)\d\d|\d\d)\b");
     let mut out = String::with_capacity(t.len());
     let mut last = 0;
@@ -532,6 +539,8 @@ mod tests {
             ),
             ("iki bin yirmi üç iki bin yirmi dört", "2023-2024"),
             ("iki bin beş altı eğitim yılı", "2005-2006 eğitim yılı"),
+            ("iki bin yirmi iki bin yirmi bir sezonu", "2020-2021 sezonu"),
+            ("iki bin on iki bin on bir", "2010-2011"),
             ("iki bin beş yedi sezon", "2005 yedi sezon"),
             ("yirmi üç yirmi dört sezonu", "2023-2024 sezonu"),
             ("doksan dokuz iki bin sezonunda", "1999-2000 sezonunda"),

@@ -13,6 +13,7 @@ use super::draft::{DraftConfig, DraftGate};
 use super::ear::SecondEar;
 use super::event::{EventKind, LiveEvent, SecondPass};
 use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
+use super::misheard;
 use super::numex;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
 use super::secondpass::{self, NameList};
@@ -981,10 +982,12 @@ impl LiveSession {
 
     fn close_sentence(&mut self, s: &Sentence) {
         let t_voice = self.tracker.voice_end(s.end);
-        let src = self.with_known_names(self.written(&s.text));
+        let lang = self.language().unwrap_or_default();
+        let restored = (lang == "tr").then(|| decimals::restored(&s.words));
+        let said = restored.flatten().unwrap_or_else(|| s.text.clone());
+        let src = self.with_known_names(self.written(&said));
         let seg = self.next_seg;
         self.next_seg += 1;
-        let lang = self.language().unwrap_or_default();
         let unsure = !self.understanding.judge(&s.words, &lang);
         let doubt = lang == "tr" && !decimals::lost_separators(&s.words).is_empty();
         let second_pass = match &self.engines.second {
@@ -1055,6 +1058,7 @@ impl LiveSession {
             Some(ear) if self.language().as_deref() == Some("tr") => {
                 let spellings = self.glossary.spellings("tr");
                 let names = NameList::new(spellings.iter().map(String::as_str));
+                let line = misheard::repair(&line, &ear.words);
                 ear.known.restore(&line, &names, &ear.words)
             }
             _ => line,
@@ -1199,7 +1203,7 @@ impl LiveSession {
             target: target.to_string(),
             context: MtContext {
                 previous,
-                terms: self.glossary.matches(text, source),
+                terms: super::places::terms(&self.glossary, text, source),
                 draft,
             },
             late: kind == MtKind::Correction,

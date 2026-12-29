@@ -155,7 +155,7 @@ pub fn translate_text(
     }
     let context = MtContext {
         previous: previous.to_vec(),
-        terms: engines.glossary.matches(text, source),
+        terms: crate::live::places::terms(&engines.glossary, text, source),
         draft: false,
     };
     mt.translate_blocking(text, source, target, context)

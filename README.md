@@ -84,6 +84,14 @@ modeller/
               tutun: geçmeyen yüzlerce ad tanımayı bozar)
 ```
 
+Türkçe tanıma modeli kulak, söylenen "nokta"yı sık sık yutar ("iki nokta
+dokuz" → "iki dokuz"). Klasöre asıl dosya yerine düzeltilmişini koyun; araç
+tek bir sayıyı değiştirir ve değişikliği yazan bir not bırakır:
+
+```bash
+python3 araclar/nokta_duyur.py kulak-q8_0.gguf modeller/tanima/tr_kulak-q8_0.gguf
+```
+
 ```bash
 # Sunucu: konuşmacı http://127.0.0.1:8080, dinleyici http://127.0.0.1:8080/dinle?dil=en
 cibs-server --models modeller
@@ -281,8 +289,12 @@ bakın. Model ağırlıkları (Qwen3-ASR, Qwen3) Alibaba/Qwen'in kendi
 lisanslarına tabidir. İşlemci sürümünün modelleri ayrı indirilir:
 OPUS-MT (Helsinki-NLP, CC-BY-4.0), Firefox çeviri modelleri (Mozilla, MPL-2.0),
 Parakeet (NVIDIA, CC-BY-4.0), Cohere Transcribe (Apache-2.0),
+kulak (Apache-2.0; `araclar/nokta_duyur.py` ile değiştirilen dosyanın
+değiştirildiği, dağıtırken yanındaki notla belirtilmelidir),
 Nemotron 3.5 ASR (NVIDIA, OpenMDW-1.1); `ikinci/sozcukler.txt` ve
 `ikinci/bilinen_adlar.txt` wordfreq verisindendir (CC-BY-SA 4.0, değiştirilirse
 aynı lisansla paylaşılır); ikincisi GeoNames kent adlarını da içerir (CC-BY 4.0).
 Ülke ve şehir adlarının çoğu Unicode CLDR verisindendir (Unicode License v3).
+`src/live/yerler.tsv`'deki il, ilçe, coğrafya, kurum ve kısaltmalar Wikidata
+(CC0), Unicode CLDR ve turkey-neighbourhoods (MIT) verisindendir.
 Dağıtırken bu adlar anılmalıdır.

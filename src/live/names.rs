@@ -221,7 +221,7 @@ fn inflected(word: &str, name: &str, lang: &str) -> bool {
 }
 
 /// Türkçe ek zinciri mi (normalize edilmiş)?
-fn is_suffix(rest: &str) -> bool {
+pub(super) fn is_suffix(rest: &str) -> bool {
     re!(
         r"^(?:l[ae]r|[yns]?[iuüae]|[iuü]n|[yn]?l[ae]|[iuü]?[nm][iuü]z|[iuü]m|[dt][ae]n?|ki|n?c[ae]|l[iuü]k?|s[iuü]z|n|[dt][iuü]r|nd[ae]n?|n[iuü]n)*$"
     )
@@ -399,10 +399,45 @@ pub fn kept(term: &Term, translation: &str, target: &str) -> bool {
     let Some(form) = term.get(target) else {
         return true;
     };
+    written(term, form, translation, target)
+        || term
+            .also(target)
+            .any(|form| written(term, form, translation, target))
+}
+
+/// Arapça sözcüğün önüne bitişen "ve", "ile", "için" ve belirlilik takısı.
+fn without_prefix(w: &str) -> impl Iterator<Item = &str> {
+    [
+        "", "ال", "و", "ف", "ب", "ك", "ل", "وال", "بال", "لل", "ول", "وب",
+    ]
+    .into_iter()
+    .filter_map(move |p| w.strip_prefix(p))
+}
+
+/// Karşılaştırma için: "İzmir" = "Izmir", "Çorum" = "Corum".
+fn folded(w: &str) -> String {
+    normalize(w)
+        .chars()
+        .map(|c| match c {
+            'ç' => 'c',
+            'ğ' => 'g',
+            'ö' => 'o',
+            'ş' => 's',
+            'ü' => 'u',
+            'â' => 'a',
+            'î' => 'i',
+            'û' => 'u',
+            c => c,
+        })
+        .collect()
+}
+
+fn written(term: &Term, form: &str, translation: &str, target: &str) -> bool {
     if latin(target) || term.is_translation(target) {
-        let hay: Vec<String> = words(translation).map(|w| normalize(w.1)).collect();
-        return words(form).all(|(_, w)| {
-            let w = normalize(w);
+        let hay: Vec<String> = words(translation).map(|w| folded(w.1)).collect();
+        let has = |w: &str| {
+            let sound = (!latin(target)).then(|| skeleton(w));
+            let w = folded(w);
             // Rusça ve Almanca çekimde son bir iki harf değişebilir.
             let n = w.chars().count();
             let stem: String = if term.is_translation(target) && n > 4 {
@@ -410,9 +445,25 @@ pub fn kept(term: &Term, translation: &str, target: &str) -> bool {
             } else {
                 w
             };
-            hay.iter()
-                .any(|h| h.starts_with(&stem) || h.trim_start_matches("ال").starts_with(&stem))
-        });
+            hay.iter().any(|h| {
+                without_prefix(h).any(|h| h.starts_with(&stem))
+                    || sound
+                        .as_ref()
+                        .is_some_and(|s| s.len() >= 2 && skeleton(h) == *s)
+            })
+        };
+        let parts: Vec<&str> = words(form).map(|w| w.1).collect();
+        // Hazır listedeki uzun kurum adının başka bir doğru çevirisi olabilir
+        // ("Defence Ministry"): sözcüklerinin beşte üçü yeter.
+        let long: Vec<&str> = parts
+            .iter()
+            .copied()
+            .filter(|w| w.chars().count() > 3)
+            .collect();
+        if term.is_listed() && long.len() >= 2 {
+            return long.iter().filter(|w| has(w)).count() * 5 >= long.len() * 3;
+        }
+        return parts.iter().all(|w| has(w));
     }
     let hay: Vec<String> = words(translation).map(|w| skeleton(w.1)).collect();
     words(form).all(|(_, w)| {
@@ -442,12 +493,21 @@ pub struct Coded {
 }
 
 /// Terimleri kod sözcükleriyle değiştirir; hiçbiri bulunamazsa `None`.
-pub fn encode(text: &str, terms: &[&Term], source: &str, target: &str) -> Option<Coded> {
+///
+/// Kod da çeviride bozulduysa `attempt` artırılıp başka kodlarla denenir.
+pub fn encode(
+    text: &str,
+    terms: &[&Term],
+    source: &str,
+    target: &str,
+    attempt: usize,
+) -> Option<Coded> {
     let mut out = Coded {
         text: text.to_string(),
         codes: Vec::new(),
     };
-    let mut free = CODES.iter().filter(|c| !text.contains(**c));
+    let shifted = CODES.iter().cycle().skip(attempt * 2).take(CODES.len());
+    let mut free = shifted.filter(|c| !text.contains(**c));
     for term in terms {
         let (Some(name), Some(form)) = (term.get(source), term.get(target)) else {
             continue;
@@ -695,7 +755,7 @@ mod tests {
         let terms = g.matches("Kıvanç Ateş'in konuşması", "tr");
         let lost = lost(&terms, "Kivanc Fire's speech", "en");
         assert_eq!(lost.len(), 1);
-        let c = encode("Kıvanç Ateş'in konuşması", &lost, "tr", "en").unwrap();
+        let c = encode("Kıvanç Ateş'in konuşması", &lost, "tr", "en", 0).unwrap();
         assert_eq!(c.text, "Zarnik'in konuşması");
         assert_eq!(
             c.restore("Zarnik's speech", "en").unwrap(),
