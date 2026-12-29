@@ -275,7 +275,7 @@ fn phrase(t: &str, words: &[(usize, usize)], first: usize) -> Phrase {
     let (mut total, mut scale) = (0u64, None::<u64>);
     let mut group = None::<u64>;
     let mut suffix = String::new();
-    let mut n = 0;
+    let (mut n, mut scaled) = (0, 0);
     for (k, &(a, b)) in words[first..].iter().enumerate() {
         if k > 0 && &t[words[first + k - 1].1..a] != " " {
             break;
@@ -326,8 +326,13 @@ fn phrase(t: &str, words: &[(usize, usize)], first: usize) -> Phrase {
             Some(TurkishUnit::Scale(s)) => {
                 let s = s as u64;
                 if scale.is_some_and(|last| s >= last) {
+                    // "elli altı milyar sekiz milyar": "sekiz" ikinci sayınındır.
+                    if s > 1_000 {
+                        (group, n) = (None, scaled);
+                    }
                     break;
                 }
+                scaled = k + 1;
                 total += group.unwrap_or(1) * s;
                 scale = Some(s);
                 group = None;
@@ -489,6 +494,13 @@ mod tests {
         assert_eq!(digits("üç virgül yirmialtı milyon"), "3,26 milyon");
         assert_eq!(digits("on iki virgül sıfır beş"), "12,05");
         assert_eq!(digits("Bir buçuk milyar"), "1,5 milyar");
+        assert_eq!(
+            digits("elli altı milyar sekiz milyar lira"),
+            "56 milyar 8 milyar lira"
+        );
+        // Anlamsız söz taşmaya yol açmaz.
+        digits("üç yüz trilyon milyar milyar milyon");
+        digits("56000000008 milyar trilyon");
         assert_eq!(digits("onbin kişi, yirmialtı kişi"), "10 bin kişi, 26 kişi");
         assert_eq!(digits("üç milyon iki yüz bin"), "3,2 milyon");
     }

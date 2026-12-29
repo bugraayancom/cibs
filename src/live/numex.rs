@@ -128,7 +128,7 @@ pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch 
         // Arapça ikil biçim "iki"yi adın ekinde taşır.
         .filter(|&v| !h.holds(v) && !(v == 2.0 && tl == "ar"))
         // "6,5" → "sechseinhalb", "six and a half".
-        .filter(|&v| !(v.fract() == 0.5 && v < 100.0 && says_half(translation, tl)))
+        .filter(|&v| !(v.fract() == 0.5 && v < 100.0 && says_half(v, translation, tl)))
         .collect();
     let invented = h
         .stated
@@ -140,8 +140,13 @@ pub fn compare(source: &str, sl: &str, translation: &str, tl: &str) -> Mismatch 
     Mismatch { missing, invented }
 }
 
-fn says_half(text: &str, lang: &str) -> bool {
+/// "iki buçuk" sözcükle çevrilmiş mi? On ikiden büyük tam kısım rakamla
+/// görünmelidir: "97,5" için "neuneinhalb" (9,5) yanlıştır.
+fn says_half(v: f64, text: &str, lang: &str) -> bool {
     let text = lower(text, lang);
+    if v > 13.0 && !text.contains(&v.trunc().to_string()) {
+        return false;
+    }
     let words: &[&str] = match lang {
         "tr" => &["buçuk", "yarım"],
         "en" => &["half"],

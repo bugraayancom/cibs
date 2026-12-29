@@ -121,7 +121,8 @@ pub fn join(text: &str, lang: &str, write: fn(u64) -> String) -> String {
         let glued = text[..start].chars().next_back().is_some_and(|c| {
             (c.is_alphanumeric() && !is_unspaced(c)) || matches!(c, '.' | ',' | '-' | '–')
         });
-        let Some(first) = group(&text[start..], lang, true).filter(|g| !glued && g.scale > 1)
+        let Some(first) = group(&text[start..], lang, true)
+            .filter(|g| !glued && g.scale > 1 && g.value.checked_mul(g.scale).is_some())
         else {
             continue;
         };
@@ -142,7 +143,7 @@ pub fn join(text: &str, lang: &str, write: fn(u64) -> String) -> String {
                 break;
             };
             // "5 bin 10 bin", "2 bin 2023'te": yeni bir sayı.
-            if g.scale >= below || g.value * g.scale >= below || g.value == 0 {
+            if g.scale >= below || g.value.saturating_mul(g.scale) >= below || g.value == 0 {
                 break;
             }
             total += g.value * g.scale;

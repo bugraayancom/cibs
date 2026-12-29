@@ -177,7 +177,13 @@ pub fn written(t: &str) -> String {
         }
         // "yüzde otuz beş kırk", "üç beş milyon": 35-40, 3-5 milyon.
         let range = || {
-            let low = number(t, &toks, i, false).filter(|n| n.ending.is_empty())?;
+            let mut low = number(t, &toks, i, false).filter(|n| n.ending.is_empty())?;
+            // "yüz iki yüz bin": 102 değil, 100-200.
+            let word = |k: usize| toks.get(k).map(|&(a, b)| lower(&t[a..b], "tr"));
+            if low.value == 102 && word(i + 1).as_deref() == Some("iki") {
+                let again = word(i + 2).is_some_and(|w| w == "yüz");
+                (low.value, low.next) = if again { (100, i + 1) } else { (102, low.next) };
+            }
             let next = toks.get(low.next).filter(|_| one(low.next - 1, low.next))?;
             let high = number(t, &toks, low.next, false)?;
             let scaled = high.ending.is_empty()
@@ -331,7 +337,7 @@ fn roughly(a: u64, b: u64) -> bool {
     b == a + 1
         || (a < 10 && b == a + 2)
         || (round(5) && a < 100 && b <= 2 * a)
-        || (round(100) && b == a + 100)
+        || (round(50) && b <= 2 * a)
 }
 
 /// `i`den başlayan ikinci sayı ve bittiği yer.
@@ -528,6 +534,8 @@ mod tests {
             ("iki üç milyon lira", "2-3 milyon lira"),
             ("on on beş bin kişi", "10-15 bin kişi"),
             ("iki üç gün", "iki üç gün"),
+            ("yüz iki yüz bin ton", "100-200 bin ton"),
+            ("yüz yüz elli milyon", "100-150 milyon"),
             ("bin iki yüz bin", "1200 bin"),
             (
                 "iki trilyon üç yüz beş nokta dört milyar lira",
