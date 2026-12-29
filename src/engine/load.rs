@@ -21,8 +21,8 @@ use crate::live::vad::{EnergyVad, Vad};
 ///
 /// `--models` verilirse şu düzen aranır: `tanima/*.gguf`, `vad/*.gguf`,
 /// `ceviri/<kaynak>-<hedef>/` (Firefox), `ceviri-kesin/<ad>/` (OPUS-MT),
-/// `ikinci/` (biten Türkçe cümleyi yeniden dinleyen model: `tr_*.gguf` ve
-/// `sozcukler.txt`), `sozluk.tsv`, `adlar.txt` (her satırda bir ad). Tek tek verilen
+/// `ikinci/` (biten Türkçe cümle için: `sozcukler.txt`, `bilinen_adlar.txt` ve
+/// cümleyi yeniden dinleyen iki model, `oayk/` ile `kroko/`), `sozluk.tsv`, `adlar.txt` (her satırda bir ad). Tek tek verilen
 /// yollar bunların önüne geçer; model değiştirmek dosya değiştirmektir.
 ///
 /// Tanıma klasöründeki dosya adı dilleri söyler: `tr_kulak.gguf` yalnız
@@ -60,7 +60,7 @@ pub struct EngineArgs {
     #[arg(long)]
     pub glossary: Option<PathBuf>,
 
-    /// Biten Türkçe cümleleri ikinci modelle yeniden dinleme.
+    /// Biten Türkçe cümleleri yeniden dinleme (iki küçük modelle oylama).
     #[arg(long)]
     pub no_second_pass: bool,
 
@@ -179,30 +179,41 @@ impl EngineArgs {
         })
     }
 
-    /// Biten Türkçe cümleleri yeniden dinleyen model, klasörü varsa.
+    /// Türkçe sözcük listeleri ve biten cümleyi yeniden dinleyen iki model.
+    /// Modellerden biri ya da kitaplığı yoksa yalnız listeler kullanılır.
     #[cfg(feature = "cpu")]
     fn second_ear(&self) -> Option<SecondEar> {
-        let dir = self.in_models("ikinci").filter(|_| !self.no_second_pass)?;
-        let model = ggufs(&dir)
-            .into_iter()
-            .find(|f| file_languages(f).iter().any(|l| l == "tr"));
-        let words = std::fs::read_to_string(dir.join("sozcukler.txt"));
-        let (Some(model), Ok(words)) = (model, words) else {
-            tracing::warn!(dir = %dir.display(), "ikinci dinleyiş kapalı: tr_*.gguf ya da sozcukler.txt eksik");
+        use super::sherpa::{complete, library_dir, TwoZipformers};
+        let dir = self.in_models("ikinci")?;
+        let Ok(words) = std::fs::read_to_string(dir.join("sozcukler.txt")) else {
+            tracing::warn!(dir = %dir.display(), "ikinci dinleyiş kapalı: sozcukler.txt eksik");
             return None;
         };
-        // Yarısı: canlı tanıma ve çeviriye yer kalsın.
-        let threads = (self.total_threads() / 2).clamp(1, 4);
+        let words = WordList::parse(&words);
         let known = std::fs::read_to_string(dir.join("bilinen_adlar.txt")).unwrap_or_default();
-        let ear = SecondEar::spawn(
-            WordList::parse(&words),
-            move || {
-                Ok(Box::new(super::ggml_asr::GgmlRecognizer::load(
-                    &model, threads, None,
-                )?))
-            },
-            crate::live::ear::free_memory,
-        );
+        let library = library_dir(&dir);
+        let ear = match (complete(&dir), library) {
+            _ if self.no_second_pass => SecondEar::lists_only(words),
+            (Ok(()), Some(library)) => {
+                // Yarısı: canlı tanıma ve çeviriye yer kalsın.
+                let threads = (self.total_threads() / 2).clamp(1, 4) as i32;
+                SecondEar::spawn(
+                    words,
+                    move || Ok(Box::new(TwoZipformers::load(&library, &dir, threads)?)),
+                    crate::live::ear::free_memory,
+                )
+            }
+            (files, library) => {
+                let why = match files {
+                    Err(e) => e.to_string(),
+                    Ok(()) => "sherpa-onnx kitaplığı bulunamadı".to_string(),
+                };
+                if library.is_some() || dir.join("oayk").exists() || dir.join("kroko").exists() {
+                    tracing::warn!(%why, "ikinci dinleyiş kapalı");
+                }
+                SecondEar::lists_only(words)
+            }
+        };
         Some(ear.with_known(KnownNames::parse(&known)))
     }
 

@@ -82,7 +82,7 @@ pub fn understood(words: &[Word], lang: &str) -> bool {
 
 /// Yanlış duyulmuş olabilecek sözcükler; satır kuşkulu değilse boş. Eşikler
 /// Türkçe tanıyıcının güvenleriyle ölçüldü, öbür dillerde karar verilmez.
-pub fn doubtful(words: &[Word], lang: &str, reheard: &[Word]) -> Vec<String> {
+pub fn doubtful(words: &[Word], lang: &str, reheard: &[&[Word]]) -> Vec<String> {
     if lang != "tr" {
         return Vec::new();
     }
@@ -92,7 +92,7 @@ pub fn doubtful(words: &[Word], lang: &str, reheard: &[Word]) -> Vec<String> {
             .filter(|c| c.is_alphanumeric())
             .collect()
     };
-    let confirmed: HashSet<String> = reheard.iter().map(bare).collect();
+    let confirmed: HashSet<String> = reheard.iter().copied().flatten().map(bare).collect();
     let weak: Vec<(&Word, f64)> = words
         .iter()
         .filter_map(|w| Some((w, CLEAR_WORD - w.confidence?)))
@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(doubtful(&line(0.8), "tr", &[]), ["bakımı", "bitecek"]);
         // İkinci dinleyiş aynı sözcüğü duyduysa kuşku kalkar.
         let again = words("köprünün Bakımı, salı günü gitti", Some(0.9));
-        assert!(doubtful(&line(0.8), "tr", &again).is_empty());
+        assert!(doubtful(&line(0.8), "tr", &[&again]).is_empty());
         // Ölçülmemiş dilde ve güven vermeyen modelde karar verilmez.
         assert!(doubtful(&line(0.5), "de", &[]).is_empty());
         assert!(doubtful(&words("Köprünün bakımı bitti.", None), "tr", &[]).is_empty());

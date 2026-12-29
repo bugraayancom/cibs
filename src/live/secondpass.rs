@@ -1,22 +1,11 @@
-//! Türkçe cümlenin ikinci dinleyişi: bütün cümleyi bir kez daha dinleyen
-//! ikinci modelin sözcükleri, canlı modelinkilerle kurala göre birleştirilir;
-//! toplantının ad listesi sese göre eşlenir. Canlı metin temeldir: ikinci
-//! modelden yalnız bilinmeyen ya da ada benzeyen, sesi yakın sözcüklerle
-//! canlı modelin emin olmadığı yerler alınır. Sayılar hep canlı modelindir.
-//!
-//! Eşikler ve kurallar, ölçümlerde kullanılan Python örneğiyle aynıdır;
-//! `tests/secondpass_test.rs` ikisini karşılaştırır.
+//! Biten Türkçe cümlede toplantının ad listesi: sesi listedeki bir ada yakın
+//! sözcükler o ada çevrilir, adı cümleyi yeniden dinleyen modellerin birinden
+//! duymak da yeter. Türkçe sözcük listesi ve sözcük benzerliği de buradadır.
 
 use std::collections::HashSet;
 
 use super::text::Word;
 
-/// Olasılığı bilinmeyen sözcüğün varsayılan güveni.
-const UNKNOWN: f64 = 0.7;
-/// İki yanı da bilinen sözcükse ikinci model bu kadar daha emin olmalı.
-const CLEARLY_SURER: f64 = 0.1;
-/// Farklı sayıda sözcük varsa birleştirilecek en uzun parça.
-const LONGEST_REWRITE: usize = 3;
 /// Listedeki ada bu kadar benzeyen bilinmeyen sözcük o addır.
 const NAME_ALIKE: f64 = 0.9;
 /// İkinci modelin duyduğu liste adı, canlı sözcüğe en az bu kadar benzemeli.
@@ -68,7 +57,7 @@ pub(super) fn bare(w: &str) -> String {
 }
 
 /// Hizalamada eşit sayılan yazım.
-fn key(w: &str) -> String {
+pub(super) fn key(w: &str) -> String {
     low(&bare(w))
         .chars()
         .filter(|c| !is_apostrophe(*c))
@@ -371,19 +360,15 @@ impl WordList {
             self.0.contains(&low(stem))
         }
     }
-
-    /// Bütün sözcükler biliniyor: ikinci dinleyiş pek bir şey değiştirmez.
-    pub fn knows_all(&self, words: &[Word]) -> bool {
-        words.iter().all(|w| self.knows(&w.text))
-    }
 }
 
-type Heard = (String, Option<f64>);
-
 /// Aynı kalan ve değişen parçalar: (aynı mı, a aralığı, b aralığı).
-fn blocks(a: &[Heard], b: &[Heard]) -> Vec<(bool, std::ops::Range<usize>, std::ops::Range<usize>)> {
-    let a: Vec<String> = a.iter().map(|w| key(&w.0)).collect();
-    let b: Vec<String> = b.iter().map(|w| key(&w.0)).collect();
+fn blocks(
+    a: &[String],
+    b: &[String],
+) -> Vec<(bool, std::ops::Range<usize>, std::ops::Range<usize>)> {
+    let a: Vec<String> = a.iter().map(|w| key(w)).collect();
+    let b: Vec<String> = b.iter().map(|w| key(w)).collect();
     let (n, m) = (a.len(), b.len());
     let mut t = vec![vec![0usize; m + 1]; n + 1];
     for i in 0..=n {
@@ -426,79 +411,44 @@ fn blocks(a: &[Heard], b: &[Heard]) -> Vec<(bool, std::ops::Range<usize>, std::o
     out
 }
 
-/// İkinci modelin okuyuşu (`s`) canlınınkinin (`k`) yerine geçsin mi?
-fn prefer_second(k: &[Heard], s: &[Heard], first: bool, words: &WordList) -> bool {
-    if k.len() != s.len() && k.len().max(s.len()) > LONGEST_REWRITE {
-        return false;
-    }
-    if k.iter().chain(s).any(|w| is_number(&w.0)) {
-        return false;
-    }
-    let joined = |w: &[Heard]| w.iter().map(|w| bare(&w.0)).collect::<String>();
-    let (kk, ss) = (joined(k), joined(s));
-    let apart = distance(&sound(&kk, true), &sound(&ss, true));
-    if apart > len(&kk).max(len(&ss)).max(1) as f64 {
-        return false;
-    }
-    let sure = |w: &[Heard]| {
-        w.iter()
-            .filter_map(|w| w.1)
-            .min_by(f64::total_cmp)
-            .unwrap_or(UNKNOWN)
+/// Toplantının adlarını yerine koyar: `live` içinde sesi bir ada yakın
+/// bilinmeyen sözcük o addır; dinleyenlerden biri aynı yerde listedeki bir adı
+/// duyduysa o da alınır. Başka hiçbir sözcük değişmez.
+pub fn correct(live: &[Word], others: &[&[Word]], names: &NameList, words: &WordList) -> String {
+    let spelled = |w: &[Word]| -> Vec<String> {
+        let spelled = w.iter().map(|w| match names.is_empty() {
+            true => w.text.clone(),
+            false => names.fix(&w.text, words),
+        });
+        spelled.collect()
     };
-    let gain = sure(s) - sure(k);
-    let known = |w: &[Heard]| w.iter().all(|w| words.knows(&w.0));
-    let named = |w: &[Heard]| w.iter().any(|w| !first && starts_upper(&bare(&w.0)));
-    let name_like = named(s) || named(k) || s.iter().any(|w| w.0.contains(is_apostrophe));
-    match (known(k), known(s)) {
-        (true, true) if !name_like => gain > CLEARLY_SURER,
-        (false, true) => gain > 0.0,
-        (false, false) if name_like => gain > 0.0,
-        _ => false,
+    let mut line = spelled(live);
+    if names.is_empty() {
+        return line.join(" ");
     }
+    for other in others {
+        line = with_heard_names(&line, &spelled(other), names);
+    }
+    line.join(" ")
 }
 
-/// Canlı modelin sözcüklerini ikinci dinleyişle ve ad listesiyle düzeltir.
-/// `live`, ad listesi verilmiş canlı modelin; `second`, listesiz ikinci
-/// modelin aynı cümleye verdiği sözcüklerdir.
-pub fn correct(live: &[Word], second: &[Word], names: &NameList, words: &WordList) -> String {
-    let heard = |w: &[Word]| -> Vec<Heard> {
-        w.iter()
-            .map(|w| {
-                let text = if names.is_empty() {
-                    w.text.clone()
-                } else {
-                    names.fix(&w.text, words)
-                };
-                (text, w.confidence)
-            })
-            .collect()
-    };
-    let (live, second) = (heard(live), heard(second));
-    let mut out: Vec<&str> = Vec::new();
-    for (same, a, b) in blocks(&live, &second) {
-        let (k, s) = (&live[a.clone()], &second[b]);
+fn with_heard_names(live: &[String], other: &[String], names: &NameList) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for (same, a, b) in blocks(live, other) {
+        let (k, s) = (&live[a], &other[b]);
         if same || s.is_empty() || k.is_empty() {
-            out.extend(k.iter().map(|w| w.0.as_str()));
+            out.extend_from_slice(k);
             continue;
         }
         // Eşit sayıda sözcük tek tek, değilse parça bütünüyle karşılaştırılır.
         let size = if k.len() == s.len() { 1 } else { k.len() };
         let step = if k.len() == s.len() { 1 } else { s.len() };
-        for (i, (x, y)) in k.chunks(size).zip(s.chunks(step)).enumerate() {
-            let first = a.start == 0 && i == 0;
-            let listed = |w: &[Heard]| !names.is_empty() && w.iter().any(|w| names.lists(&w.0));
-            let take = match (listed(x), listed(y)) {
-                (true, false) => false,
-                (false, true) => {
-                    let joined =
-                        |w: &[Heard]| sounds(&w.iter().map(|w| bare(&w.0)).collect::<String>());
-                    alike(&joined(x), &joined(y)) >= HEARD_ALIKE
-                }
-                _ => prefer_second(x, y, first, words),
-            };
-            out.extend((if take { y } else { x }).iter().map(|w| w.0.as_str()));
+        for (x, y) in k.chunks(size).zip(s.chunks(step)) {
+            let listed = |w: &[String]| w.iter().any(|w| names.lists(w));
+            let joined = |w: &[String]| sounds(&w.iter().map(|w| bare(w)).collect::<String>());
+            let take = !listed(x) && listed(y) && alike(&joined(x), &joined(y)) >= HEARD_ALIKE;
+            out.extend_from_slice(if take { y } else { x });
         }
     }
-    out.join(" ")
+    out
 }

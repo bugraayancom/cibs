@@ -75,9 +75,10 @@ modeller/
             model.bin, lex.bin, vocab.spm (ya da srcvocab.spm + trgvocab.spm)
   ceviri-kesin/  isteğe bağlı OPUS-MT modelleri (CTranslate2): tr-en/, en-tr/.
             Kesin cümlelerin Türkçe-İngilizce ayağını çevirir; yoksa Firefox çevirir
-  ikinci/   isteğe bağlı ikinci dinleyiş: tr_*.gguf, sozcukler.txt (her satırda
-            bir Türkçe sözcük), bilinen_adlar.txt (listesiz düzeltilecek
-            yabancı adlar, isteğe bağlı) ve KAYNAK.txt
+  ikinci/   isteğe bağlı: sozcukler.txt (her satırda bir Türkçe sözcük),
+            bilinen_adlar.txt (listesiz düzeltilecek yabancı adlar) ve ikinci
+            dinleyişin iki modeli: oayk/, kroko/ (encoder[.int8].onnx,
+            decoder.onnx, joiner[.int8].onnx, tokens.txt)
   vad/      Silero sessizlik modeli (GGUF)
   sozluk.tsv  isteğe bağlı terim ve ad sözlüğü (ilk satır: tr<sekme>en<sekme>ar)
   adlar.txt   isteğe bağlı, her toplantıda geçen adlar (her satırda bir ad; kısa
@@ -106,10 +107,19 @@ yapıştırılır (uçbirimde `--names adlar.txt`): her satırda bir ad, istenir
 karşılığıyla (`Hazine = Treasury`). Bu adlar konuşma tanımaya ipucu olur ve
 çeviride korunur. Sayısı kaynakla tutmayan çeviri kırmızı bir notla işaretlenir.
 
-`ikinci/` klasörü varsa biten Türkçe cümle, bilinmeyen bir sözcük içeriyorsa
-ikinci bir modelle yeniden dinlenir. Satır beklemez: önce ilk hâli çıkar, metin
-değişirse bir kez "düzeltildi" notuyla değişir. Boş bellek 4 GB'ın altındaysa ya
-da bilgisayar canlı işe ancak yetişiyorsa bu adım kendiliğinden atlanır;
+İkinci dinleyiş kuruluysa biten her Türkçe cümleyi iki küçük model daha dinler
+ve sözcükler oylanır: canlı modelin metni, yalnız ikisinin de aynı yerde aynı
+sözcükleri duyduğu yerde değişir. Sayılar değişmez; ikisi de başka bir sayı
+duyduysa satır "Sayıyı kaynak metinden denetleyin" diye işaretlenir. Satır
+beklemez: önce ilk hâli çıkar, metin değişirse bir kez "düzeltildi" notuyla
+değişir. Boş bellek 2 GB'ın altındaysa ya da bilgisayar canlı işe ancak
+yetişiyorsa bu adım kendiliğinden atlanır; iki modelden biri ya da kitaplığı
+yoksa kapalıdır, gerisi aynen çalışır. Kitaplık kurulumda bir kez indirilir:
+
+```bash
+python3 araclar/oylama_kitapligi.py linux modeller/ikinci/kutuphane   # ya da: windows, mac
+```
+
 `--no-second-pass` tümüyle kapatır. Duyulduğu gibi yazılmış yabancı bir ad
 ("Kaşivazaki") `bilinen_adlar.txt` içindeki tek bir ada açıkça benziyorsa onun
 yazılışını alır; toplantının ad listesi önce gelir.
@@ -209,7 +219,7 @@ OpenAI Whisper API'si ile uyumludur; mevcut istemciler doğrudan çalışır.
   anlaşılamadı, çeviri gelmez. `doubtful`: Türkçe satırda yanlış duyulmuş
   olabilecek sözcükler (doluysa satır kuşkuludur, çevirisi yine gelir).
   `second_pass`: Türkçe cümlenin ikinci dinleyişi
-  (`waiting`, `not_needed`, `busy`, `no_memory`, `failed`). `corrected`: kesin
+  (`waiting`, `off`, `busy`, `no_memory`, `failed`). `corrected`: kesin
   satırın ikinci dinleyişle değişmiş hâli; bir `seg` için en çok bir kez gelir
 - `WS /v1/listen?lang=en` — dinleyici; yalnız istediği dilin çevirisini alır
 - `POST /v1/translate` — JSON `{"text": "...", "source": "tr", "target": "en"}` →
@@ -293,7 +303,10 @@ OPUS-MT (Helsinki-NLP, CC-BY-4.0), Firefox çeviri modelleri (Mozilla, MPL-2.0),
 Parakeet (NVIDIA, CC-BY-4.0), Cohere Transcribe (Apache-2.0),
 kulak (Apache-2.0; `araclar/nokta_duyur.py` ile değiştirilen dosyanın
 değiştirildiği, dağıtırken yanındaki notla belirtilmelidir),
-Nemotron 3.5 ASR (NVIDIA, OpenMDW-1.1); `ikinci/sozcukler.txt` ve
+İkinci dinleyiş: oayk/zipformer-asr-turkish-v2 (Apache-2.0), Kroko-ASR'nin
+Türkçe topluluk modeli (Banafo, kartına göre CC-BY-SA 4.0; `ikinci/kroko/`
+klasörü silinebilir), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT);
+`ikinci/sozcukler.txt` ve
 `ikinci/bilinen_adlar.txt` wordfreq verisindendir (CC-BY-SA 4.0, değiştirilirse
 aynı lisansla paylaşılır); ikincisi GeoNames kent adlarını da içerir (CC-BY 4.0).
 Ülke ve şehir adlarının çoğu Unicode CLDR verisindendir (Unicode License v3).

@@ -24,6 +24,8 @@ pub mod mlx;
 #[cfg(feature = "opus")]
 pub mod opus;
 pub mod scripted;
+#[cfg(feature = "cpu")]
+pub mod sherpa;
 
 /// Sözlükte olmayan harfleri çeviri modelleri bayt bayt yazar
 /// ("<0xE2><0x82><0xAC>" = "€"); baytları yeniden harfe çevirir. Yarım kalmış

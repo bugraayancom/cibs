@@ -253,6 +253,7 @@ dependencies = [
  "fxtranslate",
  "half",
  "hound",
+ "libloading",
  "memmap2",
  "mlx-rs",
  "realfft",

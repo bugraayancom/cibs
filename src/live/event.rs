@@ -21,8 +21,8 @@ pub enum EventKind {
 pub enum SecondPass {
     /// Sırada; metin değişirse `corrected` olayı gelir.
     Waiting,
-    /// Canlı model yalnız bilinen sözcükler yazdı.
-    NotNeeded,
+    /// Dinleyen modeller kurulu değil.
+    Off,
     /// Bilgisayar canlı işe ancak yetişiyor.
     Busy,
     /// Boş bellek az.

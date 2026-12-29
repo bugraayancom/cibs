@@ -10,16 +10,17 @@ use std::time::{Duration, Instant};
 use super::clock::Clock;
 use super::decimals;
 use super::draft::{DraftConfig, DraftGate};
-use super::ear::SecondEar;
+use super::ear::{Heard, SecondEar};
 use super::event::{EventKind, LiveEvent, SecondPass};
 use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
 use super::misheard;
 use super::numex;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
 use super::secondpass::{self, NameList};
-use super::text::Word;
+use super::text::{join_words, Word};
 use super::understood::{doubtful, understood, Understanding};
 use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
+use super::vote;
 use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, Hypothesis, MtContext};
 use crate::error::{Error, Result};
@@ -154,7 +155,7 @@ pub enum Msg {
     #[doc(hidden)]
     Reheard {
         seg: usize,
-        result: std::result::Result<Vec<Word>, SecondPass>,
+        result: std::result::Result<Heard, SecondPass>,
     },
     #[doc(hidden)]
     Retranslated {
@@ -999,9 +1000,7 @@ impl LiveSession {
             false => doubtful(&s.words, &lang, &[]),
         };
         let second_pass = match &self.engines.second {
-            Some(ear) if lang == "tr" && !unsure => {
-                Some(self.judge_second(ear, s, doubt || !doubtful.is_empty()))
-            }
+            Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s)),
             _ => None,
         };
         let mut e = self.final_event(seg, &src, &lang, t_voice, &BTreeMap::new(), doubt);
@@ -1084,8 +1083,8 @@ impl LiveSession {
         self.slice(samples(s.start - MARGIN), samples(s.end + MARGIN))
     }
 
-    fn judge_second(&self, ear: &SecondEar, s: &Sentence, doubt: bool) -> SecondPass {
-        match ear.judge(&s.words, s.end - s.start, doubt) {
+    fn judge_second(&self, ear: &SecondEar, s: &Sentence) -> SecondPass {
+        match ear.judge(s.end - s.start) {
             SecondPass::Waiting if self.behind() => SecondPass::Busy,
             verdict => verdict,
         }
@@ -1131,12 +1130,12 @@ impl LiveSession {
         self.events.push_back(e);
     }
 
-    fn on_reheard(&mut self, seg: usize, result: std::result::Result<Vec<Word>, SecondPass>) {
+    fn on_reheard(&mut self, seg: usize, result: std::result::Result<Heard, SecondPass>) {
         let Some(mut r) = self.rehearing.take_if(|r| r.seg == seg) else {
             return;
         };
-        let second = match result {
-            Ok(words) => words,
+        let heard = match result {
+            Ok(heard) => heard,
             Err(why) => return self.report_skipped(&r, why),
         };
         let Some(ear) = &self.engines.second else {
@@ -1144,21 +1143,31 @@ impl LiveSession {
         };
         let spellings = self.glossary.spellings(&r.lang);
         let names = NameList::new(spellings.iter().map(String::as_str));
-        let (live, doubt) = decimals::recovered(&r.live, &second);
-        let fixed = secondpass::correct(&live, &second, &names, &ear.words);
+        let mut voted = vote::vote(&r.live, &heard.first, &heard.second);
+        vote::respell(&mut voted, &heard.second);
+        let (line, mut doubt) = decimals::settled(&voted, &heard.first, &heard.second);
+        let others = [heard.first.as_slice(), heard.second.as_slice()];
+        let fixed = secondpass::correct(&line, &others, &names, &ear.words);
+        r.fixed = self.with_known_names(self.written(&fixed));
+        // İkisi de aynı, ama ekrandakinden başka bir sayı duydu.
+        let said = |w: &[Word]| {
+            let text = join_words(w.iter().map(|w| w.text.as_str()));
+            numex::values(&self.written(&text), &r.lang)
+        };
+        let pair = said(&heard.first);
+        doubt |= pair == said(&heard.second) && pair != numex::values(&r.fixed, &r.lang);
         // Düzeltilen sözcük artık kuşkulu değildir.
         let still: HashSet<&str> = fixed.split_whitespace().collect();
-        let live: Vec<Word> = live
+        let live: Vec<Word> = line
             .into_iter()
             .filter(|w| still.contains(w.text.as_str()))
             .collect();
-        let misheard = doubtful(&live, &r.lang, &second);
-        r.fixed = self.with_known_names(self.written(&fixed));
-        let settled = (r.doubt && !doubt) || (!r.doubtful.is_empty() && misheard.is_empty());
+        let misheard = doubtful(&live, &r.lang, &others);
+        let marks_changed = r.doubt != doubt || r.doubtful != misheard;
         (r.doubt, r.doubtful) = (doubt, misheard);
         if r.fixed == r.src {
-            if settled {
-                // İkinci dinleyiş sayıyı ya da sözcükleri doğruladı: işaret kalkar.
+            if marks_changed {
+                // Metin aynı; işaret kalktı ya da kondu.
                 let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, r.doubt);
                 e.doubtful = r.doubtful;
                 self.events.push_back(e);

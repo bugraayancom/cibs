@@ -6,7 +6,7 @@ use std::time::Duration;
 use qwen3_asr::engine::scripted::{EchoTranslator, ScriptedRecognizer};
 use qwen3_asr::engine::{AsrContext, Hypothesis, Recognizer};
 use qwen3_asr::live::clock::Clock;
-use qwen3_asr::live::ear::SecondEar;
+use qwen3_asr::live::ear::{Heard, Listeners, SecondEar};
 use qwen3_asr::live::event::{EventKind, LiveEvent, SecondPass};
 use qwen3_asr::live::lanes::{AsrLane, AsrRouter, MtLane};
 use qwen3_asr::live::policy::HypothesisKind;
@@ -208,30 +208,22 @@ fn transcription_only_without_targets() {
     );
 }
 
-/// Her cümlede aynı sözcükleri duyan ikinci model.
-struct Hears(&'static str);
+/// Her cümlede aynı sözcükleri duyan iki dinleyen.
+struct Hears(&'static str, &'static str);
 
-impl Recognizer for Hears {
-    fn name(&self) -> String {
-        "ikinci".into()
-    }
-    fn transcribe(
-        &mut self,
-        _: &[f32],
-        _: Option<&str>,
-        _: &AsrContext,
-    ) -> qwen3_asr::Result<Hypothesis> {
-        let word = |w| Word::new(w, 0.0, 0.0).with_confidence(Some(0.9));
-        Ok(Hypothesis {
-            words: self.0.split(' ').map(word).collect(),
-            ..Hypothesis::default()
+impl Listeners for Hears {
+    fn hear(&mut self, _: &[f32]) -> qwen3_asr::Result<Heard> {
+        let words = |t: &str| t.split(' ').map(|w| Word::new(w, 0.0, 0.0)).collect();
+        Ok(Heard {
+            first: words(self.0),
+            second: words(self.1),
         })
     }
 }
 
 fn unsure_script(p: f64) -> Vec<Word> {
     let set = |w: Word| {
-        let p = if w.text.starts_with("Ankara") {
+        let p = if w.text.starts_with("gitmedi") {
             p
         } else {
             0.95
@@ -242,10 +234,14 @@ fn unsure_script(p: f64) -> Vec<Word> {
 }
 
 fn ear(hears: &'static str, free: u64) -> Option<SecondEar> {
+    ears(hears, hears, free)
+}
+
+fn ears(first: &'static str, second: &'static str, free: u64) -> Option<SecondEar> {
     let known = "sayın\nbakan\nbugün\ngitmedi\nyarın\ngidecek\nteşekkür\nederim";
     Some(SecondEar::spawn(
         WordList::parse(known),
-        move || Ok(Box::new(Hears(hears))),
+        move || Ok(Box::new(Hears(first, second))),
         move || Some(free << 30),
     ))
 }
@@ -257,7 +253,7 @@ fn of_first(events: &[LiveEvent]) -> Vec<&LiveEvent> {
 
 #[test]
 fn second_pass_replaces_a_shown_line_once() {
-    let second = ear("Sayın Bakan bugün Angara'ya gitmedi.", 8);
+    let second = ear("Sayın Bakan bugün Ankara'ya gelmedi.", 8);
     let go = |second, targets: &[&str]| {
         run_with(
             HypothesisKind::Window,
@@ -273,20 +269,23 @@ fn second_pass_replaces_a_shown_line_once() {
     let (last, shown) = first.split_last().unwrap();
     assert!(shown
         .iter()
-        .all(|e| !e.corrected && e.src.contains("Ankara'ya")));
+        .all(|e| !e.corrected && e.src.contains("gitmedi")));
     assert!(shown.iter().any(|e| e.tr.len() == 2));
     assert!(last.corrected);
-    assert_eq!(last.src, "Sayın Bakan bugün Angara'ya gitmedi.");
-    assert_eq!(last.tr["en"], "[en] Sayın Bakan bugün Angara'ya gitmedi.");
+    assert_eq!(last.src, "Sayın Bakan bugün Ankara'ya gelmedi.");
+    assert_eq!(last.tr["en"], "[en] Sayın Bakan bugün Ankara'ya gelmedi.");
     assert_eq!(last.tr.len(), 2);
-    assert_eq!(events.iter().filter(|e| e.corrected).count(), 1);
-    // Bilinen sözcüklerden oluşan cümle yeniden dinlenmez.
-    assert!(events
-        .iter()
-        .any(|e| e.seg == 1 && e.second_pass == Some(SecondPass::NotNeeded)));
+    assert_eq!(first.iter().filter(|e| e.corrected).count(), 1);
     // Aynı şeyi duyarsa satır değişmez.
     let events = go(ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8), &["en"]);
-    assert!(events.iter().all(|e| !e.corrected));
+    assert!(events.iter().all(|e| !e.corrected || e.seg > 0));
+    // Yalnız biri başka duyduysa da değişmez.
+    let one = ears(
+        "Sayın Bakan bugün Ankara'ya gelmedi.",
+        "Sayın Bakan bugün Ankara'ya gitmedi.",
+        8,
+    );
+    assert!(go(one, &["en"]).iter().all(|e| !e.corrected || e.seg > 0));
 }
 
 /// Güveni düşük ama gerçek bir sözcük: çeviri gösterilir, satır işaretlenir.
@@ -304,15 +303,15 @@ fn a_possibly_misheard_line_is_marked_until_it_is_confirmed() {
         (*of_first(&events).last().unwrap()).clone()
     };
     let alone = go(0.7, None);
-    assert_eq!(alone.doubtful, ["Ankara'ya"]);
+    assert_eq!(alone.doubtful, ["gitmedi"]);
     assert!(!alone.unsure && alone.tr.contains_key("en"));
     assert!(go(0.9, None).doubtful.is_empty());
     let same = go(0.7, ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8));
     assert!(!same.corrected && same.doubtful.is_empty(), "{same:?}");
-    let fixed = go(0.7, ear("Sayın Bakan bugün Angara'ya gitmedi.", 8));
+    let fixed = go(0.7, ear("Sayın Bakan bugün Ankara'ya gelmedi.", 8));
     assert!(fixed.corrected && fixed.doubtful.is_empty(), "{fixed:?}");
-    let other = go(0.7, ear("Sayın Bakan bugün gitmedi.", 8));
-    assert_eq!(other.doubtful, ["Ankara'ya"], "{other:?}");
+    let other = go(0.7, ear("Sayın Bakan bugün Ankara'ya.", 8));
+    assert_eq!(other.doubtful, ["gitmedi"], "{other:?}");
 }
 
 #[test]
@@ -348,17 +347,28 @@ fn a_dropped_decimal_separator_is_reheard_or_marked() {
     // Ayracı duyan ikinci kulak düzeltir, işaret kalkar.
     let fixed = last(&go(said, ear(heard, 8)));
     assert!(fixed.corrected && fixed.check.is_empty(), "{fixed:?}");
-    assert_eq!(fixed.src, "oran bugün artık 2,9 oldu.");
+    // Canlı model büyük harf yazmadıysa yazım da dinleyenden gelir.
+    assert_eq!(fixed.src, "Oran bugün artık 2,9 oldu.");
     // O da duymadıysa işaret kalır.
-    let same = last(&go(said, ear("Oran bugün artık iki dokuz oldu.", 8)));
+    let same = last(&go(said, ear("oran bugün artık iki dokuz oldu.", 8)));
     assert!(!same.corrected && same.check == ["en"], "{same:?}");
+    // Dinleyenlerin ikisi de başka bir sayı duyduysa satır işaretlenir, sayı
+    // değişmez.
+    let other = last(&go(
+        "oran bugün artık yüzde kırk oldu.",
+        ear("oran bugün artık yüzde otuz oldu", 8),
+    ));
+    assert!(
+        other.src.contains("yüzde 40") && other.check == ["en"],
+        "{other:?}"
+    );
     // "yüzde iki dokuz" iki sayı olamaz: ondalık yazılır, duyulana dek işaretli.
     let said = "oran bugün yüzde iki dokuz oldu.";
     let alone = last(&go(said, None));
     assert_eq!(alone.src, "oran bugün yüzde 2,9 oldu.");
     assert_eq!(alone.check, ["en"]);
     let settled = last(&go(said, ear("Oran bugün yüzde iki nokta dokuz oldu.", 8)));
-    assert_eq!(settled.src, alone.src);
+    assert_eq!(settled.src, "Oran bugün yüzde 2,9 oldu.");
     assert!(settled.check.is_empty(), "{settled:?}");
 }
 
@@ -370,12 +380,12 @@ fn second_pass_gives_way_on_a_weak_computer_and_says_so() {
             SPEECH.to_vec(),
             &["en"],
             unsure_script(0.6),
-            ear("Sayın Bakan bugün Angara'ya gitmedi.", free),
+            ear("Sayın Bakan bugün Ankara'ya gelmedi.", free),
             cfg,
         )
     };
     for (free, share, why) in [
-        (3, 0.5, SecondPass::NoMemory),
+        (1, 0.5, SecondPass::NoMemory),
         // Hiçbir yük "az" sayılmazsa canlı iş hep geride demektir.
         (8, -1.0, SecondPass::Busy),
     ] {

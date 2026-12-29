@@ -77,6 +77,13 @@ pub(super) fn same(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-6 + 1e-12 * a.abs()
 }
 
+/// Metinde söylenen sayılar, küçükten büyüğe.
+pub(super) fn values(text: &str, lang: &str) -> Vec<f64> {
+    let mut out: Vec<f64> = numbers(text, lang).stated.iter().map(|v| v.value).collect();
+    out.sort_by(f64::total_cmp);
+    out
+}
+
 /// Karşılaştırmanın sonucu: çeviride olmayan ve kaynakta bulunmayan değerler.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mismatch {

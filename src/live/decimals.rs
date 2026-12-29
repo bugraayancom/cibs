@@ -461,12 +461,26 @@ fn places(words: &[Word]) -> Vec<Place> {
     out
 }
 
+/// İki dinleyenin duyduklarıyla kesinleşen metin. Ayraç ancak ikisi de duyduysa
+/// girer; ayraçsız okunamayan yere yine konur, ama kuşkulu kalır.
+///
+/// İkinci değer: kuşkulu kalan yer var mı?
+pub fn settled(live: &[Word], first: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
+    let ((a, doubt_a), (b, doubt_b)) = (recovered(live, first), recovered(live, second));
+    let text = |w: &[Word]| w.iter().map(|w| w.text.clone()).collect::<Vec<_>>();
+    if text(&a) == text(&b) {
+        (a, doubt_a || doubt_b)
+    } else {
+        (recovered(live, &[]).0, true)
+    }
+}
+
 /// İkinci dinleyişin duyduğu ayraçlar canlı metne eklenir; ayracın iki
 /// yanındaki sözcükler iki dinleyişte de aynı olmalıdır.
 ///
 /// İkinci değer: kuşkulu kalan yer var mı? İki model de "otuz üç" duyduysa
 /// kuşku kalmaz; "iki dokuz" duydularsa kalır.
-pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
+fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
     let plain = |w: &Word| -> String {
         lower(&w.text, "tr")
             .chars()
@@ -525,7 +539,7 @@ pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{doubtful, lost_separators, recovered, restored};
+    use super::{doubtful, lost_separators, recovered, restored, settled};
     use crate::live::text::Word;
     use crate::live::turkish::digits;
 
@@ -564,6 +578,26 @@ mod tests {
         ] {
             assert_eq!(lost_separators(&timed(said)), places, "{said}");
         }
+    }
+
+    #[test]
+    fn a_separator_enters_only_if_both_listeners_heard_it() {
+        let text = |w: Vec<Word>| w.into_iter().map(|w| w.text).collect::<Vec<_>>().join(" ");
+        let live = timed("oran on iki 0.6 sekiz oldu");
+        let (with, without) = (
+            timed("oran on iki nokta sekiz oldu"),
+            timed("oran on iki sekiz oldu"),
+        );
+        let both = settled(&live, &with, &with);
+        assert_eq!(
+            (text(both.0).as_str(), both.1),
+            ("oran on iki nokta sekiz oldu", false)
+        );
+        let one = settled(&live, &with, &without);
+        assert_eq!(
+            (text(one.0).as_str(), one.1),
+            ("oran on iki sekiz oldu", true)
+        );
     }
 
     #[test]

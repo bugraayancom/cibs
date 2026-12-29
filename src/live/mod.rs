@@ -12,6 +12,7 @@
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
 //! * [`places`]  — hazır yer, kurum ve kısaltma listesi
 //! * [`secondpass`] — biten Türkçe cümlenin ikinci dinleyişle düzeltilmesi
+//! * [`vote`]    — canlı metnin, cümleyi yeniden dinleyen iki modelle oylanması
 //! * [`ear`]     — ikinci dinleyişin iş parçacığı, bellek ve yük sınırı
 //! * [`understood`] — metin seçilen dilde mi, yoksa uydurma mı
 //! * [`draft`]   — taslak çevirinin ne zaman yenileneceği
@@ -42,3 +43,4 @@ pub mod turkish;
 pub mod understood;
 pub mod usage;
 pub mod vad;
+pub mod vote;
