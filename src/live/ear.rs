@@ -132,8 +132,9 @@ impl SecondEar {
     }
 
     /// Bu cümle dinlenmeli mi; dinlenmeyecekse neden?
-    pub fn judge(&self, words: &[Word], secs: f64) -> SecondPass {
-        if self.words.knows_all(words) {
+    /// `doubt`: sözcükler bilinse de sayıda kuşku var.
+    pub fn judge(&self, words: &[Word], secs: f64, doubt: bool) -> SecondPass {
+        if !doubt && self.words.knows_all(words) {
             return SecondPass::NotNeeded;
         }
         let short = *self.shared.memory_short.lock().unwrap();

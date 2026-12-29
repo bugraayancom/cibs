@@ -290,6 +290,43 @@ fn second_pass_replaces_a_shown_line_once() {
 }
 
 #[test]
+fn a_dropped_decimal_separator_is_reheard_or_marked() {
+    // Sözcükler arası 0,65 sn: "iki [nokta] dokuz" gibi.
+    let decimal = || -> Vec<Word> {
+        let words = "oran bugün yüzde iki dokuz oldu.".split(' ').enumerate();
+        words
+            .map(|(i, w)| {
+                let at = 1.0 + 0.65 * i as f64;
+                Word::new(w, at, at + 0.5).with_confidence(Some(0.95))
+            })
+            .collect()
+    };
+    let go = |second| {
+        let speech = vec![(1.0, 4.9)];
+        let cfg = SessionConfig::default();
+        run_with(
+            HypothesisKind::Window,
+            speech,
+            &["en"],
+            decimal(),
+            second,
+            cfg,
+        )
+    };
+    let last = |events: &[LiveEvent]| (*of_first(events).last().unwrap()).clone();
+    // İkinci kulak yok: satır kalır, sayısı işaretlenir.
+    let alone = last(&go(None));
+    assert!(!alone.corrected && alone.check == ["en"], "{alone:?}");
+    // Ayracı duyan ikinci kulak düzeltir, işaret kalkar.
+    let fixed = last(&go(ear("Oran bugün yüzde iki nokta dokuz oldu.", 8)));
+    assert!(fixed.corrected && fixed.check.is_empty(), "{fixed:?}");
+    assert_eq!(fixed.src, "oran bugün yüzde 2,9 oldu.");
+    // O da duymadıysa işaret kalır.
+    let same = last(&go(ear("Oran bugün yüzde iki dokuz oldu.", 8)));
+    assert!(!same.corrected && same.check == ["en"], "{same:?}");
+}
+
+#[test]
 fn second_pass_gives_way_on_a_weak_computer_and_says_so() {
     let go = |free, cfg| {
         run_with(

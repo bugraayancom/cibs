@@ -33,8 +33,6 @@ fn any_case(words: &str) -> String {
 struct Patterns {
     glued_tens: Regex,
     glued_units: Regex,
-    decimal: Regex,
-    decimal_suffixed: Regex,
     half: Regex,
 }
 
@@ -43,16 +41,12 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     let ten = any_case("on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan");
     // 0-999 arası bir sayı.
     let small = format!(
-        "(?:[sS]ıfır|(?:(?:{unit}) )?[yY]üz(?: (?:{ten}))?(?: (?:{unit}))?|(?:{ten})(?: (?:{unit}))?|{unit})"
+        "(?:(?:(?:{unit}) )?[yY]üz(?: (?:{ten}))?(?: (?:{unit}))?|(?:{ten})(?: (?:{unit}))?|{unit})"
     );
     let re = |s: String| Regex::new(&s).expect("düzenli ifade");
     Patterns {
         glued_tens: re(format!(r"\b({ten})({unit})\b")),
         glued_units: re(format!(r"\b({unit}|[oO]n)(yüz\b|bin\b|milyon|milyar)")),
-        decimal: re(format!(
-            r"\b({small}) virgül ((?:sıfır )?{small})( (?:milyon|milyar|trilyon|bin)\b)?\b"
-        )),
-        decimal_suffixed: re(format!(r"\b({small}) virgül ((?:sıfır )?{small})(\w)")),
         half: re(format!(r"\b({small}) buçuk (milyon|milyar|trilyon|bin)\b")),
     }
 });
@@ -66,14 +60,6 @@ fn small_value(words: &str) -> u64 {
             Some(TurkishUnit::Number(n)) => v + n as u64,
             _ => v,
         })
-}
-
-fn decimal(whole: &str, fraction: &str) -> String {
-    let (zero, rest) = match fraction.strip_prefix("sıfır ") {
-        Some(rest) => ("0", rest),
-        None => ("", fraction),
-    };
-    format!("{},{zero}{}", small_value(whole), small_value(rest))
 }
 
 pub(super) fn grouped(v: u64) -> String {
@@ -195,17 +181,80 @@ pub fn digits(text: &str) -> String {
     let p = &*PATTERNS;
     let t = p.glued_tens.replace_all(text, "$1 $2");
     let t = p.glued_units.replace_all(&t, "$1 $2");
-    let t = p.decimal.replace_all(&t, |c: &Captures| {
-        let scale = c.get(3).map_or("", |m| m.as_str());
-        format!("{}{scale}", decimal(&c[1], &c[2]))
-    });
-    let t = p.decimal_suffixed.replace_all(&t, |c: &Captures| {
-        format!("{}'{}", decimal(&c[1], &c[2]), &c[3])
-    });
+    let t = super::decimals::written(&t);
     let t = p.half.replace_all(&t, |c: &Captures| {
         format!("{},5 {}", small_value(&c[1]), &c[2])
     });
-    super::mixed::join(&whole_numbers(&t), "tr", formatted)
+    let t = tens(&t);
+    year_pairs(&super::mixed::join(&whole_numbers(&t), "tr", formatted))
+}
+
+/// "On" ile "o"nun çekimleri aynı yazılır: "yüzde ona", "saat onda" sayıdır,
+/// tek başına "ona" kişidir.
+fn tens(t: &str) -> String {
+    let t = re!(r"\b((?:[yY]üzde|[sS]aat|[aA]yın)) on(u|a|da|dan|un|luk|unda|una|undan|udur)\b")
+        .replace_all(t, "$1 10'$2");
+    let t = re!(
+        r"\b[oO]n(dan fazla|dan az|dan çok|a yakın|u aşkın) ((?:kişi|ülke|il|ilçe|gün|hafta|ay|yıl|kez|kere|defa|şehir|kent|bin|milyon|milyar|firma|şirket|kurum|proje|okul|araç|ev|konut|çocuk|öğrenci|işçi|milletvekili|madde|metre|kilometre|ton|lira|dolar|euro|komisyon|komite|bakan|hastane|üniversite|fabrika|köprü|baraj|rapor|toplantı|otobüs|uçak|gemi|mahkeme|dava|kitap|makale|dernek|sendika|parti|belediye|köy|mahalle|önerge|kanun|soru|kadın|erkek|asker|polis|doktor|öğretmen|sporcu|yaralı|ölü|bina|daire|dil|kat|puan)\p{L}*)"
+    )
+    .replace_all(&t, "10'$1 $2");
+    re!(r"\b[oO]nuncu\b").replace_all(&t, "10.").into_owned()
+}
+
+/// Birlikte söylenen yıllar: "2023 24 eğitim yılı", "2023 2024" → "2023-2024".
+/// Ardışık olmayan ya da yıl bağlamı bulunmayan sayılar ayrı kalır.
+fn year_pairs(t: &str) -> String {
+    // "iki bin beş altı eğitim yılı": 10'dan küçük yıl sözcükle kalmıştır.
+    let t = &*re!(r"\b((?:19|20)\d(\d)) (bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz)( (?:eğitim|öğretim|akademik|sezon|futbol))").replace_all(
+        t,
+        |c: &Captures| {
+            let units = "sıfır bir iki üç dört beş altı yedi sekiz dokuz";
+            let v = units.split(' ').position(|u| u == &c[3]).unwrap_or(0);
+            let next = c[1].as_bytes()[2] == b'0' && c[2].parse() == Ok(v.wrapping_sub(1));
+            if next {
+                format!("{} 0{v}{}", &c[1], &c[4])
+            } else {
+                c[0].to_string()
+            }
+        },
+    );
+    let pair = re!(r"\b((?:19|20)\d\d|\d\d) ((?:19|20)\d\d|\d\d)\b");
+    let mut out = String::with_capacity(t.len());
+    let mut last = 0;
+    for c in pair.captures_iter(t) {
+        let (Some(all), a, b) = (c.get(0), &c[1], &c[2]) else {
+            continue;
+        };
+        let glued = t[..all.start()].ends_with([',', '.', '-', '/', '\''])
+            || re!(r"^[.,/:%-]\d").is_match(&t[all.end()..]);
+        let after = &t[all.end()..];
+        let season = re!(
+            r"^(?: \p{L}+)? (?:eğitim|öğretim|akademik|okul|sezon|dönem|bütçe|futbol|yayın|kış)"
+        )
+        .is_match(after);
+        let years = season || re!(r"^ (?:yıl|arası)").is_match(after);
+        let number = |s: &str| s.parse::<u32>().unwrap_or(0);
+        let full = |s: &str| match (s.len(), number(s)) {
+            (4, v) => v,
+            (_, v) if v >= 50 => 1900 + v,
+            (_, v) => 2000 + v,
+        };
+        let (x, y) = (full(a), full(b));
+        let next = y == x + 1;
+        let joined = match (a.len(), b.len()) {
+            (4, 4) => next || (y > x && years),
+            (4, _) => next && years,
+            _ => next && season,
+        };
+        if glued || !joined {
+            continue;
+        }
+        out.push_str(&t[last..all.start()]);
+        out.push_str(&format!("{x}-{y}"));
+        last = all.end();
+    }
+    out.push_str(&t[last..]);
+    out
 }
 
 /// Bir sayı öbeği: kapsadığı sözcük sayısı, değeri ve son sözcüğün eki.
@@ -316,6 +365,8 @@ fn whole_numbers(t: &str) -> String {
                         || after == "parmak"
                         || after.starts_with("parmağ")
                         || after.starts_with("numara")
+                        || after.ends_with("lerce")
+                        || after.ends_with("larca")
                 }
                 _ => false,
             };
@@ -449,6 +500,53 @@ mod tests {
             "iki yüzyıl önce yüzlerce kişi beş binada",
         ] {
             assert_eq!(digits(s), s);
+        }
+    }
+
+    #[test]
+    fn ten_is_a_number_where_only_a_number_fits() {
+        for (said, want) in [
+            ("yüzde ona çıktı", "yüzde 10'a çıktı"),
+            ("yüzde ondan fazla", "yüzde 10'dan fazla"),
+            ("saat onda başladı", "saat 10'da başladı"),
+            ("ondan fazla ülke", "10'dan fazla ülke"),
+            ("ona yakın kişi", "10'a yakın kişi"),
+            ("onuncu yıl", "10. yıl"),
+            ("on komisyon", "10 komisyon"),
+            (
+                "ona verdim, ondan fazla konuşma",
+                "ona verdim, ondan fazla konuşma",
+            ),
+            ("on binlerce kişi", "on binlerce kişi"),
+        ] {
+            assert_eq!(digits(said), want);
+        }
+    }
+
+    #[test]
+    fn years_said_together() {
+        for (said, want) in [
+            (
+                "iki bin yirmi üç yirmi dört eğitim öğretim yılı",
+                "2023-2024 eğitim öğretim yılı",
+            ),
+            ("iki bin yirmi üç iki bin yirmi dört", "2023-2024"),
+            ("iki bin beş altı eğitim yılı", "2005-2006 eğitim yılı"),
+            ("iki bin beş yedi sezon", "2005 yedi sezon"),
+            ("yirmi üç yirmi dört sezonu", "2023-2024 sezonu"),
+            ("doksan dokuz iki bin sezonunda", "1999-2000 sezonunda"),
+            (
+                "iki bin on dokuz iki bin yirmi üç yılları arasında",
+                "2019-2023 yılları arasında",
+            ),
+            (
+                "iki bin yirmi üç yirmi dört milletvekili",
+                "2023 24 milletvekili",
+            ),
+            ("iki bin yirmi üç ve iki bin yirmi dört", "2023 ve 2024"),
+            ("yirmi üç yirmi dört kişi", "23 24 kişi"),
+        ] {
+            assert_eq!(digits(said), want);
         }
     }
 

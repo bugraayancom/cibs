@@ -7,6 +7,7 @@
 //! * [`numex`]   — metindeki sayıları okuma, kaynakla çeviriyi karşılaştırma
 //! * [`amounts`] — çevirideki rakamların hedef dilin yazımına ve kaynağa uyması
 //! * [`english`] — İngilizce yazıyla sayılar, yıllar, fiyatlar
+//! * [`decimals`] — Türkçede söylenen ondalık sayılar
 //! * [`turkish`] — yazıyla sayılar ve Türkçe tanıma çıktısının onarımı
 //! * [`names`]   — toplantının ad ve terimlerini çeviride koruma
 //! * [`secondpass`] — biten Türkçe cümlenin ikinci dinleyişle düzeltilmesi
@@ -19,6 +20,7 @@
 
 pub mod amounts;
 pub mod clock;
+pub mod decimals;
 pub mod draft;
 pub mod ear;
 pub mod english;

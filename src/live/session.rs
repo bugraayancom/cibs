@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::clock::Clock;
+use super::decimals;
 use super::draft::{DraftConfig, DraftGate};
 use super::ear::SecondEar;
 use super::event::{EventKind, LiveEvent, SecondPass};
@@ -207,6 +208,7 @@ struct Pending {
     waiting: usize,
     tr: BTreeMap<String, String>,
     second_pass: Option<SecondPass>,
+    doubt: bool,
 }
 
 /// İkinci kez dinlenecek (ya da dinlenen) cümle ve ekrandaki hâli.
@@ -216,6 +218,8 @@ struct Rehearing {
     lang: String,
     t_voice: f64,
     tr: BTreeMap<String, String>,
+    /// Söylenen ondalık ayraç kaybolmuş olabilir mi?
+    doubt: bool,
     live: Vec<Word>,
     samples: Vec<f32>,
     closed_at: f64,
@@ -943,7 +947,8 @@ impl LiveSession {
         }
     }
 
-    /// Kesin satır olayı; sayıları tutmayan diller işaretlenir.
+    /// Kesin satır olayı; sayıları tutmayan diller işaretlenir. `doubt`:
+    /// kaynaktaki sayının kendisi kuşkulu, her dil işaretlenir.
     fn final_event(
         &self,
         seg: usize,
@@ -951,12 +956,13 @@ impl LiveSession {
         lang: &str,
         t_voice: f64,
         tr: &BTreeMap<String, String>,
+        doubt: bool,
     ) -> LiveEvent {
         let mut e = self.event(EventKind::Final, seg, src, lang);
         e.t_voice = Some(t_voice);
         e.check = tr
             .iter()
-            .filter(|(l, t)| numex::suspicious(src, lang, t, l))
+            .filter(|(l, t)| doubt || numex::suspicious(src, lang, t, l))
             .map(|(l, _)| l.clone())
             .collect();
         e.tr.clone_from(tr);
@@ -980,11 +986,12 @@ impl LiveSession {
         self.next_seg += 1;
         let lang = self.language().unwrap_or_default();
         let unsure = !self.understanding.judge(&s.words, &lang);
+        let doubt = lang == "tr" && !decimals::lost_separators(&s.words).is_empty();
         let second_pass = match &self.engines.second {
-            Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s)),
+            Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s, doubt)),
             _ => None,
         };
-        let mut e = self.final_event(seg, &src, &lang, t_voice, &BTreeMap::new());
+        let mut e = self.final_event(seg, &src, &lang, t_voice, &BTreeMap::new(), doubt);
         e.unsure = unsure;
         e.second_pass = second_pass;
         self.events.push_back(e);
@@ -998,6 +1005,7 @@ impl LiveSession {
                 lang: lang.clone(),
                 t_voice,
                 tr: BTreeMap::new(),
+                doubt,
                 live: s.words.clone(),
                 samples: self.sentence_audio(s),
                 closed_at: self.received(),
@@ -1033,6 +1041,7 @@ impl LiveSession {
                 waiting: targets.len(),
                 tr: BTreeMap::new(),
                 second_pass,
+                doubt,
             },
         );
         for target in targets {
@@ -1058,8 +1067,8 @@ impl LiveSession {
         self.slice(samples(s.start - MARGIN), samples(s.end + MARGIN))
     }
 
-    fn judge_second(&self, ear: &SecondEar, s: &Sentence) -> SecondPass {
-        match ear.judge(&s.words, s.end - s.start) {
+    fn judge_second(&self, ear: &SecondEar, s: &Sentence, doubt: bool) -> SecondPass {
+        match ear.judge(&s.words, s.end - s.start, doubt) {
             SecondPass::Waiting if self.behind() => SecondPass::Busy,
             verdict => verdict,
         }
@@ -1099,7 +1108,7 @@ impl LiveSession {
 
     /// Beklenen ikinci dinleyiş yapılmadı: satır aynen kalır, nedeni yazılır.
     fn report_skipped(&mut self, r: &Rehearing, why: SecondPass) {
-        let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr);
+        let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, r.doubt);
         e.second_pass = Some(why);
         self.events.push_back(e);
     }
@@ -1117,9 +1126,17 @@ impl LiveSession {
         };
         let spellings = self.glossary.spellings(&r.lang);
         let names = NameList::new(spellings.iter().map(String::as_str));
-        let fixed = secondpass::correct(&r.live, &second, &names, &ear.words);
+        let (live, doubt) = decimals::recovered(&r.live, &second);
+        let fixed = secondpass::correct(&live, &second, &names, &ear.words);
         r.fixed = self.with_known_names(self.written(&fixed));
+        let settled = r.doubt && !doubt;
+        r.doubt = doubt;
         if r.fixed == r.src {
+            if settled {
+                // İkinci dinleyiş sayıyı doğruladı: işaret kalkar.
+                let e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, false);
+                self.events.push_back(e);
+            }
             return;
         }
         r.waiting = r.tr.len();
@@ -1150,7 +1167,7 @@ impl LiveSession {
 
     /// Kesin satırı bir kereye mahsus düzeltilmişiyle değiştirir.
     fn replace(&mut self, r: Rehearing) {
-        let mut e = self.final_event(r.seg, &r.fixed, &r.lang, r.t_voice, &r.fixed_tr);
+        let mut e = self.final_event(r.seg, &r.fixed, &r.lang, r.t_voice, &r.fixed_tr, r.doubt);
         e.corrected = true;
         self.events.push_back(e);
         if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == r.src) {
@@ -1293,7 +1310,7 @@ impl LiveSession {
         // Her dil hazır oldukça gider: yavaş yön öbür dinleyicileri bekletmez.
         if arrived {
             let p = &self.pending[&seg];
-            let mut e = self.final_event(seg, &p.src, &p.lang, p.t_voice, &p.tr);
+            let mut e = self.final_event(seg, &p.src, &p.lang, p.t_voice, &p.tr, p.doubt);
             e.second_pass = p.second_pass;
             self.events.push_back(e);
         }
