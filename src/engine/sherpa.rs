@@ -4,6 +4,8 @@
 //! Bulunamazsa oylama kapalı kalır, gerisi etkilenmez.
 
 use std::ffi::{c_char, c_void, CStr, CString};
+use std::fs::File;
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::ptr;
 
@@ -121,8 +123,44 @@ fn open(file: &Path) -> std::result::Result<Library, libloading::Error> {
     }
 }
 
+/// ONNX Runtime, işlemcide AMX görünce izin almadan kullanır; izinsiz ilk AMX
+/// komutu süreci kapatır (Windows'ta izni süreç kendisi ister). Yalnız yeni Xeon
+/// işlemcilerde AMX vardır.
+#[cfg(all(windows, target_arch = "x86_64"))]
+fn amx_allowed() -> bool {
+    use std::arch::x86_64::{__cpuid, __cpuid_count, _xgetbv};
+    const TILES: u64 = 0b11 << 17;
+    // SAFETY: XGETBV yalnız OSXSAVE varken çalıştırılır; işlevin imzası winbase.h'dedir.
+    unsafe {
+        let amx = __cpuid(0).eax >= 7
+            && __cpuid_count(7, 0).edx & (1 << 24) != 0
+            && __cpuid(1).ecx & (1 << 27) != 0
+            && _xgetbv(0) & TILES == TILES;
+        if !amx {
+            return true;
+        }
+        let Ok(kernel) = libloading::os::windows::Library::open_already_loaded("kernel32.dll")
+        else {
+            return false;
+        };
+        kernel
+            .get::<unsafe extern "system" fn(u64) -> i32>(b"EnableProcessOptionalXStateFeatures\0")
+            .is_ok_and(|enable| enable(1 << 18) != 0)
+    }
+}
+
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+fn amx_allowed() -> bool {
+    true
+}
+
 impl Api {
     fn load(dir: &Path) -> Result<Self> {
+        if !amx_allowed() {
+            return Err(Error::Backend(
+                "işlemcinin AMX birimine izin alınamadı".into(),
+            ));
+        }
         let fail = |e: libloading::Error| Error::Backend(format!("{}: {e}", dir.display()));
         let runtime = open(&dir.join(FILES[0])).map_err(fail)?;
         let lib = open(&dir.join(FILES[1])).map_err(fail)?;
@@ -165,6 +203,93 @@ impl Api {
     }
 }
 
+/// ONNX dosyası (protobuf) en dış düzeyde baştan sona okunabiliyor mu? Yarım
+/// inmiş dosyada son alan dosyanın sonunu aşar. İçerik okunmaz, atlanır.
+fn whole_onnx(file: &mut (impl Read + Seek)) -> std::io::Result<bool> {
+    let end = file.seek(SeekFrom::End(0))?;
+    file.rewind()?;
+    let mut at = 0u64;
+    let number = |file: &mut dyn Read, at: &mut u64| -> std::io::Result<u64> {
+        let (mut value, mut byte) = (0u64, [0x80u8]);
+        for shift in (0..64).step_by(7) {
+            file.read_exact(&mut byte)?;
+            *at += 1;
+            value |= u64::from(byte[0] & 0x7f) << shift;
+            if byte[0] < 0x80 {
+                return Ok(value);
+            }
+        }
+        Err(std::io::ErrorKind::InvalidData.into())
+    };
+    while at < end {
+        match number(file, &mut at)? & 7 {
+            0 => drop(number(file, &mut at)?),
+            2 => {
+                let length = number(file, &mut at)?;
+                at = at.saturating_add(length);
+                file.seek(SeekFrom::Start(at.min(end)))?;
+            }
+            _ => return Ok(false),
+        }
+    }
+    Ok(end > 0 && at == end)
+}
+
+/// ONNX dosyasının sonundaki `vocab_size` bilgisi.
+fn vocabulary_size(decoder: &[u8]) -> Option<usize> {
+    const KEY: &[u8] = b"vocab_size\x12"; // ardından uzunluk ve rakamlar
+    let at = decoder.windows(KEY.len()).rposition(|w| w == KEY)? + KEY.len();
+    let digits = decoder.get(at + 1..at + 1 + usize::from(*decoder.get(at)?))?;
+    std::str::from_utf8(digits).ok()?.parse().ok()
+}
+
+/// Parça listesi modelin beklediği uzunlukta ve sırasında mı?
+fn whole_tokens(text: &[u8], size: Option<usize>) -> bool {
+    let Ok(text) = std::str::from_utf8(text) else {
+        return false;
+    };
+    let number = |line: &str| line.split_whitespace().last()?.parse::<usize>().ok();
+    let count = text.lines().count();
+    let ordered = text.lines().enumerate().all(|(i, l)| number(l) == Some(i));
+    ordered && count > 0 && size.map_or(true, |size| size == count)
+}
+
+/// Dosyaların boyutu yazılı listeyle (`boyutlar.txt`, `wc -c` biçiminde)
+/// tutuyor mu? Listede olmayan dosyaya bakılmaz.
+fn listed_size(list: &str, name: &str) -> Option<u64> {
+    list.lines().find_map(|line| {
+        let (size, file) = line.trim().split_once(char::is_whitespace)?;
+        (file.trim() == name).then(|| size.parse().ok()).flatten()
+    })
+}
+
+/// Dosya sağlam mı? Okunamayan dosya sağlam sayılmaz.
+fn whole_file(dir: &Path, path: &Path, name: &str, size: Option<u64>) -> std::io::Result<bool> {
+    if size.is_some_and(|s| path.metadata().map_or(true, |m| m.len() != s)) {
+        return Ok(false);
+    }
+    if name == "tokens.txt" {
+        let vocabulary = vocabulary_size(&std::fs::read(dir.join("decoder.onnx"))?);
+        return Ok(whole_tokens(&std::fs::read(path)?, vocabulary));
+    }
+    whole_onnx(&mut BufReader::new(File::open(path)?))
+}
+
+/// Yarım inmiş ya da bozuk dosyada kitaplık bütün programı kapatabilir; bu
+/// yüzden dosyalar ona verilmeden önce denetlenir.
+fn undamaged(dir: &Path, files: &[CString; 4]) -> Result<()> {
+    let sizes = std::fs::read_to_string(dir.join("boyutlar.txt")).unwrap_or_default();
+    for file in files {
+        let path = Path::new(file.to_str().unwrap_or_default());
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if !whole_file(dir, path, name, listed_size(&sizes, name)).unwrap_or(false) {
+            let message = format!("{}: dosya bozuk ya da yarım", path.display());
+            return Err(Error::Backend(message));
+        }
+    }
+    Ok(())
+}
+
 /// Bir modelin dosyaları. Kitaplık eksik dosyada süreci kapatır; bu yüzden
 /// önce burada bakılır.
 struct Files([CString; 4]);
@@ -183,12 +308,14 @@ impl Files {
                 _ => Err(Error::Backend(format!("{}: yol okunamadı", file.display()))),
             }
         };
-        Ok(Self([
+        let files = [
             find(&["encoder.int8.onnx", "encoder.onnx"])?,
             find(&["decoder.onnx"])?,
             find(&["joiner.int8.onnx", "joiner.onnx"])?,
             find(&["tokens.txt"])?,
-        ]))
+        ];
+        undamaged(dir, &files)?;
+        Ok(Self(files))
     }
 
     fn model(&self) -> Transducer {
@@ -395,6 +522,60 @@ mod tests {
         samples[21 * rate..21 * rate + rate / 2].fill(0.0);
         let cut = quietest_cut(&samples);
         assert!((21 * rate..=21 * rate + rate / 2).contains(&cut), "{cut}");
+    }
+
+    /// En küçük ONNX benzeri dosya: sürüm, gövde, `vocab_size` bilgisi.
+    fn small_onnx() -> Vec<u8> {
+        let mut file = vec![0x08, 0x08, 0x3a, 0xac, 0x02]; // gövde 300 bayt
+        file.extend([7; 300]);
+        file.extend(b"\x72\x0f\x0a\x0avocab_size\x12\x013");
+        file
+    }
+
+    #[test]
+    fn a_truncated_file_never_reaches_the_library() {
+        let dir = std::env::temp_dir().join(format!("cibs-yarim-{}", std::process::id()));
+        for model in ["oayk", "kroko"] {
+            std::fs::create_dir_all(dir.join(model)).unwrap();
+        }
+        let write = |file: &str, data: &[u8]| std::fs::write(dir.join(file), data).unwrap();
+        let (model, tokens) = (small_onnx(), "<blk> 0\r\n▁a 1\r\nb 2\r\n".as_bytes());
+        let healthy = || {
+            for m in ["oayk", "kroko"] {
+                for file in ["encoder.int8.onnx", "decoder.onnx", "joiner.onnx"] {
+                    write(&format!("{m}/{file}"), &model);
+                }
+                write(&format!("{m}/tokens.txt"), tokens);
+            }
+        };
+        healthy();
+        assert!(complete(&dir).is_ok());
+        for cut in [0, 1, 9, 10, 17, 18, tokens.len() - 3] {
+            write("kroko/tokens.txt", &tokens[..cut]);
+            assert!(complete(&dir).is_err(), "tokens {cut}");
+            assert!(TwoZipformers::load(&dir, &dir, 1).is_err());
+        }
+        healthy();
+        for file in ["encoder.int8.onnx", "decoder.onnx", "joiner.onnx"] {
+            for cut in [1, 4, 200, model.len() - 1] {
+                write(&format!("oayk/{file}"), &model[..cut]);
+                assert!(complete(&dir).is_err(), "{file} {cut}");
+            }
+            healthy();
+        }
+        // Yazılı boyut varsa o da tutmalıdır.
+        let size = model.len();
+        write(
+            "oayk/boyutlar.txt",
+            format!("  {size} joiner.onnx\n").as_bytes(),
+        );
+        assert!(complete(&dir).is_ok());
+        write(
+            "oayk/boyutlar.txt",
+            format!("  {} joiner.onnx\n", size + 1).as_bytes(),
+        );
+        assert!(complete(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

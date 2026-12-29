@@ -120,6 +120,11 @@ yoksa kapalıdır, gerisi aynen çalışır. Kitaplık kurulumda bir kez indiril
 python3 araclar/oylama_kitapligi.py linux modeller/ikinci/kutuphane   # ya da: windows, mac
 ```
 
+Yarım inmiş ya da bozuk model dosyası kitaplığa verilmez: bir uyarı yazılır,
+oylama kapalı kalır, gerisi sürer. Klasöre dosya boyutları da konursa onlar da
+denetlenir: `cd modeller/ikinci/oayk && wc -c *.onnx tokens.txt > boyutlar.txt`
+(`kroko` için de).
+
 `--no-second-pass` tümüyle kapatır. Duyulduğu gibi yazılmış yabancı bir ad
 ("Kaşivazaki") `bilinen_adlar.txt` içindeki tek bir ada açıkça benziyorsa onun
 yazılışını alır; toplantının ad listesi önce gelir.

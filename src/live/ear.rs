@@ -97,6 +97,8 @@ impl SecondEar {
             .name("cibs-ikinci".into())
             .spawn(move || {
                 let mut model: Option<Box<dyn Listeners>> = None;
+                // Açılamayan model her cümlede yeniden denenmez: her deneme saniyeler alır.
+                let mut broken = false;
                 for job in rx {
                     let own = if model.is_some() { OWN_MEMORY } else { 0 };
                     let short = free_memory().is_some_and(|f| f + own < LEAST_FREE_MEMORY);
@@ -109,10 +111,11 @@ impl SecondEar {
                             tracing::warn!("boş bellek 2 GB'ın altında: ikinci dinleyiş kapalı");
                         }
                         model = None;
-                    } else if model.is_none() {
+                    } else if model.is_none() && !broken {
                         match load() {
                             Ok(m) => model = Some(m),
                             Err(e) => {
+                                broken = true;
                                 tracing::error!(error = %e, "ikinci dinleyiş modelleri açılamadı")
                             }
                         }
