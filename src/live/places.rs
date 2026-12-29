@@ -262,6 +262,10 @@ mod tests {
     fn longest_name_wins_and_the_user_list_comes_first() {
         assert_eq!(names("Atatürk Barajı'nda su azaldı."), ["Atatürk Barajı"]);
         assert_eq!(names("KDV'nin oranı"), ["KDV"]);
+        assert_eq!(
+            names("Bunu Danıştayın kararı ve AK Parti'li üyeler söyledi."),
+            ["Danıştay", "AK Parti"]
+        );
         let own = Glossary::default().with_names("Uşak = en: Ushak");
         let t = terms(&own, "Uşak ilinde", "tr");
         assert_eq!(t.len(), 1);

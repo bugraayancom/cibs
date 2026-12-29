@@ -1078,7 +1078,7 @@ ad	Avrupa Meteoroloji Uyduları İşletme Örgütü	EUMETSAT	EUMETSAT	Европ
 ad	Ziraat Bankası	Ziraat Bank		Зираат Банк	بنك زراعات	بانک زیارت
 ad	Afrika Birliği	African Union	Afrikanische Union	Африканский союз	الاتحاد الإفريقي	اتحادیه آفریقا
 ad	Dünya Bankası	World Bank	Weltbank	Всемирный банк	البنك الدولي	بانک جهانی
-ad	Halkların Eşitlik ve Demokrasi Partisi	Peoples' Equality and Democracy Party	DEM-Partei	Народная партия равенства и демократии	حزب اليسار الأخضر	حزب چپ سبز
+ad	Halkların Eşitlik ve Demokrasi Partisi	Peoples' Equality and Democracy Party/DEM Party	DEM-Partei	Партия равенства и демократии народов/Народная партия равенства и демократии	حزب المساواة وديمقراطية الشعوب	
 ad	Uluslararası İnsan Hakları Federasyonu	International Federation for Human Rights	Fédération internationale des ligues des droits de l’Homme	Международная федерация за права человека	الفدرالية الدولية لحقوق الإنسان	فدراسیون جهانی جامعه‌های حقوق بشر
 ad	Dünya İşçi Sendikaları Federasyonu	World Federation of Trade Unions	Weltgewerkschaftsbund	Всемирная федерация профсоюзов	الاتحاد العالمي لنقابات العمال	فدراسیون جهانی اتحادیه های کارگری
 ad	Birleşmiş Milletler İnsan Hakları Komitesi	United Nations Human Rights Committee	UN-Menschenrechtsausschuss	Комитет по правам человека ООН	لجنة الأمم المتحدة لحقوق الإنسان	کمیته حقوق بشر سازمان ملل متحد
@@ -1105,12 +1105,12 @@ ad	Avrupa Hesap Mahkemesi	European Court of Auditors	Europäischer Rechnungshof	
 ad	Avrupa Merkez Bankası	European Central Bank	Europäische Zentralbank	Европейский центральный банк	البنك المركزي الأوروبي	بانک مرکزی اروپا
 ad	Avrupa Konseyi	Council of Europe	Europarat	Совет Европы	مجلس أوروبا	شورای اروپا
 ad	Türkiye İş Bankası	İşbank		ИшБанк	بنك تركيا للأعمال	ترکیه ایش بانکاسی
-ad	Demokratik Sol Parti	Democratic Left Party		Демократическая левая партия	حزب اليسار الديقراطي	حزب دموکرات چپ
+ad	Demokratik Sol Parti	Democratic Left Party		Демократическая левая партия	حزب اليسار الديمقراطي	حزب دموکرات چپ
 ad	Emniyet Genel Müdürlüğü	General Directorate of Security	Polizei	Главное управление безопасности	المديرية العامة للأمن التركي	پلیس ملی
 ad	Güvenlik Güçleri ve Adalet Alanında İş Birliği	Police and Judicial Co-operation in Criminal Matters	Polizeiliche und justizielle Zusammenarbeit in Strafsachen	Полицейское и судебное сотрудничество по уголовным делам	التعاون الشرطي والقضائي في المسائل الجنائية	
 ad	Zafer Partisi	Victory Party	Partei des Sieges	Партия Победы	حزب النصر	
 ad	Türkiye Vakıflar Bankası	VakıfBank	VakıfBank		بنك الوقف	واکیف‌بانک
-ad	Diyanet İşleri Başkanlığı	Directorate of Religious Affairs		Диянет	رئاسة الشؤون الدينية	
+ad	Diyanet İşleri Başkanlığı	Presidency of Religious Affairs/Directorate of Religious Affairs	Präsidium für Religionsangelegenheiten/Amt für Religiöse Angelegenheiten	Управление по делам религий	رئاسة الشؤون الدينية	سازمان امور دینی
 ad	Emek Partisi	Labour Party	Arbeitspartei	Трудовая партия	حزب العمال	
 ad	Millî Eğitim Bakanlığı	Ministry of National Education		Министерство образования	وزارة التعليم الوطني	
 ad	Türkiye İstatistik Kurumu	Turkish Statistical Institute	Statistikinstitut	ТуркСтат	المعهد الاحصائي التركي	
@@ -1162,7 +1162,7 @@ ad	Uluslararası Holokost Anma Birliği	International Holocaust Remembrance Alli
 ad	Refah Partisi	Welfare Party	Wohlfartspartei	Партия благоденствия	حزب الرفاه	
 ad	Avrupa Deniz Güvenliği Ajansı	European Maritime Safety Agency	Europäische Agentur für die Sicherheit des Seeverkehrs	Европейское агентство морской безопасности	وكالة السلامة البحرية الأوروبية	
 ad	Çalışma ve Sosyal Güvenlik Bakanlığı	Ministry of Labour and Social Security		Министерство труда и социального обеспечения	وزارة العمل والضمان الاجتماعي	
-ad	Hâkimler ve Savcılar Kurulu	Supreme Board of Judges and Prosecutors	Hoher Rat der Richter und Staatsanwälte	Высший совет судей и прокуроров		
+ad	Hâkimler ve Savcılar Kurulu	Council of Judges and Prosecutors	Rat der Richter und Staatsanwälte	Совет судей и прокуроров	مجلس القضاة والمدعين العامين	
 ad	Avrupa Birliği Başkanlığı	Directorate for EU Affairs	Integrationsbüro		مديرية شؤون الاتحاد الأوروبي	
 ad	Millî Birlik Komitesi	National Unity Committee	Komitee der Nationalen Einheit	Комитет национального единства		
 ad	Kamu Emekçileri Sendikaları Konfederasyonu	Confederation of Public Workers' Unions				کنفدراسیون اتحادیه‌های عمومی کارگران
@@ -1269,7 +1269,7 @@ kisa	İŞKUR	Turkish Labor Agency/İŞKUR			وكالة التوظيف/İŞKUR
 kisa	BTK	Information and Communication Technologies Authority/BTK			هيئة تكنولوجيا المعلومات والاتصالات/BTK	
 kisa	KOSGEB	Small and Medium Industry Development Organization/KOSGEB	KOSGEB/KOSGEB			
 kisa	MASAK	Financial Crimes Investigation Board/MASAK				
-kisa	YSK	Supreme Election Council/YSK				
+kisa	YSK	Supreme Election Council/Supreme Electoral Council/YSK	Hoher Wahlausschuss/Wahlrat/YSK	Высший избирательный совет/Высшая избирательная комиссия/YSK	المجلس الأعلى للانتخابات/YSK	شورای عالی انتخابات/YSK
 kisa	BDDK	Banking Regulation and Supervision Agency/BDDK				
 kisa	SPK	Capital Markets Board/SPK				
 kisa	KVKK	Personal Data Protection Authority/KVKK				
@@ -1312,13 +1312,13 @@ kisa	TDT	Organization of Turkic States/TDT	Organisation der Turkstaaten/TDT	Ор
 kisa	ADNKS	Address-Based Population Registration System/ADNKS	Adressenbasiertes Bevölkerungsregistrierungssystem/ADNKS	Система адресной регистрации населения/ADNKS	نظام تسجيل السكان على أساس العنوان/ADNKS	سامانه ثبت جمعیت مبتنی بر آدرس/ADNKS
 kisa	JGK	Gendarmerie General Command/JGK	Jandarma/JGK	Турецкая жандармерия/JGK	قوات الدرك/JGK	فرماندهی ژاندارمری/JGK
 kisa	AÇA	European Environment Agency/AÇA	Europäische Umweltagentur/AÇA	Европейское агентство по окружающей среде/AÇA	الوكالة الأوروبية للبيئة/AÇA	آژانس محیط زیست اروپا/AÇA
-kisa	HEDEP	Peoples' Equality and Democracy Party/HEDEP	DEM-Partei/HEDEP	Народная партия равенства и демократии/HEDEP	حزب اليسار الأخضر/HEDEP	حزب چپ سبز/HEDEP
+kisa	HEDEP	Peoples' Equality and Democracy Party/HEDEP	DEM-Partei/HEDEP	Партия равенства и демократии народов/HEDEP	حزب المساواة وديمقراطية الشعوب/HEDEP	
 kisa	YSS	Yavuz Sultan Selim Bridge/YSS	Yavuz-Sultan-Selim-Brücke/YSS	мост султана Селима Грозного/YSS	جسر السلطان سليم الأول/YSS	پل سلطان سلیمان/YSS
 kisa	AGİK	Organization for Security and Co-operation in Europe/AGİK	Organisation für Sicherheit und Zusammenarbeit in Europa/AGİK	Организация по безопасности и сотрудничеству в Европе/AGİK	منظمة الأمن والتعاون في أوروبا/AGİK	سازمان امنیت و همکاری اروپا/AGİK
 kisa	AGIT	Organization for Security and Co-operation in Europe/AGIT	Organisation für Sicherheit und Zusammenarbeit in Europa/AGIT	Организация по безопасности и сотрудничеству в Европе/AGIT	منظمة الأمن والتعاون في أوروبا/AGIT	سازمان امنیت و همکاری اروپا/AGIT
 kisa	AAET	European Atomic Energy Community/AAET	Europäische Atomgemeinschaft/AAET	Европейское сообщество по атомной энергии/AAET	الجماعة الأوروبية للطاقة الذرية/AAET	سازمان اروپایی انرژی اتمی/AAET
 kisa	TÜBA	Turkish Academy of Sciences/TÜBA	Türkiye Bilimler Akademisi/TÜBA	Академия наук/TÜBA	الأكاديمية التركية للعلوم/TÜBA	فرهنگستان علوم/TÜBA
-kisa	DSP	Democratic Left Party/DSP	Demokratik Sol Parti/DSP	Демократическая левая партия/DSP	حزب اليسار الديقراطي/DSP	حزب دموکرات چپ/DSP
+kisa	DSP	Democratic Left Party/DSP	Demokratik Sol Parti/DSP	Демократическая левая партия/DSP	حزب اليسار الديمقراطي/DSP	حزب دموکرات چپ/DSP
 kisa	EGM	General Directorate of Security/EGM	Polizei/EGM	Главное управление безопасности/EGM	المديرية العامة للأمن التركي/EGM	پلیس ملی/EGM
 kisa	DİB	Directorate of Religious Affairs/DİB		Диянет/DİB	رئاسة الشؤون الدينية/DİB	
 kisa	MEB	Ministry of National Education/MEB		Министерство образования/MEB	وزارة التعليم الوطني/MEB	
@@ -1332,7 +1332,7 @@ kisa*	TİP	Workers' Party/TİP		Рабочая партия/TİP	حزب العم
 kisa	İBB	Istanbul Metropolitan Municipality/İBB	Großstadtgemeinde Istanbul/İBB	Муниципалитет Стамбула/İBB	بلدية إسطنبول الكبرى/İBB	
 kisa	DHA	Demirören News Agency/DHA			وكالة أنباء دوغان/DHA	خبرگزاری دمیرورن/DHA
 kisa	HSYK	Supreme Board of Judges and Prosecutors/HSYK	Hoher Rat der Richter und Staatsanwälte/HSYK	Высший совет судей и прокуроров/HSYK		
-kisa	HSK	Supreme Board of Judges and Prosecutors/HSK	Hoher Rat der Richter und Staatsanwälte/HSK	Высший совет судей и прокуроров/HSK		
+kisa	HSK	Council of Judges and Prosecutors/Board of Judges/HSK	Rat der Richter und Staatsanwälte/HSK	Совет судей и прокуроров/HSK	مجلس القضاة والمدعين العامين/HSK	
 kisa	KESK	Confederation of Public Workers' Unions/KESK				کنفدراسیون اتحادیه‌های عمومی کارگران/KESK
 kisa	AOÇ	Atatürk Forest Farm and Zoo/AOÇ		зоопарк анкара/AOÇ		
 kisa	KGM	General Directorate of Highways/KGM			المديرية العامة للطرق السريعة/KGM	
@@ -1820,3 +1820,13 @@ ad	Soma A Termik Santrali	Soma A power station
 ad	Kemer Köprüsü	Bridge near Kemer	Brücke bei Kemer			
 ad	Bodrum Köprüsü	Pergamon Bridge	Brücke von Pergamon			
 ad	Türkistan Uluslararası Havalimanı	Hazrat Sultan International Airport	Flughafen Türkistan-Hazret Sultan	Хазрет Султан	مطار حضرة السلطان الدولي	فرودگاه بین‌المللی حضرت سلطان
+ad	Sayıştay	Court of Accounts/Court of Auditors	Rechnungshof	Счётная палата/Счетная палата	ديوان المحاسبة/ديوان المحاسبات	دیوان محاسبات
+ad	Danıştay	Council of State	Staatsrat	Государственный совет/Госсовет	مجلس الدولة	شورای دولتی
+ad	Yargıtay	Court of Cassation/Supreme Court of Appeals	Kassationshof/Kassationsgericht	Кассационный суд	محكمة النقض/محكمة التمييز	دیوان عالی کشور/دیوان عالی
+ad	Anayasa Mahkemesi	Constitutional Court	Verfassungsgericht	Конституционный суд	المحكمة الدستورية	دادگاه قانون اساسی
+ad	Yüksek Seçim Kurulu	Supreme Election Council/Supreme Electoral Council	Hoher Wahlausschuss/Wahlrat	Высший избирательный совет/Высшая избирательная комиссия	المجلس الأعلى للانتخابات	شورای عالی انتخابات
+ad	İYİ Parti	İYİ Party/Good Party/IYI Party	İYİ-Partei/Gute Partei/IYI-Partei	Хорошая партия	الحزب الجيد/حزب الجيد	حزب خوب
+ad	AK Parti	AK Party/AKP	AK-Partei/AKP	Партия справедливости и развития/ПСР/AK	حزب العدالة والتنمية	حزب عدالت و توسعه
+ad	DEM Parti	DEM Party	DEM-Partei	Партия DEM/DEM	حزب DEM/حزب المساواة وديمقراطية الشعوب/ديم	حزب DEM/دم
+kisa	İTO	Istanbul Chamber of Commerce/İTO/ITO	Handelskammer Istanbul/İTO/ITO	Стамбульская торговая палата/İTO	غرفة تجارة إسطنبول/İTO	
+kisa*	İSO	Istanbul Chamber of Industry/İSO	Industriekammer Istanbul/İSO	Стамбульская промышленная палата/İSO	غرفة صناعة إسطنبول/İSO	
