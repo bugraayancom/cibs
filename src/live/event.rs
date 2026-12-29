@@ -57,6 +57,10 @@ pub struct LiveEvent {
     /// Metin seçilen dilde anlaşılamadı (başka dil, gürültü): çevrilmez.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unsure: bool,
+    /// Yanlış duyulmuş olabilecek sözcükler. Boş değilse satır kuşkuludur:
+    /// çevirisi gösterilir, kaynak metinden denetlenmelidir.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub doubtful: Vec<String>,
     /// Daha önce kesin gösterilen satır, ikinci dinleyişle düzeltildi.
     #[serde(default, skip_serializing_if = "is_false")]
     pub corrected: bool,

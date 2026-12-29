@@ -1,7 +1,7 @@
 //! Canlı oturum: gelen sesi dinler, tanıma ve çeviri şeritlerine iş verir,
 //! dönen sonuçlardan olay üretir. Kendisi model çalıştırmaz.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use super::numex;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
 use super::secondpass::{self, NameList};
 use super::text::Word;
-use super::understood::{understood, Understanding};
+use super::understood::{doubtful, understood, Understanding};
 use super::vad::{quietest_point, SpeechConfig, SpeechTracker, Vad};
 use crate::audio::SAMPLE_RATE;
 use crate::engine::{AsrContext, Hypothesis, MtContext};
@@ -210,6 +210,7 @@ struct Pending {
     tr: BTreeMap<String, String>,
     second_pass: Option<SecondPass>,
     doubt: bool,
+    doubtful: Vec<String>,
 }
 
 /// İkinci kez dinlenecek (ya da dinlenen) cümle ve ekrandaki hâli.
@@ -221,6 +222,8 @@ struct Rehearing {
     tr: BTreeMap<String, String>,
     /// Söylenen ondalık ayraç kaybolmuş olabilir mi?
     doubt: bool,
+    /// Yanlış duyulmuş olabilecek sözcükler.
+    doubtful: Vec<String>,
     live: Vec<Word>,
     samples: Vec<f32>,
     closed_at: f64,
@@ -943,6 +946,7 @@ impl LiveSession {
             t_voice: None,
             check: Vec::new(),
             unsure: false,
+            doubtful: Vec::new(),
             corrected: false,
             second_pass: None,
         }
@@ -989,13 +993,20 @@ impl LiveSession {
         let seg = self.next_seg;
         self.next_seg += 1;
         let unsure = !self.understanding.judge(&s.words, &lang);
-        let doubt = lang == "tr" && !decimals::lost_separators(&s.words).is_empty();
+        let doubt = lang == "tr" && decimals::doubtful(&s.words);
+        let doubtful = match unsure {
+            true => Vec::new(),
+            false => doubtful(&s.words, &lang, &[]),
+        };
         let second_pass = match &self.engines.second {
-            Some(ear) if lang == "tr" && !unsure => Some(self.judge_second(ear, s, doubt)),
+            Some(ear) if lang == "tr" && !unsure => {
+                Some(self.judge_second(ear, s, doubt || !doubtful.is_empty()))
+            }
             _ => None,
         };
         let mut e = self.final_event(seg, &src, &lang, t_voice, &BTreeMap::new(), doubt);
         e.unsure = unsure;
+        e.doubtful.clone_from(&doubtful);
         e.second_pass = second_pass;
         self.events.push_back(e);
         if unsure {
@@ -1009,6 +1020,7 @@ impl LiveSession {
                 t_voice,
                 tr: BTreeMap::new(),
                 doubt,
+                doubtful: doubtful.clone(),
                 live: s.words.clone(),
                 samples: self.sentence_audio(s),
                 closed_at: self.received(),
@@ -1045,6 +1057,7 @@ impl LiveSession {
                 tr: BTreeMap::new(),
                 second_pass,
                 doubt,
+                doubtful,
             },
         );
         for target in targets {
@@ -1114,6 +1127,7 @@ impl LiveSession {
     fn report_skipped(&mut self, r: &Rehearing, why: SecondPass) {
         let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, r.doubt);
         e.second_pass = Some(why);
+        e.doubtful.clone_from(&r.doubtful);
         self.events.push_back(e);
     }
 
@@ -1132,13 +1146,21 @@ impl LiveSession {
         let names = NameList::new(spellings.iter().map(String::as_str));
         let (live, doubt) = decimals::recovered(&r.live, &second);
         let fixed = secondpass::correct(&live, &second, &names, &ear.words);
+        // Düzeltilen sözcük artık kuşkulu değildir.
+        let still: HashSet<&str> = fixed.split_whitespace().collect();
+        let live: Vec<Word> = live
+            .into_iter()
+            .filter(|w| still.contains(w.text.as_str()))
+            .collect();
+        let misheard = doubtful(&live, &r.lang, &second);
         r.fixed = self.with_known_names(self.written(&fixed));
-        let settled = r.doubt && !doubt;
-        r.doubt = doubt;
+        let settled = (r.doubt && !doubt) || (!r.doubtful.is_empty() && misheard.is_empty());
+        (r.doubt, r.doubtful) = (doubt, misheard);
         if r.fixed == r.src {
             if settled {
-                // İkinci dinleyiş sayıyı doğruladı: işaret kalkar.
-                let e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, false);
+                // İkinci dinleyiş sayıyı ya da sözcükleri doğruladı: işaret kalkar.
+                let mut e = self.final_event(r.seg, &r.src, &r.lang, r.t_voice, &r.tr, r.doubt);
+                e.doubtful = r.doubtful;
                 self.events.push_back(e);
             }
             return;
@@ -1173,6 +1195,7 @@ impl LiveSession {
     fn replace(&mut self, r: Rehearing) {
         let mut e = self.final_event(r.seg, &r.fixed, &r.lang, r.t_voice, &r.fixed_tr, r.doubt);
         e.corrected = true;
+        e.doubtful = r.doubtful;
         self.events.push_back(e);
         if let Some(h) = self.history.iter_mut().rev().find(|h| h.0 == r.src) {
             *h = (r.fixed, r.fixed_tr);
@@ -1316,6 +1339,7 @@ impl LiveSession {
             let p = &self.pending[&seg];
             let mut e = self.final_event(seg, &p.src, &p.lang, p.t_voice, &p.tr, p.doubt);
             e.second_pass = p.second_pass;
+            e.doubtful.clone_from(&p.doubtful);
             self.events.push_back(e);
         }
         if done {

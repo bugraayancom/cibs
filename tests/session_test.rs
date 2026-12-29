@@ -289,6 +289,32 @@ fn second_pass_replaces_a_shown_line_once() {
     assert!(events.iter().all(|e| !e.corrected));
 }
 
+/// Güveni düşük ama gerçek bir sözcük: çeviri gösterilir, satır işaretlenir.
+#[test]
+fn a_possibly_misheard_line_is_marked_until_it_is_confirmed() {
+    let go = |p, second| {
+        let events = run_with(
+            HypothesisKind::Window,
+            SPEECH.to_vec(),
+            &["en"],
+            unsure_script(p),
+            second,
+            SessionConfig::default(),
+        );
+        (*of_first(&events).last().unwrap()).clone()
+    };
+    let alone = go(0.7, None);
+    assert_eq!(alone.doubtful, ["Ankara'ya"]);
+    assert!(!alone.unsure && alone.tr.contains_key("en"));
+    assert!(go(0.9, None).doubtful.is_empty());
+    let same = go(0.7, ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8));
+    assert!(!same.corrected && same.doubtful.is_empty(), "{same:?}");
+    let fixed = go(0.7, ear("Sayın Bakan bugün Angara'ya gitmedi.", 8));
+    assert!(fixed.corrected && fixed.doubtful.is_empty(), "{fixed:?}");
+    let other = go(0.7, ear("Sayın Bakan bugün gitmedi.", 8));
+    assert_eq!(other.doubtful, ["Ankara'ya"], "{other:?}");
+}
+
 #[test]
 fn a_dropped_decimal_separator_is_reheard_or_marked() {
     // Sözcükler arası 0,65 sn: "iki [nokta] dokuz" gibi.

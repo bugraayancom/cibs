@@ -27,6 +27,15 @@ const CLEARLY_COMMON: f64 = 0.25;
 /// pencerede en düşük 0,27; Türkçe ve Farsça konuşmada ortalama 0,1.
 const LEAST_COMMON_IN_ARABIC_WINDOW: f64 = 0.2;
 
+/// Kuşkulu satır ölçüsü: en az dört harfli sözcüklerin güveninin bu değere
+/// uzaklıkları toplanır. İkinci dinleyişin de aynı yazdığı sözcük sayılmaz.
+const CLEAR_WORD: f64 = 0.92;
+/// Toplam bunu bulursa satır kuşkuludur. Meclis konuşmasında ağır yanlış
+/// satırların beşte ikisini yakalar, düzgün satırların yedide birini boşuna
+/// işaretler; daha düşük eşik yakaladığından çoğunu boşuna işaretler.
+const DOUBTFUL_LINE: f64 = 0.10;
+const LEAST_LETTERS: usize = 4;
+
 static COMMON: LazyLock<HashMap<&'static str, HashSet<&'static str>>> = LazyLock::new(|| {
     include_str!("yaygin_sozcukler.txt")
         .lines()
@@ -69,6 +78,36 @@ pub fn understood(words: &[Word], lang: &str) -> bool {
     }
     let known = common(words, lang).unwrap_or_default();
     known.len() < LEAST_WORDS_FOR_COMMON || share(&known) >= LEAST_COMMON
+}
+
+/// Yanlış duyulmuş olabilecek sözcükler; satır kuşkulu değilse boş. Eşikler
+/// Türkçe tanıyıcının güvenleriyle ölçüldü, öbür dillerde karar verilmez.
+pub fn doubtful(words: &[Word], lang: &str, reheard: &[Word]) -> Vec<String> {
+    if lang != "tr" {
+        return Vec::new();
+    }
+    let bare = |w: &Word| -> String {
+        lower(&w.text, lang)
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect()
+    };
+    let confirmed: HashSet<String> = reheard.iter().map(bare).collect();
+    let weak: Vec<(&Word, f64)> = words
+        .iter()
+        .filter_map(|w| Some((w, CLEAR_WORD - w.confidence?)))
+        .filter(|(_, short)| *short > 0.0)
+        .filter(|(w, _)| {
+            let bare = bare(w);
+            bare.chars().count() >= LEAST_LETTERS && !confirmed.contains(&bare)
+        })
+        .collect();
+    if weak.iter().map(|(_, short)| short).sum::<f64>() < DOUBTFUL_LINE {
+        return Vec::new();
+    }
+    weak.iter()
+        .map(|(w, _)| w.text.trim_matches(|c: char| !c.is_alphanumeric()).into())
+        .collect()
 }
 
 /// Güven vermeyen modellerde son sözcükleri de hatırlar: tek cümlede belli
@@ -203,6 +242,26 @@ mod tests {
         ));
         assert!(!understood(&words("تقع الجزر في المحيط.", None), "en"));
         assert!(understood(&words("تقع الجزر في المحيط.", None), "ar"));
+    }
+
+    #[test]
+    fn weak_words_make_a_line_doubtful() {
+        let line = |p: f64| {
+            let mut w = words("Köprünün bakımı salı günü bitecek.", Some(0.99));
+            w[1].confidence = Some(p);
+            w[4].confidence = Some(0.9);
+            w
+        };
+        assert!(doubtful(&line(0.9), "tr", &[]).is_empty());
+        assert_eq!(doubtful(&line(0.8), "tr", &[]), ["bakımı", "bitecek"]);
+        // İkinci dinleyiş aynı sözcüğü duyduysa kuşku kalkar.
+        let again = words("köprünün Bakımı, salı günü gitti", Some(0.9));
+        assert!(doubtful(&line(0.8), "tr", &again).is_empty());
+        // Ölçülmemiş dilde ve güven vermeyen modelde karar verilmez.
+        assert!(doubtful(&line(0.5), "de", &[]).is_empty());
+        assert!(doubtful(&words("Köprünün bakımı bitti.", None), "tr", &[]).is_empty());
+        // Kısa sözcük (ek, bağlaç) satırı tek başına işaretletmez.
+        assert!(doubtful(&words("o da ne ki", Some(0.6)), "tr", &[]).is_empty());
     }
 
     #[test]

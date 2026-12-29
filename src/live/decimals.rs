@@ -290,8 +290,48 @@ fn part(w: &Word) -> Option<(TurkishUnit, String)> {
 
 /// Tanıma modelinin söylenen "nokta"yı düşürmüş olabileceği yerler: ayracın
 /// gireceği sözcük sıraları. "iki dokuz", "sıfır beş", "on iki [..] sekiz".
-pub fn lost_separators(words: &[Word]) -> Vec<usize> {
+fn lost_separators(words: &[Word]) -> Vec<usize> {
     places(words).into_iter().map(|p| p.at).collect()
+}
+
+/// "iki nokta edinin", "altı virgül okuz": ayraç duyulmuş, ardındaki sayı
+/// yanlış yazılmış. Ayraçtan sonraki sözcüklerin sıraları. "Üç nokta var"
+/// gibi olağan sözler sayılmaz: sözcük bir sayıya bir harf uzak olmalıdır.
+fn broken_fractions(words: &[Word]) -> Vec<usize> {
+    const DIGITS: [&str; 9] = [
+        "sıfır", "iki", "dört", "altı", "yedi", "sekiz", "dokuz", "yirmi", "otuz",
+    ];
+    let bare = |w: &Word| -> String {
+        lower(&w.text, "tr")
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect()
+    };
+    let near = |w: &str| {
+        DIGITS.iter().any(|d| {
+            let head = d.chars().next().map_or(0, char::len_utf8);
+            // "edinin" ← "yedinin", "yeginin" ← "yedinin".
+            (d.len() > 3 && w.starts_with(&d[head..]))
+                || w.chars().count() >= d.chars().count()
+                    && w.chars().zip(d.chars()).filter(|(a, b)| a != b).count() == 1
+        })
+    };
+    (2..words.len())
+        .filter(|&i| {
+            let sep = bare(&words[i - 1]);
+            part(&words[i - 2]).is_some_and(|(_, ending)| ending.is_empty())
+                && is_separator(&sep)
+                && words[i].confidence.is_some()
+                && part(&words[i]).is_none()
+                && !words[i].text.starts_with(|c: char| c.is_ascii_digit())
+                && (sep == "virgül" || near(&bare(&words[i])))
+        })
+        .collect()
+}
+
+/// Cümlede eksik ya da bozuk duyulmuş bir ondalık sayı olabilir mi?
+pub fn doubtful(words: &[Word]) -> bool {
+    !lost_separators(words).is_empty() || !broken_fractions(words).is_empty()
 }
 
 /// Ayraçsız okunamayan yerlere ("üç yüz kırk dört bir milyar", "yüzde dört
@@ -435,6 +475,17 @@ pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
     };
     let heard: Vec<String> = second.iter().map(plain).collect();
     let (mut out, mut doubt) = (live.to_vec(), false);
+    for i in broken_fractions(live) {
+        let (a, sep) = (plain(&live[i - 2]), plain(&live[i - 1]));
+        let number = (0..heard.len().saturating_sub(2))
+            .filter(|&k| heard[k] == a && heard[k + 1] == sep)
+            .map(|k| &second[k + 2])
+            .find(|w| number_word(w.text.trim_matches(|c: char| !c.is_alphanumeric())).is_some());
+        match number {
+            Some(w) => out[i].text.clone_from(&w.text),
+            None => doubt = true,
+        }
+    }
     for Place { at: i, kind } in places(live).into_iter().rev() {
         let (a, b) = (plain(&live[i - 1]), plain(&live[i]));
         let found = (0..heard.len()).filter(|&k| heard[k] == a).find_map(|k| {
@@ -474,7 +525,7 @@ pub fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{lost_separators, recovered, restored};
+    use super::{doubtful, lost_separators, recovered, restored};
     use crate::live::text::Word;
     use crate::live::turkish::digits;
 
@@ -513,6 +564,26 @@ mod tests {
         ] {
             assert_eq!(lost_separators(&timed(said)), places, "{said}");
         }
+    }
+
+    #[test]
+    fn a_misheard_fraction_is_marked_or_taken_from_the_second_listener() {
+        for (said, bad) in [
+            ("oran iki nokta edinin altında", true),
+            ("oran iki virgül diyor", true),
+            ("elimizde üç nokta var", false),
+            ("iki nokta arasında", false),
+            ("bu iki nokta önemli", false),
+            ("oran iki nokta yedinin altında", false),
+        ] {
+            assert_eq!(doubtful(&timed(said)), bad, "{said}");
+        }
+        let text = |w: Vec<Word>| w.into_iter().map(|w| w.text).collect::<Vec<_>>().join(" ");
+        let live = timed("oran iki nokta edinin altında");
+        let (fixed, doubt) = recovered(&live, &timed("oran iki nokta yedinin altında"));
+        assert_eq!(text(fixed), "oran iki nokta yedinin altında");
+        assert!(!doubt);
+        assert!(recovered(&live, &timed("oran iki noktadanın altında")).1);
     }
 
     #[test]

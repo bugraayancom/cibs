@@ -55,6 +55,7 @@
          margin-inline-end: .5rem; }
   .draft .src .tail { opacity: .6; }
   .fixed { color: var(--gray); font-size: .8rem; }
+  .doubt { color: #A66300; font-size: .85rem; font-weight: 600; }
   .check { color: var(--red); font-size: .85rem; font-weight: 600; }
   .empty { color: var(--gray); }
   body.listener .tr { font-size: 1.8rem; }
@@ -142,6 +143,7 @@ function render(seg, e) {
     if (translated) { row.done = true; row.tr = e.tr; row.check = e.check || []; }
     if (e.unsure) { row.done = true; row.unsure = true; row.tr = {}; }
     if (e.corrected) row.corrected = true;
+    row.doubtful = e.doubtful || [];
   }
   row.src = e.src; row.stable = e.stable; row.lang = e.lang;
   draw(row);
@@ -180,10 +182,17 @@ function draw(row) {
     const c = document.createElement('p');
     c.className = 'check'; c.textContent = 'Seçilen dilde anlaşılamadı, çevrilmedi.';
     row.el.append(c);
-  } else if (row.corrected) {
-    const c = document.createElement('p');
-    c.className = 'fixed'; c.textContent = 'düzeltildi';
-    row.el.append(c);
+  } else {
+    if (row.corrected) {
+      const c = document.createElement('p');
+      c.className = 'fixed'; c.textContent = 'düzeltildi';
+      row.el.append(c);
+    }
+    if (row.doubtful && row.doubtful.length) {
+      const c = document.createElement('p');
+      c.className = 'doubt'; c.textContent = 'Yanlış duyulmuş olabilir: ' + row.doubtful.join(', ');
+      row.el.append(c);
+    }
   }
   const same = listener && $('listenLang').value === row.lang;
   const src = document.createElement('p');

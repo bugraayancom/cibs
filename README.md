@@ -206,7 +206,9 @@ OpenAI Whisper API'si ile uyumludur; mevcut istemciler doğrudan çalışır.
   (çeviride bulunamayan sayı uyarısı), `t_audio`, `t_wall`,
   `t_voice` (kesin cümlede son sesli an, sn). `final`, her dil hazır oldukça
   aynı `seg` ile yeniden gelir ve `tr` alanı büyür. `unsure`: söz seçilen dilde
-  anlaşılamadı, çeviri gelmez. `second_pass`: Türkçe cümlenin ikinci dinleyişi
+  anlaşılamadı, çeviri gelmez. `doubtful`: Türkçe satırda yanlış duyulmuş
+  olabilecek sözcükler (doluysa satır kuşkuludur, çevirisi yine gelir).
+  `second_pass`: Türkçe cümlenin ikinci dinleyişi
   (`waiting`, `not_needed`, `busy`, `no_memory`, `failed`). `corrected`: kesin
   satırın ikinci dinleyişle değişmiş hâli; bir `seg` için en çok bir kez gelir
 - `WS /v1/listen?lang=en` — dinleyici; yalnız istediği dilin çevirisini alır

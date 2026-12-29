@@ -251,6 +251,13 @@ fn print_event(e: &LiveEvent) {
                 };
                 r = writeln!(out, "  {lang} → {text}{mark}");
             }
+            if !e.doubtful.is_empty() {
+                r = writeln!(
+                    out,
+                    "  [yanlış duyulmuş olabilir: {}]",
+                    e.doubtful.join(", ")
+                );
+            }
             r
         }
     };
