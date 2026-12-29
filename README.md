@@ -132,6 +132,22 @@ yazılışını alır; toplantının ad listesi önce gelir.
 Seçilen dilde anlaşılamayan söz (başka dil, gürültü) işaretlenir ve çevrilmez.
 Başka dilde konuşma her zaman yakalanamaz.
 
+**Bilinen sınırlar**
+
+- Yabancı adlar: ikinci dinleyişin iki küçük modeli yalnız Türkçe bilir ve
+  kulak'ın duyduğu gibi yazdığı yabancı adları ("Velazkes") düzeltmez. Önceki
+  sürümde bu işi büyük, çok dilli bir model yapıyordu. Sesli okunan altı temiz
+  kayıtta doğru yazılan adlar Türkçede %67,3'ten %61,5'e (52 ad), İngilizce
+  çeviride %71,4'ten %62,3'e (77 ad) indi; ikisi de ölçüm payının dışındadır.
+  Çare, geçecek adları **Adlar ve terimler** kutusuna yazmaktır. Yanlış çıkan
+  adlar önceden bilinip yazılınca aynı kayıtlarda oranlar %69,2 ve %68,8 oldu;
+  bu en iyi durumdur, gerçek toplantıda adların hepsi önceden bilinmez.
+- Kuşku işareti her yanlışı yakalamaz: Meclis konuşmalarında ağır yanlış
+  satırların yarısından azını işaretler, işaretlediklerinin de yaklaşık üçte
+  biri gerçekten yanlıştır.
+- İkinci dinleyiş kuruluyken yaklaşık her beş Türkçe satırdan biri kesinleştikten
+  sonra bir kez daha değişir; çevirisi de değişir.
+
 ## Mac kurulumu
 
 ### 1. Gereksinimler
