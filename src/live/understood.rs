@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::LazyLock;
 
 use super::numex::lower;
+use super::secondpass::{is_number, key};
 use super::text::Word;
 
 /// Sözcük güvenlerinin ortalaması bundan düşükse metin uydurmadır. Doğru
@@ -28,12 +29,18 @@ const CLEARLY_COMMON: f64 = 0.25;
 const LEAST_COMMON_IN_ARABIC_WINDOW: f64 = 0.2;
 
 /// Kuşkulu satır ölçüsü: en az dört harfli sözcüklerin güveninin bu değere
-/// uzaklıkları toplanır. İkinci dinleyişin de aynı yazdığı sözcük sayılmaz.
-const CLEAR_WORD: f64 = 0.92;
-/// Toplam bunu bulursa satır kuşkuludur. Meclis konuşmasında ağır yanlış
-/// satırların beşte ikisini yakalar, düzgün satırların yedide birini boşuna
-/// işaretler; daha düşük eşik yakaladığından çoğunu boşuna işaretler.
-const DOUBTFUL_LINE: f64 = 0.10;
+/// uzaklıkları toplanır. Cümleyi yeniden dinleyen iki modelin ikisi de aynısını
+/// yazdıysa sözcük sayılmaz, hiçbiri yazmadıysa `ALONE` kat sayılır.
+const CLEAR_WORD: f64 = 0.98;
+const ALONE: f64 = 3.0;
+/// Toplam bunu aşarsa satır kuşkuludur. Meclis konuşmasında, sayı uyarısıyla
+/// birlikte, ağır yanlış satırların onda dördünü yakalar, düzgün satırların
+/// onda birini boşuna işaretler.
+const DOUBTFUL_LINE: f64 = 0.2;
+/// Yeniden dinlenmemiş satırda: üçte biri, boşuna on ikide bir.
+const DOUBTFUL_UNHEARD: f64 = 0.42;
+/// İşarette adı geçecek sözcüğün güveni en çok bu kadardır.
+const WEAK_WORD: f64 = 0.92;
 const LEAST_LETTERS: usize = 4;
 
 static COMMON: LazyLock<HashMap<&'static str, HashSet<&'static str>>> = LazyLock::new(|| {
@@ -86,28 +93,38 @@ pub fn doubtful(words: &[Word], lang: &str, reheard: &[&[Word]]) -> Vec<String> 
     if lang != "tr" {
         return Vec::new();
     }
-    let bare = |w: &Word| -> String {
-        lower(&w.text, lang)
-            .chars()
-            .filter(|c| c.is_alphanumeric())
-            .collect()
-    };
-    let confirmed: HashSet<String> = reheard.iter().copied().flatten().map(bare).collect();
-    let weak: Vec<(&Word, f64)> = words
+    let heard: Vec<String> = reheard
         .iter()
-        .filter_map(|w| Some((w, CLEAR_WORD - w.confidence?)))
-        .filter(|(_, short)| *short > 0.0)
-        .filter(|(w, _)| {
-            let bare = bare(w);
-            bare.chars().count() >= LEAST_LETTERS && !confirmed.contains(&bare)
-        })
+        .map(|w| w.iter().map(|w| key(&w.text)).collect())
         .collect();
-    if weak.iter().map(|(_, short)| short).sum::<f64>() < DOUBTFUL_LINE {
-        return Vec::new();
+    let mut total = 0.0;
+    let mut named = Vec::new();
+    for w in words {
+        let (Some(p), key) = (w.confidence, key(&w.text)) else {
+            continue;
+        };
+        if p >= CLEAR_WORD || key.chars().count() < LEAST_LETTERS || is_number(&w.text) {
+            continue;
+        }
+        let agree = heard.iter().filter(|h| h.contains(&key)).count();
+        if agree > 1 {
+            continue;
+        }
+        let alone = !heard.is_empty() && agree == 0;
+        total += (CLEAR_WORD - p) * if alone { ALONE } else { 1.0 };
+        if alone || p < WEAK_WORD {
+            let text = w.text.trim_matches(|c: char| !c.is_alphanumeric());
+            named.push(text.to_string());
+        }
     }
-    weak.iter()
-        .map(|(w, _)| w.text.trim_matches(|c: char| !c.is_alphanumeric()).into())
-        .collect()
+    let most = match heard.is_empty() {
+        true => DOUBTFUL_UNHEARD,
+        false => DOUBTFUL_LINE,
+    };
+    if total <= most {
+        named.clear();
+    }
+    named
 }
 
 /// Güven vermeyen modellerde son sözcükleri de hatırlar: tek cümlede belli
@@ -252,16 +269,19 @@ mod tests {
             w[4].confidence = Some(0.9);
             w
         };
-        assert!(doubtful(&line(0.9), "tr", &[]).is_empty());
-        assert_eq!(doubtful(&line(0.8), "tr", &[]), ["bakımı", "bitecek"]);
-        // İkinci dinleyiş aynı sözcüğü duyduysa kuşku kalkar.
-        let again = words("köprünün Bakımı, salı günü gitti", Some(0.9));
-        assert!(doubtful(&line(0.8), "tr", &[&again]).is_empty());
+        assert!(doubtful(&line(0.8), "tr", &[]).is_empty());
+        assert_eq!(doubtful(&line(0.6), "tr", &[]), ["bakımı", "bitecek"]);
+        // Yeniden dinleyenlerin ikisi de duyduysa kuşku kalkar, hiçbiri
+        // duymadıysa büyür.
+        let same = words("köprünün Bakımı, salı günü bitecek", None);
+        let other = words("köprünün baktı salı günü bitecek", None);
+        assert!(doubtful(&line(0.6), "tr", &[&same, &same]).is_empty());
+        assert_eq!(doubtful(&line(0.8), "tr", &[&other, &other]), ["bakımı"]);
         // Ölçülmemiş dilde ve güven vermeyen modelde karar verilmez.
         assert!(doubtful(&line(0.5), "de", &[]).is_empty());
         assert!(doubtful(&words("Köprünün bakımı bitti.", None), "tr", &[]).is_empty());
-        // Kısa sözcük (ek, bağlaç) satırı tek başına işaretletmez.
-        assert!(doubtful(&words("o da ne ki", Some(0.6)), "tr", &[]).is_empty());
+        // Kısa sözcük (ek, bağlaç) ve sayı satırı işaretletmez.
+        assert!(doubtful(&words("o da ne ki beş yüz", Some(0.5)), "tr", &[]).is_empty());
     }
 
     #[test]

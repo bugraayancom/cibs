@@ -352,6 +352,12 @@ fn phrase(t: &str, words: &[(usize, usize)], first: usize) -> Phrase {
     }
 }
 
+fn is_large(w: &str) -> bool {
+    ["milyon", "milyar", "trilyon"]
+        .iter()
+        .any(|s| w.starts_with(s))
+}
+
 fn whole_numbers(t: &str) -> String {
     let words: Vec<(usize, usize)> = re!(r"[^\W\d_]+")
         .find_iter(t)
@@ -366,7 +372,9 @@ fn whole_numbers(t: &str) -> String {
         let before = i.checked_sub(1).and_then(word).unwrap_or_default();
         let after = word(i + p.words).unwrap_or_default();
         // "3 bin": rakamdan sonra gelen çarpan zaten yazılmıştır.
-        let after_digit = re!(r"\d ?$").is_match(&t[..words[i].0]);
+        // "5,1 iki bin yirmi dört yılında" ise yeni bir sayıdır.
+        let scale = word(i).is_some_and(|w| w == "yüz" || w.starts_with("bin") || is_large(&w));
+        let after_digit = scale && re!(r"\d ?$").is_match(&t[..words[i].0]);
         let lone_scale = p.words == 1 && p.value >= 1_000 && p.value % 1_000 == 0;
         let idiom = p.words == 1
             && match p.value {
@@ -497,6 +505,10 @@ mod tests {
         assert_eq!(
             digits("elli altı milyar sekiz milyar lira"),
             "56 milyar 8 milyar lira"
+        );
+        assert_eq!(
+            digits("yüzde beş virgül bir iki bin yirmi dört yılında arttı"),
+            "yüzde 5,1 2024 yılında arttı"
         );
         // Anlamsız söz taşmaya yol açmaz.
         digits("üç yüz trilyon milyar milyar milyon");

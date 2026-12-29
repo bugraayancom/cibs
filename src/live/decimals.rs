@@ -329,9 +329,33 @@ fn broken_fractions(words: &[Word]) -> Vec<usize> {
         .collect()
 }
 
+/// "elli altı milyar sekiz milyar": aynı çarpan art arda iki kez. Çoğunlukla
+/// "elli altı virgül sekiz milyar" yanlış duyulmuştur.
+fn repeated_scale(words: &[Word]) -> bool {
+    let mut before: Option<f64> = None;
+    let mut last_was_number = false;
+    for w in words {
+        match part(w) {
+            Some((TurkishUnit::Scale(s), ending)) if s >= 1e6 => {
+                if last_was_number && before == Some(s) {
+                    return true;
+                }
+                let goes_on = ending.is_empty() && !w.text.ends_with([',', '.', ';', '?', '!']);
+                before = Some(s).filter(|_| goes_on);
+                last_was_number = false;
+            }
+            Some((TurkishUnit::Number(_), ending)) if ending.is_empty() => last_was_number = true,
+            _ => (before, last_was_number) = (None, false),
+        }
+    }
+    false
+}
+
 /// Cümlede eksik ya da bozuk duyulmuş bir ondalık sayı olabilir mi?
 pub fn doubtful(words: &[Word]) -> bool {
-    !lost_separators(words).is_empty() || !broken_fractions(words).is_empty()
+    !lost_separators(words).is_empty()
+        || !broken_fractions(words).is_empty()
+        || repeated_scale(words)
 }
 
 /// Ayraçsız okunamayan yerlere ("üç yüz kırk dört bir milyar", "yüzde dört
@@ -488,7 +512,7 @@ fn recovered(live: &[Word], second: &[Word]) -> (Vec<Word>, bool) {
             .collect()
     };
     let heard: Vec<String> = second.iter().map(plain).collect();
-    let (mut out, mut doubt) = (live.to_vec(), false);
+    let (mut out, mut doubt) = (live.to_vec(), repeated_scale(live));
     for i in broken_fractions(live) {
         let (a, sep) = (plain(&live[i - 2]), plain(&live[i - 1]));
         let number = (0..heard.len().saturating_sub(2))
@@ -609,6 +633,10 @@ mod tests {
             ("iki nokta arasında", false),
             ("bu iki nokta önemli", false),
             ("oran iki nokta yedinin altında", false),
+            ("elli altı milyar sekiz milyar lira", true),
+            ("elli milyar sekiz milyon lira", false),
+            ("elli milyar, sekiz milyar", false),
+            ("beş milyara sekiz milyar", false),
         ] {
             assert_eq!(doubtful(&timed(said)), bad, "{said}");
         }

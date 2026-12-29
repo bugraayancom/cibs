@@ -166,7 +166,15 @@ pub fn respell(words: &mut [Word], speller: &[Word]) {
         for w in &mut words[from..to] {
             let mark = |c: char| matches!(c, '.' | ',' | '?' | '!' | ';' | ':');
             if bare_line {
-                w.text.clone_from(&speller[j].text);
+                // "iki bin, üç yüz": duraklama virgülü sayıyı bölmesin.
+                let inside = numeric(&w.text) && j + 1 < speller.len();
+                let text = &speller[j].text;
+                let kept = if inside {
+                    text.trim_end_matches(mark)
+                } else {
+                    text
+                };
+                w.text = kept.to_string();
             } else if w.confidence.is_none() && !starts_upper(&w.text) && name(j) {
                 let tail = w.text.trim_start_matches(|c| !mark(c)).to_string();
                 w.text = format!("{}{tail}", speller[j].text.trim_end_matches(mark));
@@ -255,6 +263,9 @@ mod tests {
         let mut line = words("bugün ankarada yağmur sürüyor yarın açık");
         respell(&mut line, &speller);
         assert_eq!(text(&line), "Bugün Ankara'da, yağmur sürüyor Yarın açık.");
+        let mut sum = words("tutar iki bin üç yüz lira");
+        respell(&mut sum, &words("Tutar iki bin, üç yüz lira."));
+        assert_eq!(text(&sum), "Tutar iki bin üç yüz lira.");
         // Düzgün yazılmış cümlede yalnız oylamayla giren ad değişir.
         let mut own = words("Bugün ankarada, yağmur var.");
         for w in &mut own {

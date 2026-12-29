@@ -302,15 +302,15 @@ fn a_possibly_misheard_line_is_marked_until_it_is_confirmed() {
         );
         (*of_first(&events).last().unwrap()).clone()
     };
-    let alone = go(0.7, None);
+    let alone = go(0.5, None);
     assert_eq!(alone.doubtful, ["gitmedi"]);
     assert!(!alone.unsure && alone.tr.contains_key("en"));
     assert!(go(0.9, None).doubtful.is_empty());
-    let same = go(0.7, ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8));
+    let same = go(0.5, ear("Sayın Bakan bugün Ankara'ya gitmedi.", 8));
     assert!(!same.corrected && same.doubtful.is_empty(), "{same:?}");
-    let fixed = go(0.7, ear("Sayın Bakan bugün Ankara'ya gelmedi.", 8));
+    let fixed = go(0.5, ear("Sayın Bakan bugün Ankara'ya gelmedi.", 8));
     assert!(fixed.corrected && fixed.doubtful.is_empty(), "{fixed:?}");
-    let other = go(0.7, ear("Sayın Bakan bugün Ankara'ya.", 8));
+    let other = go(0.5, ear("Sayın Bakan bugün Ankara'ya.", 8));
     assert_eq!(other.doubtful, ["gitmedi"], "{other:?}");
 }
 
