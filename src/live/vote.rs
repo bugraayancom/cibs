@@ -10,9 +10,9 @@ use super::secondpass::{is_number, key, starts_upper};
 use super::text::Word;
 
 /// `s`nin `k`den ayrıldığı bir yer: `k`deki aralık ve `s`nin sözcükleri.
-type Change = (usize, usize, Vec<String>);
+pub(super) type Change = (usize, usize, Vec<String>);
 
-fn changes(k: &[String], s: &[String]) -> Vec<Change> {
+pub(super) fn changes(k: &[String], s: &[String]) -> Vec<Change> {
     let head = k.iter().zip(s).take_while(|(a, b)| a == b).count();
     let tail = k[head..]
         .iter()

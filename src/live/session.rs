@@ -1152,6 +1152,7 @@ impl LiveSession {
         vote::respell(&mut voted, &heard.second);
         let (line, mut doubt) = decimals::settled(&voted, &heard.first, &heard.second);
         let others = [heard.first.as_slice(), heard.second.as_slice()];
+        let line = misheard::heard_places(&line, &others, &ear.words);
         let fixed = secondpass::correct(&line, &others, &names, &ear.words);
         r.fixed = self.with_known_names(self.written(&fixed));
         // İkisi aynı, ama ekrandakinden başka bir sayı duydu; ya da büyük

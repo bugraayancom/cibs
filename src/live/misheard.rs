@@ -9,9 +9,10 @@ use std::sync::LazyLock;
 
 use super::places;
 use super::secondpass::{
-    alike_sounds, bare, is_number, low, sound, splits, starts_upper, WordList,
+    alike_sounds, bare, is_number, key, low, sound, splits, starts_upper, WordList,
 };
-use super::text::ends_sentence;
+use super::text::{ends_sentence, Word};
+use super::vote;
 
 /// Ardından yer belirtisi ("ilçesi", "Valiliği") gelen sözcüğü yer adına
 /// çevirmek için en az ses benzerliği.
@@ -206,6 +207,94 @@ fn clipped(word: &str) -> Option<String> {
     None
 }
 
+/// Listedeki ad, onu duyan tek dinleyenin sözüyle bu kadar benzeyen canlı
+/// sözcüğün yerine geçer; iki dinleyen de duyduysa daha azı yeter.
+const HEARD_ALIKE: f64 = 0.7;
+const BOTH_HEARD_ALIKE: f64 = 0.55;
+const LEAST_LETTERS_HEARD: usize = 4;
+
+/// Yazım benzerliği, 0-1.
+fn alike(a: &str, b: &str) -> f64 {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let up = row[j + 1];
+            row[j + 1] = (diagonal + usize::from(x != y)).min(up + 1).min(row[j] + 1);
+            diagonal = up;
+        }
+    }
+    1.0 - row[b.len()] as f64 / a.len().max(b.len()).max(1) as f64
+}
+
+/// Dinleyenlerden biri aynı yerde bilinen bir yer, kurum ya da kısaltma
+/// duyduysa ("Niğde") ve canlı modelin sözcüğü ona benzeyen, bilinmeyen bir
+/// sözcükse ("Nide") ya da adın bölünmüşüyse ("Gazi Paşa") o ad yazılır.
+/// Öbür dinleyen canlı sözcüğü doğruluyorsa dokunulmaz.
+pub fn heard_places(live: &[Word], others: &[&[Word]], words: &WordList) -> Vec<Word> {
+    let keys = |w: &[Word]| w.iter().map(|w| key(&w.text)).collect::<Vec<_>>();
+    let own = keys(live);
+    let heard: Vec<Vec<String>> = others.iter().map(|o| keys(o)).collect();
+    let mut found: Vec<(usize, usize, String)> = Vec::new();
+    for (l, other) in heard.iter().enumerate() {
+        for (x, y, new) in vote::changes(&own, other) {
+            let named = |w: &String| places::listed(w).is_some();
+            if own[x..y].iter().any(named) {
+                continue;
+            }
+            for word in &new {
+                let Some((name, ending)) = places::listed(word) else {
+                    continue;
+                };
+                // Büyük harf de yazan dinleyen adı küçük yazdıysa o sözcüktür.
+                let cased = others[l].iter().any(|w| starts_upper(&w.text));
+                let upper = |w: &&Word| key(&w.text) == *word && starts_upper(&w.text);
+                if name.chars().count() < LEAST_LETTERS_HEARD
+                    || cased && !others[l].iter().any(|w| upper(&w))
+                {
+                    continue;
+                }
+                let both = heard.iter().filter(|h| h.contains(word)).count() > 1;
+                let least = if both { BOTH_HEARD_ALIKE } else { HEARD_ALIKE };
+                let best = (x..y)
+                    .flat_map(|i| (i + 1..=y.min(i + 2)).map(move |j| (i, j)))
+                    .map(|(i, j)| (alike(&own[i..j].concat(), word), i, j))
+                    .max_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((score, i, j)) = best.filter(|b| b.0 >= least) else {
+                    continue;
+                };
+                let split = j - i > 1 && score > 0.9;
+                let strange = live[i..j]
+                    .iter()
+                    .any(|w| !known(&low(&bare(&w.text)), words));
+                let confirmed = heard
+                    .iter()
+                    .enumerate()
+                    .any(|(k, h)| k != l && !split && own[i..j].iter().all(|w| h.contains(w)));
+                let number = live[i..j].iter().any(|w| is_number(&w.text));
+                let free = found.iter().all(|f| j <= f.0 || f.1 <= i);
+                if !(split || strange) || confirmed || number || !free {
+                    continue;
+                }
+                let tail = |c: char| !c.is_alphanumeric();
+                let last = &live[j - 1].text;
+                let mark = &last[last.trim_end_matches(tail).len()..];
+                let tick = if ending.is_empty() { "" } else { "'" };
+                found.push((i, j, format!("{name}{tick}{ending}{mark}")));
+            }
+        }
+    }
+    found.sort_by_key(|f| std::cmp::Reverse(f.0));
+    let mut out = live.to_vec();
+    for (i, j, name) in found {
+        let word = Word::new(name, live[i].start, live[j - 1].end);
+        out.splice(i..j, [word]);
+    }
+    out
+}
+
 /// Satırdaki yanlış duyulmuş yer adlarını ve kısaltmaları düzeltir.
 pub fn repair(text: &str, words: &WordList) -> String {
     let tokens: Vec<&str> = text.split_whitespace().collect();
@@ -280,5 +369,48 @@ mod tests {
         assert_eq!(fix("te be me me toplandı"), "TBMM toplandı");
         assert_eq!(fix("tebememe'de söz aldı"), "TBMM'de söz aldı");
         assert_eq!(fix("ve de bir gün"), "ve de bir gün");
+    }
+
+    #[test]
+    fn a_place_one_listener_heard_replaces_an_unknown_word_like_it() {
+        let words = |t: &str| -> Vec<Word> {
+            let w = t.split_whitespace();
+            w.map(|w| Word::new(w, 0.0, 0.0)).collect()
+        };
+        let list = WordList::parse("bugün\ngeldi\ngazi\npaşa\nkaya\ndün\nadam");
+        let heard = |live: &str, a: &str, b: &str| {
+            let (a, b) = (words(a), words(b));
+            let out = heard_places(&words(live), &[&a, &b], &list);
+            let out: Vec<String> = out.into_iter().map(|w| w.text).collect();
+            out.join(" ")
+        };
+        assert_eq!(
+            heard(
+                "Bugün Yozgal'a geldi.",
+                "bugün yozgal geldi",
+                "Bugün Yozgat'a geldi."
+            ),
+            "Bugün Yozgat'a geldi."
+        );
+        assert_eq!(
+            heard(
+                "Dün Gazi Paşa'da, bugün",
+                "dün gazipaşada bugün",
+                "Dün Gazi Paşa'da bugün"
+            ),
+            "Dün Gazipaşa'da, bugün"
+        );
+        // Bilinen sözcük, benzemeyen sözcük, öbür dinleyenin doğruladığı sözcük.
+        for (live, a, b) in [
+            ("Dün adam geldi.", "dün adam geldi", "Dün Adana geldi."),
+            (
+                "Dün Merkezof geldi.",
+                "dün merkez geldi",
+                "Dün Kayseri geldi.",
+            ),
+            ("Dün Yozgal geldi.", "dün yozgal geldi", "Dün Yozgat geldi."),
+        ] {
+            assert_eq!(heard(live, a, b), live);
+        }
     }
 }

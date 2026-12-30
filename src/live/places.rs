@@ -137,6 +137,20 @@ pub(super) fn province(w: &str) -> bool {
         })
 }
 
+/// Sözcük, sıradan bir sözcükle karışmayan tek sözcüklü bir yer, kurum ya da
+/// kısaltma mı? Adın düzgün yazılışı ve sözcükteki eki.
+pub(super) fn listed(w: &str) -> Option<(&'static str, String)> {
+    let plain = normalize(w);
+    let found = keys(&plain).find_map(|(key, _)| {
+        let sure = |e: &&Entry| e.words.len() == 1 && !e.ambiguous;
+        let entry = LIST.get(key)?.iter().find(sure)?;
+        let letters = w.chars().filter(|c| c.is_alphanumeric());
+        let ending = letters.skip(key.chars().count()).collect();
+        Some((entry.term.get("tr")?, ending))
+    });
+    found
+}
+
 /// Sözcük (eksiz) bir il ya da ilçe adı mı?
 pub(super) fn is_town(w: &str) -> bool {
     LIST.get(&normalize(w)).is_some_and(|entries| {
