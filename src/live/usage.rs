@@ -95,6 +95,32 @@ pub fn tidy(translation: &str, target: &str, text: &str, source: &str) -> String
     out
 }
 
+/// Ülkenin resmî İngilizce adı "Türkiye"dir: "Turkey's" → "Türkiye's".
+/// "Turkish" ve kuş olan "turkey" (kaynakta "hindi") kalır.
+pub fn official_country(translation: String, target: &str, text: &str, source: &str) -> String {
+    if target != "en" || !re!(r"(?i)\bturkey\b").is_match(&translation) {
+        return translation;
+    }
+    let named = re!(r"(?i)t[üu]rkiye|turkei|turquie|turquía|turquia|turchia|турци|ترك|土耳其");
+    let bird = re!(
+        r"(?i)\bhindi(?:ler|si|yi|ye|nin|den|den|li)?(?:\b|')|truthahn|truthähn|\bputen?|dinde|pavo|tacchin|peru\b|индейк|индюш|رومي|火鸡"
+    );
+    let (named, bird) = (named.is_match(text), bird.is_match(text));
+    if bird && !named || !named && source != "tr" {
+        return translation;
+    }
+    re!(r"\b(?:Turkey|TURKEY|turkey)\b")
+        .replace_all(&translation, |c: &Captures| match &c[0] {
+            "TURKEY" => "TÜRKİYE".to_string(),
+            // Küçük harfle ancak kaynakta ülke geçiyor, kuş geçmiyorsa.
+            "turkey" if !named || bird => "turkey".to_string(),
+            // "Turkey prices ...": cümle başındaki büyük harf ülkeyi göstermez.
+            t if bird && c.get(0).is_some_and(|m| m.start() == 0) => t.to_string(),
+            _ => "Türkiye".to_string(),
+        })
+        .into_owned()
+}
+
 /// Hızlı modelin "lira"da bozduğu ek: "турецких ли.", "турецких лий", "Lra".
 pub fn whole_lira(translation: String, target: &str) -> String {
     let fixed = match target {
@@ -254,6 +280,58 @@ pub fn wrong_currencies(text: &str, source: &str, translation: &str, target: &st
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_country_has_its_official_name_in_english_only() {
+        for (source, from, to) in [
+            (
+                "Türkiye büyüdü.",
+                "Turkey's economy grew in Turkey.",
+                "Türkiye's economy grew in Türkiye.",
+            ),
+            (
+                "Türkiye'de Türk lirası",
+                "Turkish lira in Turkey",
+                "Turkish lira in Türkiye",
+            ),
+            (
+                "Ülkemizin ihracatı",
+                "Turkey’s exports",
+                "Türkiye’s exports",
+            ),
+            (
+                "Türkiye hedefte.",
+                "The target has turkey.",
+                "The target has Türkiye.",
+            ),
+            (
+                "Hindi fiyatları arttı.",
+                "Turkey prices rose.",
+                "Turkey prices rose.",
+            ),
+            (
+                "Türkiye'de hindi eti",
+                "Turkey meat, turkey eggs in Turkey",
+                "Turkey meat, turkey eggs in Türkiye",
+            ),
+            (
+                "Türkiye Varlık Fonu",
+                "Turkey Wealth Fund",
+                "Türkiye Wealth Fund",
+            ),
+        ] {
+            assert_eq!(official_country(from.into(), "en", source, "tr"), to);
+        }
+        let same = |t: &str, target: &str, text: &str, source: &str| {
+            assert_eq!(official_country(t.into(), target, text, source), t);
+        };
+        same("Turkey", "de", "Türkiye", "tr");
+        same("Turkey was served.", "en", "Подали индейку.", "ru");
+        assert_eq!(
+            official_country("in Turkey".into(), "en", "в Турции", "ru"),
+            "in Türkiye"
+        );
+    }
 
     #[test]
     fn plain_lira_is_spelled_out_with_its_ending() {

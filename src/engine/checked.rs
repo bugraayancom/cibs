@@ -1,10 +1,10 @@
 //! Denetimli çeviri: cümleyi o yön için daha iyi olan modele çevirtir, sayıları
-//! ve adları kaynakla karşılaştırır, tutmuyorsa başka yazımla ya da öbür
-//! modelle yeniden dener ve en az hatalı olanı verir.
+//! ve adları kaynakla karşılaştırır, tutmuyorsa ya da çeviride uydurma bir kişi
+//! varsa başka yazımla ya da öbür modelle yeniden dener, en az hatalıyı verir.
 
 use super::{Cancel, MtContext, PivotCache, TextTranslator};
 use crate::error::Result;
-use crate::live::{amounts, names, numex, usage};
+use crate::live::{amounts, names, numex, persons, usage};
 
 /// Güçlü modelin Türkçe-İngilizce ayağı COMET puanını 20 yönün 17'sinde %95
 /// aralığın dışında yükseltti (yön başına 201-213 cümle, FLEURS + NTREX);
@@ -34,10 +34,27 @@ pub struct CheckedTranslator {
     pivots: PivotCache,
 }
 
-/// Bir çeviri adayı ve kusurları: (tutmayan sayı, kayıp ad).
+/// Çevirinin kusurları, en ağırı önce.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Faults {
+    /// Kaynakta olmayan kişi adı.
+    invented: usize,
+    /// Tutmayan sayı.
+    numbers: usize,
+    /// Kayıp ad.
+    lost: usize,
+}
+
 struct Candidate {
     text: String,
-    faults: (usize, usize),
+    faults: Faults,
+}
+
+/// Modelin yazdığı ve İngilizce ara metinde uydurduğu kişi adı sayısı: ad
+/// Arapçada ya da Almancada tanınmasa da burada tanınır.
+struct Raw {
+    text: String,
+    invented: usize,
 }
 
 impl CheckedTranslator {
@@ -71,11 +88,24 @@ impl CheckedTranslator {
         target: &str,
         context: &MtContext,
         cancel: &Cancel,
-    ) -> Result<String> {
+    ) -> Result<Raw> {
+        let strangers =
+            |t: &str, lang: &str| persons::invented(text, source, t, lang, &context.terms).len();
         let Some(strong) = self.strong.as_mut().filter(|_| route != Route::Base) else {
             let out = self.base.translate(text, source, target, context, cancel)?;
             let out = usage::tidy(&out, target, text, source);
-            return Ok(usage::whole_lira(out, target));
+            let known = context.draft || source != "tr" || target == PIVOT;
+            let invented = match known || !self.base.supports(source, PIVOT) {
+                true => 0,
+                false => {
+                    let pivot = self.base.translate(text, source, PIVOT, context, cancel)?;
+                    strangers(&pivot, PIVOT)
+                }
+            };
+            return Ok(Raw {
+                text: usage::whole_lira(out, target),
+                invented,
+            });
         };
         let (first, second) = match route {
             Route::BaseThenStrong => (&mut self.base, strong),
@@ -102,14 +132,30 @@ impl CheckedTranslator {
             }
         };
         if whole {
-            return Ok(pivot);
+            return Ok(Raw {
+                text: pivot,
+                invented: 0,
+            });
         }
+        let invented = match middle == PIVOT {
+            true => strangers(&pivot, PIVOT),
+            false => 0,
+        };
         if cancel.is_cancelled() {
             return Err(crate::Error::Cancelled);
         }
         let out = second.translate(&pivot, PIVOT, target, context, cancel)?;
-        Ok(usage::whole_lira(out, target))
+        Ok(Raw {
+            text: usage::whole_lira(out, target),
+            invented,
+        })
     }
+}
+
+/// Kod sözcükleri ya da kısa sayılar yerine asılları konmuş çeviri.
+fn restored(raw: Raw, restore: impl Fn(&str) -> Option<String>) -> Option<Raw> {
+    let text = restore(&raw.text)?;
+    Some(Raw { text, ..raw })
 }
 
 impl TextTranslator for CheckedTranslator {
@@ -138,7 +184,7 @@ impl TextTranslator for CheckedTranslator {
         let base_ok = self.base.supports(source, target);
         let strong_first =
             strong_ok && !context.draft && (!base_ok || !NO_GAIN.contains(&(source, target)));
-        let mut run = |strong: bool, text: &str| -> Result<String> {
+        let mut run = |strong: bool, text: &str| -> Result<Raw> {
             let route = strong_route.filter(|_| strong).unwrap_or(Route::Base);
             self.run(route, text, source, target, context, cancel)
         };
@@ -153,20 +199,22 @@ impl TextTranslator for CheckedTranslator {
             }
             r => r?,
         };
-        let judge = |t: String| {
-            let t = usage::own_currency(t, target, text, source);
+        let judge = |raw: Raw| {
+            let t = usage::own_currency(raw.text, target, text, source);
             let t = amounts::repaired(text, source, &t, target);
+            let invented = persons::invented(text, source, &t, target, &context.terms).len();
             Candidate {
-                faults: (
-                    numex::compare(text, source, &t, target).count()
+                faults: Faults {
+                    invented: raw.invented.max(invented),
+                    numbers: numex::compare(text, source, &t, target).count()
                         + usage::wrong_currencies(text, source, &t, target),
-                    names::lost(&context.terms, &t, target).len(),
-                ),
-                text: t,
+                    lost: names::lost(&context.terms, &t, target).len(),
+                },
+                text: usage::official_country(t, target, text, source),
             }
         };
         let mut best = judge(first);
-        if context.draft || best.faults == (0, 0) {
+        if best.faults == Faults::default() || context.draft && best.faults.invented == 0 {
             return Ok(best.text);
         }
 
@@ -174,7 +222,37 @@ impl TextTranslator for CheckedTranslator {
         let mut spelling = text.to_string();
         let mut model = first_is_strong;
         let other_ok = if first_is_strong { base_ok } else { strong_ok };
-        if best.faults.0 > 0 {
+        if best.faults.invented > 0 {
+            let plain = persons::without_honorific(text);
+            let other_ok = other_ok && !context.draft;
+            let tries = [
+                plain.as_deref().map(|t| (first_is_strong, t)),
+                other_ok.then_some((!first_is_strong, text)),
+                plain
+                    .as_deref()
+                    .filter(|_| other_ok)
+                    .map(|t| (!first_is_strong, t)),
+            ];
+            for (m, t) in tries.into_iter().flatten() {
+                let Ok(out) = run(m, t) else { continue };
+                let c = judge(out);
+                if c.faults < best.faults {
+                    best = c;
+                    (model, spelling) = (m, t.to_string());
+                }
+                if best.faults.invented == 0 {
+                    break;
+                }
+            }
+        }
+        if context.draft {
+            // Taslakta uydurma ad hiç gösterilmez: kesin çeviri birazdan gelir.
+            return match best.faults.invented {
+                0 => Ok(best.text),
+                _ => Err(crate::Error::Cancelled),
+            };
+        }
+        if best.faults.numbers > 0 {
             let respelled = numex::respelled(text, source);
             let tries = [
                 respelled.as_deref().map(|t| (first_is_strong, t)),
@@ -185,7 +263,7 @@ impl TextTranslator for CheckedTranslator {
                     .map(|t| (!first_is_strong, t)),
             ];
             for (m, t) in tries.into_iter().flatten() {
-                if best.faults.0 == 0 {
+                if best.faults.numbers == 0 {
                     break;
                 }
                 let Ok(out) = run(m, t) else { continue };
@@ -198,23 +276,23 @@ impl TextTranslator for CheckedTranslator {
         }
         // Sayıyı hiçbir yazımıyla taşıyamadıysa cümle kısa sayılarla çevrilir,
         // asılları çeviride yerine konur.
-        if let Some(short) = amounts::stand_ins(text, source).filter(|_| best.faults.0 > 0) {
+        if let Some(short) = amounts::stand_ins(text, source).filter(|_| best.faults.numbers > 0) {
             for m in [Some(model), other_ok.then_some(!model)]
                 .into_iter()
                 .flatten()
             {
-                let restored = run(m, &short.text)
+                let whole = run(m, &short.text)
                     .ok()
-                    .and_then(|t| short.restore(&t, target));
-                if let Some(c) = restored.map(&judge).filter(|c| c.faults < best.faults) {
+                    .and_then(|r| restored(r, |t| short.restore(t, target)));
+                if let Some(c) = whole.map(&judge).filter(|c| c.faults < best.faults) {
                     best = c;
-                    if best.faults.0 == 0 {
+                    if best.faults.numbers == 0 {
                         break;
                     }
                 }
             }
         }
-        if best.faults.1 > 0 {
+        if best.faults.lost > 0 {
             let lost = names::lost(&context.terms, &best.text, target);
             // Kısa cümlede kod sözcüğü de bozulabilir ("Zarnik" → "Zernik");
             // o zaman bir kez de başka kodla denenir.
@@ -226,10 +304,10 @@ impl TextTranslator for CheckedTranslator {
                     .into_iter()
                     .flatten()
                 {
-                    let restored = run(m, &coded.text)
+                    let whole = run(m, &coded.text)
                         .ok()
-                        .and_then(|t| coded.restore(&t, target));
-                    if let Some(c) = restored.map(&judge).filter(|c| c.faults < best.faults) {
+                        .and_then(|r| restored(r, |t| coded.restore(t, target)));
+                    if let Some(c) = whole.map(&judge).filter(|c| c.faults < best.faults) {
                         best = c;
                         break 'tries;
                     }
@@ -355,5 +433,36 @@ mod tests {
             go(&mut c, "Kıvanç Ateş konuştu", "en", ""),
             "Kıvanç Fire konuştu"
         );
+    }
+
+    #[test]
+    fn an_invented_minister_is_translated_again() {
+        const NAMED: (&str, &str) = ("Sayın Bakanımız", "Minister Çavuşoğlu");
+        let line = "Sayın Bakanımız geldi";
+        // Aynı model, "Sayın"sız yazımla.
+        let mut c = CheckedTranslator::new(base(&[NAMED, ("Bakanımız", "Our minister")]), None);
+        assert_eq!(go(&mut c, line, "en", ""), "Our minister geldi");
+        // Öbür model.
+        const AGAIN: (&str, &str) = ("Bakanımız", "Minister Yıldırım");
+        let mut c = CheckedTranslator::new(
+            base(&[("Sayın Bakanımız", "The minister")]),
+            strong(&[NAMED, AGAIN]),
+        );
+        assert_eq!(go(&mut c, line, "en", ""), "The minister geldi");
+        // Ad yalnız İngilizce ara metinde tanınıyor.
+        let mut c = CheckedTranslator::new(
+            base(&[("Çavuşoğlu", "X"), ("Sayın Bakanımız", "Y")]),
+            strong(&[NAMED, ("Bakanımız", "Our minister")]),
+        );
+        assert_eq!(go(&mut c, line, "de", ""), "Our minister geldi");
+        // İkisi de uyduruyor: kesin satır kalır, taslak gösterilmez.
+        let mut c = CheckedTranslator::new(base(&[NAMED, AGAIN]), strong(&[NAMED, AGAIN]));
+        assert_eq!(go(&mut c, line, "en", ""), "Minister Çavuşoğlu geldi");
+        let draft = MtContext {
+            draft: true,
+            ..MtContext::default()
+        };
+        let out = c.translate(line, "tr", "en", &draft, &Cancel::default());
+        assert!(matches!(out, Err(Error::Cancelled)));
     }
 }

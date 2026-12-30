@@ -54,6 +54,9 @@ pub struct LiveEvent {
     /// Sayıları kaynakla tutmayan (eksik ya da fazla) hedef diller.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub check: Vec<String>,
+    /// Çevirisinde kaynakta geçmeyen bir kişi adı bulunan hedef diller.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub check_names: Vec<String>,
     /// Metin seçilen dilde anlaşılamadı (başka dil, gürültü): çevrilmez.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unsure: bool,

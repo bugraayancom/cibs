@@ -244,12 +244,16 @@ fn print_event(e: &LiveEvent) {
             let fixed = if e.corrected { "[düzeltildi] " } else { "" };
             let mut r = write!(out, "\r\x1b[2K{fixed}");
             for (lang, text) in &e.tr {
-                let mark = if e.check.contains(lang) {
-                    "  [sayıyı denetleyin]"
-                } else {
-                    ""
+                let mark = |langs: &[String], text| match langs.contains(lang) {
+                    true => text,
+                    false => "",
                 };
-                r = writeln!(out, "  {lang} → {text}{mark}");
+                r = writeln!(
+                    out,
+                    "  {lang} → {text}{}{}",
+                    mark(&e.check, "  [sayıyı denetleyin]"),
+                    mark(&e.check_names, "  [kişi adını denetleyin]")
+                );
             }
             if !e.doubtful.is_empty() {
                 r = writeln!(
@@ -430,11 +434,14 @@ fn run_mt_jobs(args: JobArgs) -> anyhow::Result<()> {
         let source = language_code(&job.src)?;
         let t0 = Instant::now();
         let mut tr = serde_json::Map::new();
-        let (mut src, mut check) = (String::new(), Vec::new());
+        let (mut src, mut check, mut names) = (String::new(), Vec::new(), Vec::new());
         for t in codes(&job.tgt)? {
             let out = offline::translate_long(&engines, &job.text, source, &t)?;
             if out.check {
                 check.push(t.clone());
+            }
+            if out.check_names {
+                names.push(t.clone());
             }
             src = out.src;
             tr.insert(t, out.text.into());
@@ -443,7 +450,8 @@ fn run_mt_jobs(args: JobArgs) -> anyhow::Result<()> {
         write_line(
             &mut out,
             &serde_json::json!({
-                "id": job.id, "src": src, "tr": tr, "check": check, "proc_s": proc_s
+                "id": job.id, "src": src, "tr": tr, "check": check,
+                "check_names": names, "proc_s": proc_s
             }),
         )?;
     }

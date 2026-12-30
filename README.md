@@ -145,6 +145,13 @@ Başka dilde konuşma her zaman yakalanamaz.
 - Kuşku işareti her yanlışı yakalamaz: Meclis konuşmalarında ağır yanlış
   satırların yarısından azını işaretler, işaretlediklerinin de yaklaşık üçte
   biri gerçekten yanlıştır.
+- Uydurma kişi adı: çeviri modelleri "Sayın Bakanımız" gibi adsız bir unvanı
+  ara sıra ünlü bir siyasetçinin adıyla çevirir. Türkçe satırda karşılığı
+  olmayan ad bulunursa cümle yeniden çevrilir, o da olmazsa satır "kişi adını
+  denetleyin" diye işaretlenir. Ünlü olmayan, Türkçe harf de taşımayan bir ad
+  unvansız yazılırsa bu denetimden kaçabilir.
+- İngilizce çeviride ülkenin adı "Türkiye" yazılır; "Turkish" ve öbür diller
+  değişmez. Bu bir yazım tercihidir, çeviri doğruluğu sayılmaz.
 - İkinci dinleyiş kuruluyken yaklaşık her beş Türkçe satırdan biri kesinleştikten
   sonra bir kez daha değişir; çevirisi de değişir.
 
@@ -234,7 +241,8 @@ OpenAI Whisper API'si ile uyumludur; mevcut istemciler doğrudan çalışır.
   `{"type":"config","language":"tr","targets":["en","ar"],"names":"Ayşe Yılmaz\nHonshu"}` / `{"type":"stop"}`
   gönderir. Sunucu cümle başına olay döner: `partial` (taslak, değişebilir) ve
   `final` (`corrected` dışında değişmez); alanlar `seg`, `src`, `stable`, `lang`, `tr`, `check`
-  (çeviride bulunamayan sayı uyarısı), `t_audio`, `t_wall`,
+  (çeviride bulunamayan sayı uyarısı), `check_names` (çevirisinde kaynakta
+  olmayan bir kişi adı kalan diller), `t_audio`, `t_wall`,
   `t_voice` (kesin cümlede son sesli an, sn). `final`, her dil hazır oldukça
   aynı `seg` ile yeniden gelir ve `tr` alanı büyür. `unsure`: söz seçilen dilde
   anlaşılamadı, çeviri gelmez. `doubtful`: Türkçe satırda yanlış duyulmuş

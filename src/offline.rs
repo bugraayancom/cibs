@@ -169,6 +169,8 @@ pub struct Translated {
     pub text: String,
     /// Canlı satırdaki uyarının karşılığı: sayılar kaynağı tutmuyor.
     pub check: bool,
+    /// Çeviride kaynakta geçmeyen bir kişi adı var.
+    pub check_names: bool,
 }
 
 /// Uzun metni cümle cümle çevirir; çıktı sınırına takılıp kesilmez. Her cümle
@@ -188,6 +190,9 @@ pub fn translate_long(
             let sentence = engines.glossary.correct(&sentence, source);
             let t = translate_text(engines, &sentence, source, target, &previous)?;
             out.check |= source != target && numex::suspicious(&sentence, source, &t, target);
+            let terms = crate::live::places::terms(&engines.glossary, &sentence, source);
+            out.check_names |=
+                !crate::live::persons::invented(&sentence, source, &t, target, &terms).is_empty();
             srcs.push(sentence.clone());
             texts.push(t.clone());
             previous.push((sentence, t));

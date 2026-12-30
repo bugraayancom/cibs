@@ -382,7 +382,7 @@ async fn translate_text(
         )?)
     })
     .await?;
-    Ok(Json(serde_json::json!({ "translation": out.text, "check": out.check })).into_response())
+    Ok(Json(serde_json::json!({ "translation": out.text, "check": out.check, "check_names": out.check_names })).into_response())
 }
 
 // --- canlı oturum ---------------------------------------------------------------
@@ -671,6 +671,7 @@ fn for_listener(e: &LiveEvent, lang: &str) -> LiveEvent {
     let mut e = e.clone();
     e.tr.retain(|t, _| t == lang);
     e.check.retain(|t| t == lang);
+    e.check_names.retain(|t| t == lang);
     e
 }
 

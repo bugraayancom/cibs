@@ -16,6 +16,7 @@
 //! * [`ear`]     — ikinci dinleyişin iş parçacığı, bellek ve yük sınırı
 //! * [`understood`] — metin seçilen dilde mi, yoksa uydurma mı
 //! * [`draft`]   — taslak çevirinin ne zaman yenileneceği
+//! * [`persons`] — çevirinin uydurduğu kişi adları
 //! * [`event`]   — ekrana, dosyaya ve sınava giden olaylar
 //! * [`clock`]   — gerçek saat ve boş beklemeyi atlayan benzetim saati
 //! * [`session`] — hepsini birleştiren canlı oturum
@@ -34,6 +35,7 @@ pub mod mixed;
 pub mod names;
 pub mod numex;
 pub mod persian;
+pub mod persons;
 pub mod places;
 pub mod policy;
 pub mod secondpass;

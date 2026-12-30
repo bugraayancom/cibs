@@ -129,7 +129,7 @@ function render(seg, e) {
   let row = rows.get(seg);
   if (!row) {
     $('empty').hidden = true;
-    row = { el: document.createElement('div'), tr: {}, check: [] };
+    row = { el: document.createElement('div'), tr: {}, check: [], names: [] };
     row.el.className = 'seg';
     rows.set(seg, row);
     list.append(row.el);
@@ -140,7 +140,7 @@ function render(seg, e) {
   Object.assign(row.tr, e.tr || {});
   if (final) {
     row.final = true;
-    if (translated) { row.done = true; row.tr = e.tr; row.check = e.check || []; }
+    if (translated) { row.done = true; row.tr = e.tr; row.check = e.check || []; row.names = e.check_names || []; }
     if (e.unsure) { row.done = true; row.unsure = true; row.tr = {}; }
     if (e.corrected) row.corrected = true;
     row.doubtful = e.doubtful || [];
@@ -175,6 +175,11 @@ function draw(row) {
     if (row.check.includes(t)) {
       const c = document.createElement('p');
       c.className = 'check'; c.textContent = 'Sayıyı kaynak metinden denetleyin.';
+      row.el.append(c);
+    }
+    if (row.names.includes(t)) {
+      const c = document.createElement('p');
+      c.className = 'check'; c.textContent = 'Kişi adını kaynak metinden denetleyin.';
       row.el.append(c);
     }
   }

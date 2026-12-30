@@ -15,6 +15,7 @@ use super::event::{EventKind, LiveEvent, SecondPass};
 use super::lanes::{AsrLane, AsrRouter, MtJob, MtLane, StreamUpdate};
 use super::misheard;
 use super::numex;
+use super::persons;
 use super::policy::{CommitPolicy, HypothesisKind, Observation, PolicyConfig, Sentence};
 use super::secondpass::{self, NameList};
 use super::text::{join_words, Word};
@@ -946,6 +947,7 @@ impl LiveSession {
             tr: BTreeMap::new(),
             t_voice: None,
             check: Vec::new(),
+            check_names: Vec::new(),
             unsure: false,
             doubtful: Vec::new(),
             corrected: false,
@@ -971,6 +973,8 @@ impl LiveSession {
             .filter(|(l, t)| doubt || numex::suspicious(src, lang, t, l))
             .map(|(l, _)| l.clone())
             .collect();
+        let terms = super::places::terms(&self.glossary, src, lang);
+        e.check_names = persons::marked(src, lang, tr, &terms);
         e.tr.clone_from(tr);
         e
     }
