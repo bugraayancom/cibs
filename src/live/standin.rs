@@ -573,6 +573,12 @@ fn titles(mut english: String, source: &str) -> String {
             re!(r"\bDistrict [Gg]overnor(?:ate|ship)\b"),
             "District Governor's Office",
         );
+        // Tanımlıksız "Bodrum District Governor" Rusçada bozuluyor.
+        swap(
+            out,
+            re!(r"^(\p{Lu}\p{Ll}+ District Governor(?: [a-z]|['’]s Office\b))"),
+            "The $1",
+        );
         // "Mr. District Governor" Almancaya İngilizce geçiyor; seslenişte kalır.
         swap(
             out,
@@ -750,6 +756,10 @@ mod tests {
         assert_eq!(
             en("Mr. District Governor is here", "Sayın Kaymakamımız burada"),
             "The district governor is here"
+        );
+        assert_eq!(
+            en("Bodrum County Governor came", "Bodrum Kaymakamı geldi"),
+            "The Bodrum District Governor came"
         );
         assert_eq!(
             en("the Bodrum County Governorate", "Bodrum Kaymakamlığı"),
