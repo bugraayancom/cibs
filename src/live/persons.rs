@@ -212,7 +212,11 @@ pub fn invented(
             .checked_sub(1)
             .map_or("", |k| &translation[out[k].1..start]);
         let joined = matches!(gap, " " | ". " | "-" | "'" | "’");
-        let name = is_figure(w, target) && !known(w)
+        // Listedeki adın Latin yazımı kaynaktaysa ad gerçektir: "Штайнмайер"
+        // Steinmeier'dir, harfleri tutmasa da.
+        let name = figures(w, target).next().is_some()
+            && !known(w)
+            && !figures(w, target).any(|f| said.iter().any(|s| matches(f, s.2)))
             || turkish_letters(w, target) && !known(w)
             || titled
                 && joined
@@ -288,17 +292,17 @@ fn turkish_letters(w: &str, target: &str) -> bool {
         && !re!(r"^(?i:türk|atatürk)").is_match(w)
 }
 
-fn is_figure(w: &str, target: &str) -> bool {
-    match target {
-        "ru" => capital(w) && FIGURES.iter().any(|f| begins(w, f.1, 3)),
-        "ar" | "fa" => FIGURES.iter().any(|f| {
-            ["", "و", "ل", "ب", "ول", "وب"]
-                .iter()
-                .filter_map(|p| w.strip_prefix(p))
-                .any(|w| w == f.2)
-        }),
-        _ => capital(w) && FIGURES.iter().any(|f| begins(w, f.0, 2)),
-    }
+/// Çevirideki sözcüğün karşılık geldiği siyasetçiler, Latin yazımıyla.
+fn figures<'a>(w: &'a str, target: &'a str) -> impl Iterator<Item = &'static str> + 'a {
+    let is = move |f: &&(&str, &str, &str)| match target {
+        "ru" => capital(w) && begins(w, f.1, 3),
+        "ar" | "fa" => ["", "و", "ل", "ب", "ول", "وب"]
+            .iter()
+            .filter_map(|p| w.strip_prefix(p))
+            .any(|w| w == f.2),
+        _ => capital(w) && begins(w, f.0, 2),
+    };
+    FIGURES.iter().filter(is).map(|f| f.0)
 }
 
 /// Adın kendisi ya da en çok `ending` harflik çekimi.
@@ -362,6 +366,8 @@ mod tests {
                 "",
             ),
             ("Başkan Erdoğan'la", "ar", "مع الرئيس أردوغان", ""),
+            ("Bakan Steinmeier'e", "ru", "министру Штайнмайеру", ""),
+            ("Bakan Vuçiç'in sözü", "ar", "كلمة الوزير فوتشيتش", ""),
             (
                 "Cumhurbaşkanı Erdoğan geldi.",
                 "en",
