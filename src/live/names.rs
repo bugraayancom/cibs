@@ -415,7 +415,7 @@ fn without_prefix(w: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Karşılaştırma için: "İzmir" = "Izmir", "Çorum" = "Corum".
-fn folded(w: &str) -> String {
+pub(super) fn folded(w: &str) -> String {
     normalize(w)
         .chars()
         .map(|c| match c {

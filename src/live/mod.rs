@@ -40,6 +40,7 @@ pub mod places;
 pub mod policy;
 pub mod secondpass;
 pub mod session;
+pub mod standin;
 pub mod text;
 pub mod turkish;
 pub mod understood;

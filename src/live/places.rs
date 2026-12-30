@@ -209,6 +209,13 @@ fn fits(
     if n > 1 {
         let (tail, head) = e.words.split_last().expect("boş değil");
         let last = &plain[i + n - 1];
+        // "İyi parti verdiler", "Emlak konut fiyatları": sıradan sözler.
+        if matches!(e.words[0].as_str(), "iyi" | "emlak") {
+            let after = words[i + n - 1];
+            if !capital(after.2) || super::standin::is_housing(text, &text[after.1..]) {
+                return false;
+            }
+        }
         return bare
             && capital(word)
             && head.iter().zip(&plain[i..]).all(|(a, b)| a == b)
@@ -219,6 +226,14 @@ fn fits(
         return bare && capital(word) && (!e.ambiguous || word.chars().all(char::is_uppercase));
     }
     if !capital(word) || (e.ambiguous && !bare) {
+        return false;
+    }
+    // "İkinci Ordu Komutanı": askerî birlik, il değil.
+    let numbered = re!(r"(?i:\d\.|inci|ıncı|uncu|üncü) $").is_match(&text[..start])
+        || words
+            .get(i + 1)
+            .is_some_and(|w| normalize(w.2).starts_with("komutan"));
+    if e.words[0] == "ordu" && numbered {
         return false;
     }
     let evident = text[end..].starts_with(['\'', '’'])
@@ -273,6 +288,12 @@ mod tests {
             ("Ordu'da sel oldu.", vec!["Ordu"]),
             ("Ordu sınırda göreve başladı.", vec![]),
             ("Dün ordu sınırdaydı.", vec![]),
+            ("Dün İkinci Ordu Komutanı ve 3. Ordu geldi.", vec![]),
+            ("İyi parti verdiler.", vec![]),
+            ("Dün İYİ Parti toplandı.", vec!["İYİ Parti"]),
+            ("Emlak konut fiyatları arttı.", vec![]),
+            ("Dün Emlak Konut fiyatları arttı.", vec![]),
+            ("Emlak Konut'un ihalesi", vec!["Emlak Konut"]),
             ("Bugün Van ve Muş illerinde kar var.", vec!["Van", "Muş"]),
             ("Konya'nın Ereğli ilçesi", vec!["Konya", "Ereğli"]),
             ("Kütahya halkı", vec!["Kütahya"]),

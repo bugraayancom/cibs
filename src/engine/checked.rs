@@ -4,7 +4,7 @@
 
 use super::{Cancel, MtContext, PivotCache, TextTranslator};
 use crate::error::Result;
-use crate::live::{amounts, names, numex, persons, usage};
+use crate::live::{amounts, names, numex, persons, standin, usage};
 
 /// Güçlü modelin Türkçe-İngilizce ayağı COMET puanını 20 yönün 17'sinde %95
 /// aralığın dışında yükseltti (yön başına 201-213 cümle, FLEURS + NTREX);
@@ -92,13 +92,42 @@ impl CheckedTranslator {
         let strangers =
             |t: &str, lang: &str| persons::invented(text, source, t, lang, &context.terms).len();
         let Some(strong) = self.strong.as_mut().filter(|_| route != Route::Base) else {
-            let out = self.base.translate(text, source, target, context, cancel)?;
+            // İngilizce ayağı ancak gerekince ayrı atılır; yoksa modelin yolu.
+            // Mac'in dil modeli her yöne doğrudan çevirir, ona dokunulmaz.
+            let apart = cfg!(not(feature = "mlx"))
+                && source == "tr"
+                && standin::needed(text)
+                && self.base.supports(source, PIVOT)
+                && (target == PIVOT || self.base.supports(PIVOT, target));
+            let out = if apart {
+                const DRAFT: &str = "tr, hızlı model";
+                let pivot = match self.pivots.get(text, DRAFT) {
+                    Some(p) => p,
+                    None => {
+                        let p = english(&mut *self.base, text, context, cancel)?;
+                        self.pivots.put(text, DRAFT, &p);
+                        p
+                    }
+                };
+                match target == PIVOT {
+                    true => pivot,
+                    false => {
+                        let given = standin::for_fast_model(&pivot, target);
+                        let out = self
+                            .base
+                            .translate(&given, PIVOT, target, context, cancel)?;
+                        standin::party_names(out, target, &pivot)
+                    }
+                }
+            } else {
+                self.base.translate(text, source, target, context, cancel)?
+            };
             let out = usage::tidy(&out, target, text, source);
             let known = context.draft || source != "tr" || target == PIVOT;
             let invented = match known || !self.base.supports(source, PIVOT) {
                 true => 0,
                 false => {
-                    let pivot = self.base.translate(text, source, PIVOT, context, cancel)?;
+                    let pivot = english(&mut *self.base, text, context, cancel)?;
                     strangers(&pivot, PIVOT)
                 }
             };
@@ -117,7 +146,10 @@ impl CheckedTranslator {
         let pivot = match self.pivots.get(text, source).filter(|_| middle == PIVOT) {
             Some(p) => p,
             None => {
-                let p = first.translate(text, source, middle, context, cancel)?;
+                let p = match (source, middle) {
+                    ("tr", PIVOT) => english(&mut **first, text, context, cancel)?,
+                    _ => first.translate(text, source, middle, context, cancel)?,
+                };
                 let p = usage::tidy(&p, middle, text, source);
                 let p = if middle == PIVOT && source == "tr" {
                     usage::pivot_currency(p)
@@ -144,12 +176,40 @@ impl CheckedTranslator {
         if cancel.is_cancelled() {
             return Err(crate::Error::Cancelled);
         }
-        let out = second.translate(&pivot, PIVOT, target, context, cancel)?;
+        let given = standin::for_fast_model(&pivot, target);
+        let out = second.translate(&given, PIVOT, target, context, cancel)?;
+        let out = standin::party_names(out, target, &pivot);
         Ok(Raw {
             text: usage::whole_lira(out, target),
             invented,
         })
     }
+}
+
+/// Türkçe cümlenin İngilizcesi: modelin bilmediği parti, makam ve soyadların
+/// yerine tanıdığı sözlerle ([`standin`]).
+fn english(
+    model: &mut dyn TextTranslator,
+    text: &str,
+    context: &MtContext,
+    cancel: &Cancel,
+) -> Result<String> {
+    let mut say = |t: &str| model.translate(t, "tr", PIVOT, context, cancel);
+    let mut sent = standin::prepare(text);
+    let mut out = match sent.restore(&say(&sent.text)?, text) {
+        Some(out) => out,
+        // Yerine konan söz de kaybolmuş: cümle olduğu gibi çevrilir.
+        None => {
+            sent = standin::StandIn::plain(text);
+            say(text)?
+        }
+    };
+    if let Some(coded) = standin::without_lost_surnames(&sent, &out) {
+        if let Some(whole) = coded.restore(&say(&coded.text)?, text) {
+            out = whole;
+        }
+    }
+    Ok(out)
 }
 
 /// Kod sözcükleri ya da kısa sayılar yerine asılları konmuş çeviri.

@@ -134,6 +134,12 @@ Başka dilde konuşma her zaman yakalanamaz.
 
 **Bilinen sınırlar**
 
+- Parti ve makam adları: çeviri modelleri "İYİ Parti", "grup başkanvekili",
+  "başsavcıvekili" gibi sözleri bilmez. Türkçeden çevirirken yerlerine aynı
+  türden, bildikleri bir söz konur, İngilizcesinde asılları yazılır; "Zengin",
+  "Güneş" gibi soyadlar da unvan ya da önad varsa böyle korunur. Her söz ve
+  soyad listede değildir. "iyi parti" ve "emlak konut" ancak bağlam
+  gösterirse parti ya da şirket sayılır; bağlam yanıltabilir.
 - Yabancı adlar: ikinci dinleyişin iki küçük modeli yalnız Türkçe bilir ve
   kulak'ın duyduğu gibi yazdığı yabancı adları ("Velazkes") düzeltmez. Önceki
   sürümde bu işi büyük, çok dilli bir model yapıyordu. Sesli okunan altı temiz

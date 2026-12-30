@@ -188,14 +188,40 @@ pub fn capitals(text: &str) -> String {
                 false => c[1].to_string(),
             }
         });
-    let t = re!(r"\bemlak konut(['’]?(?:un|a|u|la|ta|tan)?)\b").replace_all(&t, "Emlak Konut$1");
-    re!(r"(^|\p{L}+ )(?:iyi|İyi) [pP]arti(['’]?(?:nin|ye|yi|de|den|yle|li|liler|lilerin)?)\b")
+    // Şirket olduğunu ancak bağlam gösterir; "emlak konut fiyatları" değildir.
+    let company = re!(
+        r"(?i)\b(?:toki|gyo|gayrimenkul yatırım|genel müdür\p{L}*|yönetim kurulu|ihale\p{L}*|hisse\p{L}*|borsa\p{L}*|bilanço\p{L}*|halka arz|şirket\p{L}*|iştirak\p{L}*|duyurdu|açıkladı|imzaladı)\b"
+    )
+    .is_match(&lower(&t, "tr"));
+    let t = re!(r"\b[Ee]mlak [Kk]onut(['’]?(?:un|a|u|la|ta|tan)?)\b").replace_all(
+        &t,
+        |c: &Captures| {
+            let end = c.get(0).map_or(0, |m| m.end());
+            let named = company || c[1].starts_with(['\'', '’']);
+            match named && !super::standin::is_housing(&t, &t[end..]) {
+                true => format!("Emlak Konut{}", &c[1]),
+                false => c[0].to_string(),
+            }
+        },
+    );
+    let politics = re!(
+        r"\b(?:grup|grub|genel başkan|genel sekreter|milletvekil|vekil|başkanvekil|sözcü|önerge|teklif|kanun|yasa(?:yı|sı|nın|lar\p{L}*)?\b|meclis|tbmm|komisyon|seçim|seçmen|sandık|oy(?:u|la|una|lar\p{L}*)?\b|miting|muhalefet|iktidar|ittifak|koalisyon|parti olarak|parti adına|il başkan|ilçe başkan|siyas|parti lider|chp|mhp|dem parti|ak parti|akp|akşener|dervişoğlu|yüzde)"
+    )
+    .is_match(&lower(&t, "tr"));
+    re!(r"(^|\p{L}+ )(?:iyi|İyi) ([pP])arti(['’]?(?:nin|ye|yi|de|den|yle|li|liler|lilerin)?)\b( \p{L}+)?")
         .replace_all(&t, |c: &Captures| {
             let before = lower(&c[1], "tr");
-            // "daha iyi parti", "en iyi parti": sıfat.
-            match matches!(before.trim(), "daha" | "en" | "çok" | "bir" | "her" | "hiç") {
+            // "daha iyi parti", "gerçekten iyi parti oldu": sıfat.
+            let praise = matches!(
+                before.trim(),
+                "daha" | "en" | "çok" | "bir" | "her" | "hiç" | "gerçekten" | "oldukça" | "epey"
+                    | "cidden" | "gayet" | "pek" | "ne" | "böyle" | "öyle" | "bayağı" | "hakikaten"
+            );
+            let after = c.get(4).map_or("", |m| m.as_str());
+            // Küçük harfle yazılmışsa partiyi ancak siyaset bağlamı gösterir.
+            match praise || &c[2] == "p" && !politics && !c[3].contains("li") {
                 true => c[0].to_string(),
-                false => format!("{}İYİ Parti{}", &c[1], &c[2]),
+                false => format!("{}İYİ Parti{}{after}", &c[1], &c[3]),
             }
         })
         .into_owned()
@@ -594,6 +620,14 @@ mod tests {
             ("biz iyi parti olarak", "biz İYİ Parti olarak"),
             ("İyi Parti'nin önergesi", "İYİ Parti'nin önergesi"),
             ("daha iyi parti yok", "daha iyi parti yok"),
+            ("bu iyi parti oldu", "bu iyi parti oldu"),
+            ("gerçekten iyi parti", "gerçekten iyi parti"),
+            (
+                "iyi parti olarak ve iyi parti",
+                "İYİ Parti olarak ve İYİ Parti",
+            ),
+            ("emlak konut fiyatları arttı", "emlak konut fiyatları arttı"),
+            ("toki ve emlak konut", "toki ve Emlak Konut"),
             ("iyi partiler", "iyi partiler"),
         ] {
             assert_eq!(capitals(said), want);
