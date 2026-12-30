@@ -170,7 +170,44 @@ pub fn looks_finished(word: &str) -> bool {
 
 /// Türkçe tanıma çıktısının ekrana ve çeviriye giden yazımı.
 pub fn written(text: &str) -> String {
-    digits(&join_split_i(text))
+    capitals(&digits(&join_split_i(text)))
+}
+
+/// Küçük harfle yazılmış, sıradan sözcük olamayacak halk, il ve kurum adları:
+/// "çerkezler" → "Çerkezler". Çeviri modelleri bu yazımda adı tanımıyor
+/// ("with a quarterback", "good party").
+pub fn capitals(text: &str) -> String {
+    let t = re!(
+        r"\b(?:arabı(?:n|yla)?|türk(?:l[ae]r\p{L}*|ün|e)?|türkiye(?:n|y|d|l)?\p{L}{0,4})\b|\b(?:kür[td]|çerkez|zaza|pomak|boşna[kğ]|yörü[kğ]|türkmen|süryani|yezidi|ezidi|caferi|bektaşi|abhaz|gürcü|çeçen|arnavu[td]|nusayri|ermeni|sünni|keldani|hemşinli|arap)(?:l[ae]r|[yns]?[ıiuüae]|[ıiuü]n|[yn]?l[ae]|[dt][ae]n?|nd[ae]n?|n[ıiuü]n|ç[ae])*\b|\b(?:alevi|laz)(?:l[ae]r\p{L}*|(?: (?:vatanda|topl|toplul|cema|kardeş|köy|dede|inan|kültür|yurttaş|derne|feder|bektaş|sünni|kürt|haklar|örgüt|asıll|köken)))"
+    )
+    .replace_all(text, |c: &Captures| initial(&c[0]));
+    let t =
+        re!(r"\b(\p{Ll}{5,})\b").replace_all(&t, |c: &Captures| {
+            match super::places::province(&c[1]) {
+                true => initial(&c[1]),
+                false => c[1].to_string(),
+            }
+        });
+    let t = re!(r"\bemlak konut(['’]?(?:un|a|u|la|ta|tan)?)\b").replace_all(&t, "Emlak Konut$1");
+    re!(r"(^|\p{L}+ )(?:iyi|İyi) [pP]arti(['’]?(?:nin|ye|yi|de|den|yle|li|liler|lilerin)?)\b")
+        .replace_all(&t, |c: &Captures| {
+            let before = lower(&c[1], "tr");
+            // "daha iyi parti", "en iyi parti": sıfat.
+            match matches!(before.trim(), "daha" | "en" | "çok" | "bir" | "her" | "hiç") {
+                true => c[0].to_string(),
+                false => format!("{}İYİ Parti{}", &c[1], &c[2]),
+            }
+        })
+        .into_owned()
+}
+
+fn initial(w: &str) -> String {
+    let mut c = w.chars();
+    match c.next() {
+        Some('i') => format!("İ{}", c.as_str()),
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
 }
 
 /// `text` içindeki söylenmiş sayıları rakama çevirir.
@@ -431,7 +468,7 @@ fn whole_numbers(t: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{digits, looks_finished, written};
+    use super::{capitals, digits, looks_finished, written};
 
     #[test]
     fn split_capital_i_is_joined() {
@@ -515,6 +552,52 @@ mod tests {
         digits("56000000008 milyar trilyon");
         assert_eq!(digits("onbin kişi, yirmialtı kişi"), "10 bin kişi, 26 kişi");
         assert_eq!(digits("üç milyon iki yüz bin"), "3,2 milyon");
+    }
+
+    #[test]
+    fn nouns_that_begin_like_a_number_do_not_join_it() {
+        for (said, want) in [
+            ("yüz kırk bin birimin satışı", "140 bin birimin satışı"),
+            ("iki bin onarım yapıldı", "2000 onarım yapıldı"),
+            ("üç yüz bin bireyin borcu", "300 bin bireyin borcu"),
+            ("yirmi birinci yılda", "21. yılda"),
+            ("otuz birinin adı", "31'inin adı"),
+        ] {
+            assert_eq!(digits(said), want);
+        }
+    }
+
+    #[test]
+    fn names_that_are_not_words_get_their_capital() {
+        for (said, want) in [
+            (
+                "dün çerkezler ve kürdüyle arabıyla",
+                "dün Çerkezler ve Kürdüyle Arabıyla",
+            ),
+            (
+                "bir alevi vatandaşımız geldi",
+                "bir Alevi vatandaşımız geldi",
+            ),
+            ("alevilerin talebi", "Alevilerin talebi"),
+            ("rüzgâr alevi büyüttü", "rüzgâr alevi büyüttü"),
+            ("bu iş lazım", "bu iş lazım"),
+            ("kürtaj yasası", "kürtaj yasası"),
+            (
+                "yarın kütahyada ve ıspartalı",
+                "yarın Kütahyada ve Ispartalı",
+            ),
+            (
+                "dün hatayı gördük, denizli bir gün",
+                "dün hatayı gördük, denizli bir gün",
+            ),
+            ("emlak konut'un evleri", "Emlak Konut'un evleri"),
+            ("biz iyi parti olarak", "biz İYİ Parti olarak"),
+            ("İyi Parti'nin önergesi", "İYİ Parti'nin önergesi"),
+            ("daha iyi parti yok", "daha iyi parti yok"),
+            ("iyi partiler", "iyi partiler"),
+        ] {
+            assert_eq!(capitals(said), want);
+        }
     }
 
     #[test]

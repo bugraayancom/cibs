@@ -1825,8 +1825,37 @@ ad	Danıştay	Council of State	Staatsrat	Государственный сове
 ad	Yargıtay	Court of Cassation/Supreme Court of Appeals	Kassationshof/Kassationsgericht	Кассационный суд	محكمة النقض/محكمة التمييز	دیوان عالی کشور/دیوان عالی
 ad	Anayasa Mahkemesi	Constitutional Court	Verfassungsgericht	Конституционный суд	المحكمة الدستورية	دادگاه قانون اساسی
 ad	Yüksek Seçim Kurulu	Supreme Election Council/Supreme Electoral Council	Hoher Wahlausschuss/Wahlrat	Высший избирательный совет/Высшая избирательная комиссия	المجلس الأعلى للانتخابات	شورای عالی انتخابات
-ad	İYİ Parti	İYİ Party/Good Party/IYI Party	İYİ-Partei/Gute Partei/IYI-Partei	Хорошая партия	الحزب الجيد/حزب الجيد	حزب خوب
+ad	İYİ Parti	İYİ Party/IYI Party	İYİ-Partei/IYI-Partei	Хорошая партия	الحزب الجيد/حزب الجيد	حزب خوب
 ad	AK Parti	AK Party/AKP	AK-Partei/AKP	Партия справедливости и развития/ПСР/AK	حزب العدالة والتنمية	حزب عدالت و توسعه
 ad	DEM Parti	DEM Party	DEM-Partei	Партия DEM/DEM	حزب DEM/حزب المساواة وديمقراطية الشعوب/ديم	حزب DEM/دم
 kisa	İTO	Istanbul Chamber of Commerce/İTO/ITO	Handelskammer Istanbul/İTO/ITO	Стамбульская торговая палата/İTO	غرفة تجارة إسطنبول/İTO	
 kisa*	İSO	Istanbul Chamber of Industry/İSO	Industriekammer Istanbul/İSO	Стамбульская промышленная палата/İSO	غرفة صناعة إسطنبول/İSO	
+ad	Emlak Konut	Emlak Konut	Emlak Konut	Эмлак Конут	إملاك كونوت	
+kisa	TESK	Confederation of Turkish Tradesmen and Craftsmen/TESK				
+kisa	TARSİM	Agricultural Insurance Pool/TARSİM				
+kisa	ENAG	Inflation Research Group/ENAG				
+kisa	TZOB	Union of Turkish Chambers of Agriculture/TZOB				
+kisa	TKDK	Agriculture and Rural Development Support Institution/TKDK				
+kisa	TMO	Turkish Grain Board/TMO				
+kisa	ÇAYKUR	ÇAYKUR				
+kisa	TİGEM	General Directorate of Agricultural Enterprises/TİGEM				
+kisa	MÜSİAD	Independent Industrialists and Businessmen Association/MÜSİAD				
+kisa	DEİK	Foreign Economic Relations Board/DEİK				
+kisa	BOTAŞ	BOTAŞ				
+kisa	TPAO	Turkish Petroleum Corporation/TPAO				
+kisa	TEİAŞ	Turkish Electricity Transmission Corporation/TEİAŞ				
+kisa	EÜAŞ	Electricity Generation Company/EÜAŞ				
+kisa	TEDAŞ	Turkish Electricity Distribution Corporation/TEDAŞ				
+kisa	PTT	PTT				
+kisa	UMKE	National Medical Rescue Team/UMKE				
+kisa	MTA	General Directorate of Mineral Research and Exploration/MTA				
+kisa	TÜRKAK	Turkish Accreditation Agency/TÜRKAK				
+kisa	TÜRKSAT	TÜRKSAT				
+kisa	ASELSAN	ASELSAN				
+kisa	TUSAŞ	Turkish Aerospace Industries/TUSAŞ				
+kisa	ROKETSAN	ROKETSAN				
+kisa	HAVELSAN	HAVELSAN				
+kisa	TÜRSAB	Association of Turkish Travel Agencies/TÜRSAB				
+kisa	TİHEK	Human Rights and Equality Institution of Türkiye/TİHEK				
+kisa	GİB	Revenue Administration/GİB				
+kisa	YHT	high-speed train/YHT				

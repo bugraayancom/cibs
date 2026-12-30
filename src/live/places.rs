@@ -127,6 +127,16 @@ pub(super) fn abbreviations() -> Vec<String> {
     out
 }
 
+/// Küçük harfle yazılmış, ekiyle ya da eksiz bir il adı mı? Başka sözcüklerle
+/// aynı yazılanlar ("hatayı", "denizli", "düzce") sayılmaz.
+pub(super) fn province(w: &str) -> bool {
+    !re!(r"^(?:hatay|denizli|düzce|adanan$)").is_match(w)
+        && keys(&normalize(w)).any(|(key, _)| {
+            let is = |e: &Entry| e.kind == Kind::Province && !e.ambiguous;
+            key.chars().count() >= 5 && LIST.get(key).is_some_and(|l| l.iter().any(is))
+        })
+}
+
 /// Sözcük (eksiz) bir il ya da ilçe adı mı?
 pub(super) fn is_town(w: &str) -> bool {
     LIST.get(&normalize(w)).is_some_and(|entries| {
