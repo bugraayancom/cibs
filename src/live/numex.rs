@@ -84,6 +84,14 @@ pub(super) fn values(text: &str, lang: &str) -> Vec<f64> {
     out
 }
 
+/// Yalnız rakamla yazılan ya da 10 ve üstü sayılar, küçükten büyüğe.
+pub(super) fn firm_values(text: &str, lang: &str) -> Vec<f64> {
+    let stated = numbers(text, lang).stated;
+    let mut out: Vec<f64> = stated.iter().filter(|v| !v.soft).map(|v| v.value).collect();
+    out.sort_by(f64::total_cmp);
+    out
+}
+
 /// Karşılaştırmanın sonucu: çeviride olmayan ve kaynakta bulunmayan değerler.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mismatch {
@@ -355,12 +363,28 @@ pub(super) fn turkish_unit(base: &str) -> Option<TurkishUnit> {
         .or_else(|| lex.scales.get(base).map(|v| TurkishUnit::Scale(*v)))
 }
 
-/// Başı sayı köküne benzeyen sözcük aileleri: "bir binicinin" 1000 değildir.
+/// Başı sayı köküne benzeyen sözcük aileleri: "bir binicinin" 1000 değildir,
+/// "134 bin birimin" de 134.001 değildir.
 /// İlçe adları da öyle: "Beşiktaş", "Kırklareli".
 pub(super) const NOT_NUMBERS: &[&str] = &[
     "bina",
     "binici",
+    "binek",
+    "birim",
+    "birik",
+    "birey",
+    "birleş",
+    "birlik",
+    "birliğ",
+    "biraz",
+    "birkaç",
+    "beşik",
+    "onarı",
+    "onayl",
+    "onayı",
+    "onur",
     "yüzyıl",
+    "yüzük",
     "yüzey",
     "yüzme",
     "yüzücü",

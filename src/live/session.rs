@@ -998,7 +998,8 @@ impl LiveSession {
         let seg = self.next_seg;
         self.next_seg += 1;
         let unsure = !self.understanding.judge(&s.words, &lang);
-        let doubt = lang == "tr" && decimals::doubtful(&s.words);
+        let doubt =
+            lang == "tr" && (decimals::doubtful(&s.words) || decimals::odd_neighbours(&src));
         let doubtful = match unsure {
             true => Vec::new(),
             false => doubtful(&s.words, &lang, &[]),
@@ -1153,13 +1154,15 @@ impl LiveSession {
         let others = [heard.first.as_slice(), heard.second.as_slice()];
         let fixed = secondpass::correct(&line, &others, &names, &ear.words);
         r.fixed = self.with_known_names(self.written(&fixed));
-        // İkisi de aynı, ama ekrandakinden başka bir sayı duydu.
-        let said = |w: &[Word]| {
-            let text = join_words(w.iter().map(|w| w.text.as_str()));
-            numex::values(&self.written(&text), &r.lang)
-        };
-        let pair = said(&heard.first);
-        doubt |= pair == said(&heard.second) && pair != numex::values(&r.fixed, &r.lang);
+        // İkisi aynı, ama ekrandakinden başka bir sayı duydu; ya da büyük
+        // sayıda ikisi de ekrandakinden ayrılıyor.
+        let said = others.map(|w| self.written(&join_words(w.iter().map(|w| w.text.as_str()))));
+        let small = said.each_ref().map(|t| numex::values(t, &r.lang));
+        let firm = said.map(|t| numex::firm_values(&t, &r.lang));
+        let shown = numex::firm_values(&r.fixed, &r.lang);
+        doubt |= small[0] == small[1] && small[0] != numex::values(&r.fixed, &r.lang)
+            || firm.iter().all(|v| *v != shown)
+            || decimals::odd_neighbours(&r.fixed);
         // Düzeltilen sözcük artık kuşkulu değildir.
         let still: HashSet<&str> = fixed.split_whitespace().collect();
         let live: Vec<Word> = line

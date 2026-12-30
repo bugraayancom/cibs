@@ -358,6 +358,25 @@ pub fn doubtful(words: &[Word]) -> bool {
         || repeated_scale(words)
 }
 
+/// Yazılmış satırda yan yana duramayacak iki sayı: "ortalaması bir 58"
+/// (1,58), "sekiz 19,4 milyar" (819,4), "2022 dört döneminde" (2020-2024).
+/// "Bir 20 dakika", "bir 19 Mayıs sabahı" gibi olağan sözler sayılmaz.
+pub fn odd_neighbours(text: &str) -> bool {
+    let ordinary = re!(
+        r"^(?:\.? ?\d|['’]| ?%| (?:bin|yüz|milyon|milyar|trilyon|buçuk|dakika|saniye|saat|gün|hafta|ay|yıl|sene|kişi|kilo|metre|santim|ton|lira|dolar|euro|avro|puan|tane|adet|sayfa|madde|soru|yaş|derece|kat|kere|kez|Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)|\. \p{Ll})"
+    );
+    let single = re!(r"\b(?i:(bir)|iki|üç|dört|beş|altı|yedi|sekiz|dokuz) \d\d(,\d+)?");
+    let pair = single.captures_iter(text).any(|c| {
+        let after = &text[c.get(0).map_or(0, |m| m.end())..];
+        let decimal = c.get(2).is_some();
+        decimal || !ordinary.is_match(after)
+    });
+    let year = re!(
+        r"\b(?:19|20)\d\d (?i:iki|üç|dört|beş|altı|yedi|sekiz|dokuz) (?:yıl|dönem|sezon|eğitim|öğretim|bütçe|arası)"
+    );
+    pair || year.is_match(text)
+}
+
 /// Ayraçsız okunamayan yerlere ("üç yüz kırk dört bir milyar", "yüzde dört
 /// dokuz") "nokta" konmuş metin; böyle yer yoksa `None`. Satır yine de
 /// kuşkuludur: konan ayraç duyulmadı.
@@ -583,6 +602,31 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn numbers_that_cannot_stand_together_are_seen() {
+        for t in [
+            "Ortalama bir 47.",
+            "Ortalama bir 47. Sonra düştü.",
+            "Oran bir 47 oldu.",
+            "Gider altı 27,3 milyar lira.",
+            "2021 üç döneminde arttı.",
+        ] {
+            assert!(super::odd_neighbours(t), "{t}");
+        }
+        for t in [
+            "Bana bir 20 dakika verin.",
+            "Bir 19 Mayıs sabahıydı.",
+            "Bir 19. yüzyıl binası.",
+            "Bir 15'e yakın kişi vardı.",
+            "2024 bir seçim yılıydı.",
+            "2023 iki ülke için zordu.",
+            "Oran 1,47 oldu.",
+            "İki 2024 raporu geldi.",
+        ] {
+            assert!(!super::odd_neighbours(t), "{t}");
+        }
     }
 
     #[test]
