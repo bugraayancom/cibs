@@ -14,6 +14,7 @@ use regex::{Captures, Regex};
 
 use super::names::folded;
 use super::numex::{lower, re};
+use super::places::{is_town, province};
 
 /// İYİ Parti'nin yerine konan partiler: ekleri aynıdır ("CHP'nin", "Parti'nin").
 const PARTIES: &[&str] = &["CHP", "SHP", "MHP"];
@@ -31,9 +32,18 @@ Keçi Tilki Tavşan Ayı Boğa Öz Savaş Barış Çoban Avcı Demirci Terzi Kas
 Değirmenci Çiftçi Kalkan Mızrak Ok Yay Hançer Bıçak Balta Çekiç Kaplan Pars Temiz Güzel \
 Doğru Sağlam Sert Yumuşak Kısa Küçük Büyük İnce Kalın Derin Yüksek Ağır Güçlü Cesur Yiğit Akıllı \
 Bilge Uslu Durmuş Dursun Yaşar Güler Gülen Sevinç Mutlu Umut Dilek Yeşil Mavi Turuncu Siyah Beyaz \
-Kahraman Aydın Güven Kaynak Bayram Bahar Kış Yaz Güz Eylül Mart Ay Ayaz Kar Yağmur Rüzgar Fırtına \
+Kahraman Aydın Güven Kaynak Bayram Bahar Kış Yaz Güz Ay Ayaz Kar Yağmur Rüzgar Fırtına \
 Poyraz Boran Tufan Tekin Sönmez Korkmaz Durmaz Yıkılmaz Bozkurt Taşçı Kayıkçı Arıcı Topçu Dindar \
-Köse Uçar Coşar Koşar Aksu Saygılı Kavak Söğüt Meşe Kum Çakıl Köprü Kale Hisar Saray Oğuz Tosun";
+Köse Uçar Coşar Koşar Aksu Saygılı Kavak Söğüt Meşe Kum Çakıl Köprü Kale Hisar Saray Oğuz Tosun \
+Koca Baş Arı Armağan Baskın Bilir Canlı Çatal Çapar Çukur Davulcu Göçer Hoş İşler Kanat \
+Kırmızı Kızıl Kocaman Kural Kuş Okumuş Sağ Soğancı Süslü Süt Temel Tutkun Uçan Uçak \
+Varlık Yalın Yanık Yarar Yenilmez Yeter Yılan Yolcu Yüce Bıyık Ceviz Düzgün Fındık \
+Gemici Hazır Horoz Kabadayı Kalem Kayık Kılınç Kürkçü Oduncu Ördek Parlak Satıcı Şaşmaz \
+Şirin Terim Vatansever Yağız Yurttaş";
+
+/// Yer adı ya da görev de olabilenler: ancak önadın ardında soyad sayılır
+/// ("Bakan Karadağ'a gitti", "Sayın Elçi").
+const SURNAMES_AFTER_A_NAME: &str = "Karadağ Akdeniz Kemer Uygur Yazar Elçi Yardımcı Birinci";
 
 /// Sık geçen adlar; "Deniz", "Güneş" gibi sözcük olanlar yoktur.
 const FIRST_NAMES: &str = "Abdullah Abdurrahman Adem Adnan Ahmet Ali Alper Arif Arzu Asuman Aslı \
@@ -52,10 +62,23 @@ Nesrin Nevin Nihat Nilgün Nilüfer Nuray Nurcan Nurettin Nuri Okan Oktay Onur O
 Selçuk Selda Selim Selin Selma Semih Semra Serap Serdar Serhat Serkan Serpil Sevda Sevgi Sevil Sevim \
 Seyfi Sezgin Sibel Sinan Songül Suat Süheyla Süleyman Şaban Şadi Şebnem Şenol Şerif Şeyma Şule Şükrü \
 Tahir Tahsin Taner Tarık Tayfun Tayyip Timur Tolga Tuba Tuğba Tuncay Tülay Tülin Ufuk Uğur Ümit Vedat \
-Veli Volkan Yakup Yasemin Yasin Yavuz Yusuf Zafer Zehra Zeki Zekeriya Zeliha Zeynep Ziya Zübeyde Zühal";
+Veli Volkan Yakup Yasemin Yasin Yavuz Yusuf Zafer Zehra Zeki Zekeriya Zeliha Zeynep Ziya Zübeyde Zühal \
+Abdulkadir Abdülhamit Abdülkadir Akif Alparslan Arda Asım Asiye Atakan Aygül Aysel Aysun \
+Azmi Bahattin Behçet Behzat Belgin Beyhan Beytullah Bilgehan Burçin Bünyamin Celalettin \
+Cenk Cevat Cihat Cumali Edip Emrah Ercan Ercüment Erdinç Ergün Erman Ersan Ertan Fadime \
+Fahrettin Fahri Fahriye Fazıl Fehmi Ferda Ferdi Feridun Fethi Fevzi Fikret Fikri Galip \
+Gülcan Gülhan Gülizar Gülsen Gülseren Gürsel Habip Hacer Halime Haydar Hayrettin Hayriye \
+Hıdır Hidayet Hulusi Hurşit Hüsamettin Hüsnü İdris İlyas İrfan İskender İsa Kaan Kamil \
+Kamuran Kürşat Lütfi Lütfü Macit Mahir Makbule Mazhar Meryem Mevlüt Mine Muhammed \
+Muhittin Muhsin Mücahit Münevver Münir Mürsel Nafiz Naim Nail Namık Nazlı Nazmi Nebahat \
+Necip Necla Nejat Neriman Nevzat Nezahat Nezih Numan Nurhan Nurullah Nursel Nurten \
+Oğuzhan Özcan Özge Özkan Perihan Raşit Recai Resul Rukiye Rüstem Rüştü Sabahattin Sabri \
+Saffet Saim Sait Saliha Sefa Sema Sena Sezai Sıddık Sırrı Şemsettin Şerafettin Şevket \
+Şinasi Taha Talat Talip Tamer Tanju Tevfik Turgay Turgut Turhan Tuğrul Türkan Ulaş Vahit \
+Vehbi Veysel Vildan Yahya Yeliz Yeşim Yunus Yüksel Zekai Zerrin Zeynel Züleyha Zülfü";
 
 /// Adın hemen önünde duran unvan ("Sayın", "Adalet Bakanı", "Başkanvekili").
-const TITLES: &str = r"[Ss]ayın|(?:[Mm]illet|[Bb]aşkan|[Bb]aşsavcı)?[Vv]ekili|[Vv]ali(?:si)?|[Bb]akan(?:ı|ımız)?|[Bb]aşkan(?:ı|ımız)?|[Bb]aşbakan(?:ı|ımız)?|[Mm]üdürü?|[Mm]üsteşarı?|[Kk]aymakam(?:ı)?|[Yy]ardımcısı|[Ss]özcüsü|[Ss]avcı(?:sı)?|[Bb]aşsavcı(?:sı)?|[Hh][âa]kim|[Aa]vukat|[Dd]oktor|[Pp]rofesör|[Dd]oçent|[Rr]ektörü?|[Bb]üyükelçi(?:si)?|[Kk]omutanı?|(?:[Oo]r|[Kk]or|[Tt]üm|[Tt]uğ)general|[Oo]ramiral|[Aa]lbay|[Yy]arbay|[Bb]inbaşı|[Yy]üzbaşı|[Tt]eğmen|[Üü]yesi|[Mm]uhtarı?|Dr\.|Prof\.|Av\.|Doç\.";
+const TITLES: &str = r"[Ss]ayın|(?:[Mm]illet|[Bb]aşkan|[Bb]aşsavcı)?[Vv]ekil(?:i|imiz)|[Vv]ali(?:si|miz)?|[Bb]akan(?:ı|ımız)?|[Bb]aşkan(?:ı|ımız)?|[Bb]aşbakan(?:ı|ımız)?|[Mm]üdür(?:ü|ümüz)?|[Mm]üsteşar(?:ı|ımız)?|[Kk]aymakam(?:ı|ımız)?|(?:[Kk]|[Bb]aşk)onsolos(?:u|umuz)?|[Mm]üftü(?:sü|müz)?|[Yy]ardımcı(?:sı|mız)|[Ss]özcü(?:sü|müz)|[Ss]avcı(?:sı)?|[Bb]aşsavcı(?:sı)?|[Hh][âa]kim|[Aa]vukat|[Dd]oktor|[Pp]rofesör|[Dd]oçent|[Rr]ektör(?:ü|ümüz)?|[Bb]üyükelçi(?:si|miz)?|[Kk]omutan(?:ı|ımız)?|(?:[Oo]r|[Kk]or|[Tt]üm|[Tt]uğ)general|[Oo]ramiral|[Aa]lbay|[Yy]arbay|[Bb]inbaşı|[Yy]üzbaşı|[Tt]eğmen|[Üü]yesi|[Mm]uhtar(?:ı|ımız)?|Dr\.|Prof\.|Av\.|Doç\.";
 
 /// Çevirmene verilecek cümle ve İngilizcede geri konacak sözler.
 #[derive(Debug, Default)]
@@ -156,11 +179,75 @@ fn offices(text: &str) -> Cow<'_, str> {
         format!("Millî İstihbarat Teşkilatı {}", &c[1])
     });
     let t = re!(r"\b([Gg]enelkurmay) ([Ss])özcü").replace_all(&t, "$1 Başkanlığı ${2}özcü");
+    let t = district_governors(&t);
     if t == text {
         Cow::Borrowed(text)
     } else {
         Cow::Owned(t.into_owned())
     }
+}
+
+/// "Kaymakamımız" → "İlçe valimiz": iki model de kaymakamı kayınpeder,
+/// teğmen ya da kaykay sanıyor.
+fn district_governors(text: &str) -> Cow<'_, str> {
+    let word = re!(
+        r"(?:(\p{L}+(?:['’]\p{L}+)?) )??(?P<ilce>[İi]lçe )?\b(?P<k>[Kk])aymakam(lık|lığ)?(lar)?(\p{Ll}*)(?:['’](\p{Ll}+))?( \p{Lu})?"
+    );
+    word.replace_all(text, |c: &Captures| {
+        let before = c.get(1).map_or("", |m| m.as_str());
+        let part = |i: usize| c.get(i).map_or("", |m| m.as_str());
+        // "Bodrum Kaymakamı", "ilçenin kaymakamı" iyelik; "kaymakamı aradı" belirtme.
+        let town = before.split(['\'', '’']).next().unwrap_or("");
+        let owned = &c["k"] == "K" && !before.is_empty()
+            || c.name("ilce").is_some()
+            || town.starts_with(char::is_uppercase) && (province(town) || is_town(town))
+            || re!(r"^(?:ilçe(?:nin|mizin|sinin)|bölgenin|kentin|köyün)$")
+                .is_match(&lower(before, "tr"));
+        let stem = match (c.get(4).is_some(), c.get(5).is_some()) {
+            (false, false) => ("si", ""),
+            (false, true) => ("leri", "leri"),
+            (true, false) => ("liği", "liği"),
+            (true, true) => ("likleri", "likleri"),
+        };
+        let ending = format!("{}{}", part(6), part(7));
+        let case = match ending.as_str() {
+            "" => "",
+            "ı" if owned => "",
+            "ı" | "ını" => "ni",
+            "a" | "ına" => "ne",
+            "da" | "ta" | "ında" => "nde",
+            "dan" | "tan" | "ından" => "nden",
+            "ın" | "ının" => "nin",
+            "la" | "ıyla" => "yle",
+            "dı" | "tı" | "ydı" | "ıydı" => "ydi",
+            "dır" | "tır" | "ıdır" => "dir",
+            // "kaymakamımızın" → "ilçe valimizin"
+            _ => {
+                let ours = ending
+                    .strip_prefix('ı')
+                    .filter(|r| r.starts_with('m') || r.starts_with("nız"));
+                return match ours {
+                    Some(r) => rebuilt(&c, stem.1, &harmony(r, false)),
+                    None => c[0].to_string(),
+                };
+            }
+        };
+        rebuilt(&c, stem.0, case)
+    })
+}
+
+/// [`district_governors`] eşleşmesinin yeni yazımı.
+fn rebuilt(c: &Captures, stem: &str, ending: &str) -> String {
+    let before = c
+        .get(1)
+        .map_or(String::new(), |m| format!("{} ", m.as_str()));
+    let next = c.get(8).map_or("", |m| m.as_str());
+    let governor = match (&c["k"] == "K", before.is_empty() && next.is_empty()) {
+        (true, true) => "İlçe vali",
+        (true, false) => "İlçe Vali",
+        _ => "ilçe vali",
+    };
+    format!("{before}{governor}{stem}{ending}{next}")
 }
 
 /// "Emlak Konut fiyatları": şirket değil, sıradan söz.
@@ -222,7 +309,7 @@ pub fn needed(text: &str) -> bool {
     prepare(text).text != text
         || !surnames(text).is_empty()
         || re!(
-            r"(?i)başsavcı|genelkurmay|(?:kadın|gençlik) kolları|yeniden refah|maslahatgüzar|sözcü|yargıtay|milletvekil|\bchp\b"
+            r"(?i)başsavcı|genelkurmay|(?:kadın|gençlik) kolları|yeniden refah|maslahatgüzar|sözcü|yargıtay|milletvekil|konsolos|müftü|muhtar|\bil müdür|\bchp\b"
         )
         .is_match(text)
 }
@@ -243,7 +330,9 @@ fn surnames(text: &str) -> Vec<(usize, &str)> {
         // "Bakan Güneş Enerjisi Santrali'ni açtı": kişi değil.
         let alone = !after.starts_with(char::is_alphanumeric) && !re!(r"^ \p{Lu}").is_match(after);
         let person = c.get(1).is_none_or(|f| known(FIRST_NAMES, f.as_str()));
-        if alone && person && known(SURNAMES, name.as_str()) {
+        let surname = known(SURNAMES, name.as_str())
+            || c.get(1).is_some() && known(SURNAMES_AFTER_A_NAME, name.as_str());
+        if alone && person && surname {
             out.push((name.start(), name.as_str()));
         }
     }
@@ -470,6 +559,50 @@ fn titles(mut english: String, source: &str) -> String {
             "the chargé d'affaires",
         );
     }
+    if said.contains("kaymakam") {
+        swap(out, re!(r"\bcounty governor"), "district governor");
+        swap(out, re!(r"\bCounty [Gg]overnor"), "District Governor");
+        // "Governorate" Rusçada ve Almancada bozulur.
+        swap(
+            out,
+            re!(r"\bdistrict governor(?:ate|ship)\b"),
+            "district governor's office",
+        );
+        swap(
+            out,
+            re!(r"\bDistrict [Gg]overnor(?:ate|ship)\b"),
+            "District Governor's Office",
+        );
+        // "Mr. District Governor" Almancaya İngilizce geçiyor; seslenişte kalır.
+        swap(
+            out,
+            re!(r"^Mr\. District Governor( [a-z])"),
+            "The district governor$1",
+        );
+        swap(
+            out,
+            re!(r"\bMr\. District Governor( [a-z]|\.)"),
+            "the district governor$1",
+        );
+    }
+    if re!(r"\bbaşkonsoloslu[kğ]").is_match(&said)
+        && !re!(r"\bbaşkonsolos(?:[^l]|$)").is_match(&said)
+    {
+        swap(out, re!(r"\bConsuls? General\b"), "Consulate General");
+    }
+    if said.contains("müftü") && !said.contains("müfettiş") {
+        swap(out, re!(r"\binspector\b"), "mufti");
+    }
+    if re!(r"\bil müdür").is_match(&said) && !said.contains("ilçe") {
+        swap(
+            out,
+            re!(r"\b(?:provincial principal|county manager|county director)\b"),
+            "provincial director",
+        );
+    }
+    if said.contains("muhtar") && !said.contains("belediye") {
+        swap(out, re!(r"\bmayor\b"), "mukhtar");
+    }
     if said.contains("sözcü") && !re!(r"meclis başkan|tbmm başkan|konuşmacı").is_match(&said)
     {
         swap(out, re!(r"\bSpeaker\b"), "Spokesman");
@@ -533,6 +666,16 @@ pub fn party_names(translation: String, target: &str, english: &str) -> String {
             "Generalstaatsanw$1",
         );
     }
+    if target == "de" && lower(english, "").contains("district governor") {
+        out = swap(out, re!(r"\bBezirksgouverneureis\b"), "Bezirksgouverneurs");
+        out = swap(out, re!(r"\bBezirksgouverneurei\b"), "Bezirksgouverneur");
+        out = swap(out, re!(r"\bBezirkshauptmanne\b"), "Bezirkshauptleute");
+    }
+    if target == "de" {
+        out = out
+            .replace("Mr. District Governor", "Herr Bezirksgouverneur")
+            .replace("Mr. Generalkonsul", "Herr Generalkonsul");
+    }
     if target == "ru" && english.contains("General Staff") {
         out = swap(out, re!(r"\bГеншта(?:усон|ут)\p{L}*"), "Генштаба");
     }
@@ -573,6 +716,56 @@ mod tests {
         ] {
             assert_eq!(offices(from), to);
         }
+    }
+
+    #[test]
+    fn a_kaymakam_is_a_district_governor() {
+        for (from, to) in [
+            ("Kaymakamımız geldi", "İlçe valimiz geldi"),
+            ("Kaymakam geldi", "İlçe valisi geldi"),
+            ("Kaymakam Kaya geldi", "İlçe Valisi Kaya geldi"),
+            ("Dün Bodrum Kaymakamı geldi", "Dün Bodrum İlçe Valisi geldi"),
+            ("Bodrum Kaymakamı'nın eşi", "Bodrum İlçe Valisinin eşi"),
+            ("Dün kaymakamı aradık", "Dün ilçe valisini aradık"),
+            ("Dün Bakan kaymakamı aradı", "Dün Bakan ilçe valisini aradı"),
+            ("Bodrum kaymakamı geldi", "Bodrum ilçe valisi geldi"),
+            ("ilçenin kaymakamı geldi", "ilçenin ilçe valisi geldi"),
+            ("Sayın Kaymakamım, buyurun", "Sayın İlçe Valim, buyurun"),
+            ("kaymakamlarımızın", "ilçe valilerimizin"),
+            ("vali ve kaymakamlarla", "vali ve ilçe valileriyle"),
+            ("Kaymakamlık binası", "İlçe valiliği binası"),
+            ("Bodrum Kaymakamlığına", "Bodrum İlçe Valiliğine"),
+            ("dün kaymakamlıktan", "dün ilçe valiliğinden"),
+            ("kaymakamlığımız", "ilçe valiliğimiz"),
+            ("ilçe kaymakamı geldi", "ilçe valisi geldi"),
+            ("kaymak tabağı", "kaymak tabağı"),
+        ] {
+            assert_eq!(offices(from), to);
+        }
+        let en = |e: &str, tr: &str| titles(e.to_string(), tr);
+        assert_eq!(
+            en("Our county governor came", "Kaymakamımız geldi"),
+            "Our district governor came"
+        );
+        assert_eq!(
+            en("Mr. District Governor is here", "Sayın Kaymakamımız burada"),
+            "The district governor is here"
+        );
+        assert_eq!(
+            en("the Bodrum County Governorate", "Bodrum Kaymakamlığı"),
+            "the Bodrum District Governor's Office"
+        );
+        let call = "Mr. District Governor, welcome";
+        assert_eq!(en(call, "Sayın Kaymakam, hoş geldiniz"), call);
+        assert_eq!(
+            en("The Consul General is closed", "Başkonsolosluk kapalı"),
+            "The Consulate General is closed"
+        );
+        let both = "Başkonsolos konsolosluğu gezdi";
+        assert_eq!(
+            en("The Consul General came", both),
+            "The Consul General came"
+        );
     }
 
     #[test]
@@ -623,6 +816,10 @@ mod tests {
             ("Sayın zengin iş insanları", "Rich people"),
             ("Yamaçtan Kaya düştü", "A rock fell"),
             ("Ahmet Usta geldi", "Master Ahmet came"),
+            ("Koca bina, kocası, Ali koca evde", "Whole, husband"),
+            ("Bakan Karadağ'a gitti", "went to Montenegro"),
+            ("Bakan Mart ayında geldi", "came in March"),
+            ("Cemal Kaşıkçı cinayeti", "Khashoggi murder"),
         ] {
             assert_eq!(coded(text, en), None, "{text}");
         }
